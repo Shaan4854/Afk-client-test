@@ -140,7 +140,7 @@ async function connect() {
         const mask = (inputs.forward << 0) | (inputs.backward << 1) | (inputs.left << 2) | (inputs.right << 3) | (inputs.jump << 4) | (inputs.shift << 5) | (inputs.sprint << 6);
         if (mask !== lastInputMask) {
           lastInputMask = mask;
-          try { origWrite('player_input', { inputs }); } catch {}
+          try { origWrite('player_input', { inputs }); if (process.env.AFK_DBG_INPUT) logger.log('[DBGIN] ' + mask); } catch (e) { if (process.env.AFK_DBG_INPUT) logger.log('[DBGIN] err ' + e.message); }
         }
       }
       return origWrite(name, params);
