@@ -7,7 +7,7 @@ const macros = require('../src/macros');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FIFO = process.env.MC_FIFO || '/tmp/mc/in.fifo'; const con = (c) => fs.writeFileSync(FIFO, c + '\n', { flag: 'a' });
 // validation
-for (const bad of [[{ name: 'a', trigger: { type: 'evil' }, steps: [{ type: 'wait', sec: 1 }] }], [{ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'exec', cmd: 'rm' }] }], [{ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'chat', text: 'a\nb' }] }], [{ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'jump' }] }] }] }] }], new Array(11).fill({ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'jump' }] })]) assert.throws(() => macros.validate(bad));
+for (const bad of [[{ name: 'a', trigger: { type: 'evil' }, steps: [{ type: 'wait', sec: 1 }] }], [{ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'exec', cmd: 'rm' }] }], [{ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'chat', text: 'a\nb' }] }], [{ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'repeat', times: 2, steps: [{ type: 'jump' }] }] }] }] }] }], new Array(11).fill({ name: 'a', trigger: { type: 'join' }, steps: [{ type: 'jump' }] })]) assert.throws(() => macros.validate(bad));
 console.log('[PASS] macro validation rejects bad triggers, unknown steps, newlines, deep nesting, too many macros');
 (async () => {
   const s = await start(0), base = `http://127.0.0.1:${s.port}`;

@@ -37,6 +37,7 @@ function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST 
   app.get('/api/bots/:id/waypoints', auth, wrap((req) => db.getWaypoints(sid(req))));
   app.put('/api/bots/:id/waypoints', auth, wrap((req) => db.setWaypoints(sid(req), req.body?.waypoints)));
   app.post('/api/bots/:id/toggle', auth, wrap((req) => sessions.get(sid(req)).toggle(req.body?.key, req.body?.value)));
+  app.get('/api/official-macros', auth, wrap(() => require('../official-macros')));
   app.get('/api/health', (_q, r) => r.json({ ok: true }));
 
   io.use((socket, next) => tokenOk(socket.handshake.auth?.token) ? next() : next(new Error('unauthorized')));
