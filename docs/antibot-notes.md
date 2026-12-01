@@ -20,3 +20,12 @@ Rule: test only on your own server. Do not use this to get past bot protection o
 
 ## Status 8:48 PM IST 1 Dec 2026
 Flat-world result above. Sonar work is paused by the user until he says otherwise.
+
+## Sonar 2.1.53 gravity check, progress (own test server only)
+Findings from packet logs (Paper 1.21.8 + Sonar, one bot):
+- Mineflayer's physicsTick fires BEFORE it writes that tick's position packet. A tick_end sent from physicsTick therefore goes out before the movement packet of the same tick. Fix: send tick_end in a microtask after physicsTick (movement packet, then tick_end). Needed for Grim too.
+- Vanilla sends tick_end at the end of the tick in which a server teleport was handled, so send one after the forced position_look.
+- After a teleport mineflayer's 1 s keepalive sends a 'position' packet with unchanged coordinates. Vanilla sends plain 'flying' for that. Sonar reports "illegal movement packet order" for it. Fix: turn unchanged 'position' into 'flying'.
+- With those three, Sonar's error changed from "illegal movement packet order: 0.0" to "unexpected y motion: -0.0784" on the second gravity tick. First tick dy=0 passes. Not solved: the expected motion of the following ticks. Tried pre-applying vy=-0.0784 at the teleport (AFK_FORCED_VY=1): same error.
+- Sonar's own source file was not found by search; only the jar strings. Next: log 8 ticks of dy and packet types and compare with vanilla order (gravity applied before or after the move in 1.21.2+).
+Source: local packet logs (AFK_DBG_Y=1), Sonar README https://github.com/jonesdevelopment/sonar

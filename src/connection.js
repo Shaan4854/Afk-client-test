@@ -141,6 +141,7 @@ async function connect() {
   // Mineflayer never sends player_input (1.21.2+) while walking; Grim uses it to
   // predict movement. Send it on control-state change, before the movement packet.
   {
+    let lastPos = null;
     const MOVE_PKTS = new Set(['position', 'position_look', 'look', 'flying']);
     const origWrite = bot._client.write.bind(bot._client);
     bot._client.write = (name, params) => {
@@ -153,19 +154,29 @@ async function connect() {
           try { origWrite('player_input', { inputs }); if (process.env.AFK_DBG_INPUT) logger.log('[DBGIN] ' + mask); } catch (e) { if (process.env.AFK_DBG_INPUT) logger.log('[DBGIN] err ' + e.message); }
         }
       }
+      if (process.env.AFK_DBG_Y && !/pong|keep_alive/.test(name)) logger.log('[DBGW] ' + name + (params && params.y !== undefined ? ' y=' + Number(params.y).toFixed(3) : '') + (params && params.teleportId !== undefined ? ' id=' + params.teleportId : '') + (params && params.flags ? ' g=' + params.flags.onGround : ''));
+      // Vanilla sends a plain 'flying' packet when the position did not change; mineflayer's 1s keepalive
+      // sends 'position' instead (e.g. right after a server teleport). Sonar rejects that as a bad packet order.
+      if (name === 'position' && lastPos && params.x === lastPos.x && params.y === lastPos.y && params.z === lastPos.z && process.env.AFK_POS_AS_FLYING !== '0') {
+        return origWrite('flying', { onGround: !!(params.flags ? params.flags.onGround : params.onGround), flags: { onGround: !!(params.flags ? params.flags.onGround : params.onGround), hasHorizontalCollision: undefined } });
+      }
+      if (name === 'position' || name === 'position_look') lastPos = { x: params.x, y: params.y, z: params.z };
       return origWrite(name, params);
     };
   }
   if (process.env.AFK_FROUND_WIDTH === '1') bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
-  bot.on('forcedMove', () => { lastInputMask = -1; });
+  bot.on('forcedMove', () => { lastInputMask = -1; if (process.env.AFK_FORCED_VY === '1' && bot.entity && bot.entity.velocity.y === 0) bot.entity.velocity.y = -0.0784; if (process.env.AFK_FORCED_TICKEND !== '0' && tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} } });
+  if (process.env.AFK_DBG_Y) { let n = 0; bot.on('physicsTick', () => { if (n++ < 60) logger.log('[DBGY] tick ' + n + ' y=' + bot.entity.position.y.toFixed(4) + ' vy=' + bot.entity.velocity.y.toFixed(4) + ' g=' + bot.entity.onGround); }); bot._client.on('position', (p) => logger.log('[DBGY] server teleport ' + JSON.stringify({ x: p.x, y: p.y, z: p.z, flags: p.flags }))); bot._client.on('map_chunk', (c) => logger.log('[DBGY] chunk ' + c.x + ',' + c.z)); }
   // Simulated yaw must equal the yaw sent in the packet (mineflayer PR #3949): no slewing.
   if (process.env.AFK_YAW_SLEW !== '1') bot.once('spawn', () => { try { bot.physics.yawSpeed = 1e4; bot.physics.pitchSpeed = 1e4; } catch {} });
   if (process.env.AFK_DBG_INPUT) bot.on('physicsTick', () => { if (bot.controlState.jump) logger.log('[DBGJ] sp=' + bot.controlState.sprint + ' f=' + bot.controlState.forward + ' below=' + (bot.blockAt(bot.entity.position.offset(0,-0.5,0))||{}).name + ' ahead=' + (bot.blockAt(bot.entity.position.offset(0,0,0))||{}).name + ' pf=' + bot.pathfinder.isMoving() + ' y=' + bot.entity.position.y.toFixed(3) + ' g=' + bot.entity.onGround + ' vy=' + bot.entity.velocity.y.toFixed(3)); });
   // tick_end registered AFTER the pathfinder plugin so it is sent last in the tick.
   bot.on('physicsTick', () => {
     if (!tickEndSupported || !tickEndWorking) return;
-    try { bot._client.write('tick_end', {}); }
-    catch (e) { tickEndWorking = false; logger.log(`[!] client_tick_end packet rejected (${e.message}) - disabling for this connection.`); }
+    // physicsTick fires BEFORE mineflayer writes this tick's movement packet (same sync function),
+    // so defer to a microtask: order becomes movement packet, then tick_end, like a vanilla client.
+    queueMicrotask(() => { try { bot._client.write('tick_end', {}); }
+    catch (e) { tickEndWorking = false; logger.log(`[!] client_tick_end packet rejected (${e.message}) - disabling for this connection.`); } });
   });
 
   // ── forcedMove (Sonar verification) ─────────────────────────────────────
