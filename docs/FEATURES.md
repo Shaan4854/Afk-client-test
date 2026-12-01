@@ -15,8 +15,8 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 
 ## Queue (priority order)
 1. [x] Per-bot IP proxy (SOCKS5/HTTP CONNECT, encrypted at rest, masked in API). No VPN-block bypass.
-2. [ ] Alerts: Discord webhooks (kick, captcha needed, reconnect, stop condition)
-3. [ ] Stop conditions (log out when hit or when a player shows up)
+2. [x] Alerts: Discord webhooks (joined, kick, captcha needed, parked, stopped). Rate limited, URL stored encrypted.
+3. [x] Stop conditions: log out if hit, log out if a player appears (no reconnect, Start to resume)
 4. [ ] Inventory view, management, chests/menus, villager trading
 5. [ ] Auto GUI join (click through a join menu)
 6. [ ] Macros (triggers, steps, loops, variables, share)

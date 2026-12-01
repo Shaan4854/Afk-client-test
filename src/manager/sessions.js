@@ -48,12 +48,13 @@ class Session extends EventEmitter {
     this.child = child;
     child.on('message', (m) => this.onMsg(m));
     child.on('exit', (code, sig) => { if (this.child === child) this.onExit(code, sig); });
-    child.send({ type: 'start', cfg: { host, port, version, username: cfg.username, password: cfg.password, auth: cfg.auth, joinCommand: cfg.joinCommand, proxy: cfg.proxyUrl || '', toggles: db.getToggles(this.id), guiPort: 0 } });
+    child.send({ type: 'start', cfg: { host, port, version, username: cfg.username, password: cfg.password, auth: cfg.auth, joinCommand: cfg.joinCommand, proxy: cfg.proxyUrl || '', stop: cfg.stop || {}, toggles: db.getToggles(this.id), guiPort: 0 } });
     this.sys(`[*] Worker pid ${child.pid} started for '${cfg.name}'`);
   }
   onMsg(m) {
     if (m.type === 'logBatch') { for (const e of m.payload) { this.logs.push(e); if (this.logs.length > LOG_RING) this.logs.shift(); } this.emit('log', m.payload); }
     else if (m.type === 'status') { this.status = { ...this.status, ...strip(m.payload) }; if (m.payload.connected) { this.state = 'running'; this.crashes = 0; } this.emit('state'); }
+    else if (m.type === 'event') { try { const c = db.getRuntime(this.id); require('./notify').send(c && c.webhookUrl, c ? c.name : 'bot', m.payload.name, m.payload.text); } catch {} }
     else if (m.type === 'toggles') { this.toggles = m.payload; try { db.saveToggles(this.id, m.payload); } catch {} this.emit('state'); }
     else if (m.type === 'stats') { this.stats = m.payload; this.emit('stats', m.payload); }
   }

@@ -36,6 +36,7 @@ const flags = {
   verifying:          false,
   joinSent:           false,
   captchaPrompt:      false,
+  stopped:            false,
 };
 
 // ─── Per-connection timer / listener handles ───────────────────────────────

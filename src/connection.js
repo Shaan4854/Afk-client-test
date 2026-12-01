@@ -355,7 +355,7 @@ async function connect() {
     logger.logChat(raw, motd);
 
     if (raw.includes('<') || raw.includes('>')) return; // player chat
-    if ((text.includes('captcha') || text.includes('displayed on the map')) && !state.flags.captchaPrompt) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); }
+    if ((text.includes('captcha') || text.includes('displayed on the map')) && !state.flags.captchaPrompt) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); bus.emit('event', { name: 'captcha', text: 'Needs a human: the server wants a captcha. Open the dashboard and type the answer.' }); }
 
     const cfg = state.getConfig();
 
@@ -391,6 +391,18 @@ async function connect() {
 
   // ── Spawn ────────────────────────────────────────────────────────────────
   bot.once('spawn', () => {
+    bus.emit('event', { name: 'joined', text: 'Joined the server as ' + bot.username });
+    // Stop conditions (per bot, set in the dashboard): log out and do NOT reconnect.
+    const stopCfg = state.getConfig().stop || {};
+    const stopNow = (why) => {
+      if (state.flags.stopped) return;
+      state.flags.stopped = true;
+      logger.log('[Stop] ' + why + ' - logging out.');
+      bus.emit('event', { name: 'stopped', text: 'Stop condition: ' + why + '. Logged out, will not reconnect.' });
+      try { bot.quit(); } catch {}
+    };
+    if (stopCfg.onHit) { let hp = null; bot.on('health', () => { if (hp !== null && bot.health < hp) stopNow('took damage (health ' + hp + ' -> ' + bot.health + ')'); hp = bot.health; }); }
+    if (stopCfg.onPlayer) bot.on('entitySpawn', (e) => { if (e && e.type === 'player' && e.username !== bot.username && e !== bot.entity) stopNow('player ' + (e.username || 'unknown') + ' appeared nearby'); });
     state.resetReconnectAttempts();
     state.flags.loginSent = false;
     state.flags.eating    = false;
@@ -455,6 +467,7 @@ async function connect() {
       readable = String(reason);
     }
     logger.log(`[!] Kicked: ${readable}`);
+    bus.emit('event', { name: 'kick', text: 'Kicked: ' + readable.slice(0, 300) });
     const lower = readable.toLowerCase();
     if (lower.includes('internal error')) {
       // BungeeCord server switch — the proxy kicks with "internal error" when
@@ -495,8 +508,10 @@ async function connect() {
     if (captchaWaiting) {
       logger.log('[Human] Parked: the server wanted a captcha and the connection ended. Not retrying (no spam). Press Start in the dashboard when you are ready to answer it.');
       bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'captcha' });
+      bus.emit('event', { name: 'parked', text: 'Parked after a captcha kick. Not retrying until you press Start.' });
       return;
     }
+    if (state.flags.stopped) { logger.log('[Stop] Stopped by a stop condition. Not reconnecting. Press Start in the dashboard to bring it back.'); bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'stopped' }); return; }
     const passed  = state.flags.sonarPassed; state.flags.sonarPassed = false;
     const attempt = passed ? 0 : state.incrementReconnectAttempts();
     const delay   = passed ? 2000 : reconnectDelay(attempt);
