@@ -12,6 +12,7 @@ button{cursor:pointer;width:auto;background:#2b6cff;border:0;padding:7px 12px}bu
 #log{height:380px;overflow:auto;background:#0b0d11;padding:8px;font:12px monospace;border-radius:6px;white-space:pre-wrap}
 .chat{color:#8fd}.error{color:#f77}.sonar{color:#fc6}.auth{color:#9cf}.system{color:#bbb}
 #login{max-width:340px;margin:80px auto}.row{display:flex;gap:6px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#9aa;margin:2px 0}label.f input[type=checkbox]{margin:8px 0}
 </style></head><body>
 <div id="login" class="card"><h3>AFK Client</h3><input id="tok" type="password" placeholder="Admin token (data/admin-token)"><button onclick="doLogin()">Enter</button><div id="lerr" class="error"></div></div>
 <div id="app" style="display:none"><header><b>AFK Client · Phase 1</b><span id="conn">…</span></header>
@@ -21,10 +22,10 @@ button{cursor:pointer;width:auto;background:#2b6cff;border:0;padding:7px 12px}bu
 <input id="n_user" placeholder="Username"><input id="n_pass" type="password" placeholder="/login password (optional)">
 <select id="n_auth"><option value="offline">offline / cracked</option><option value="microsoft">microsoft</option></select>
 <input id="n_ver" placeholder="Server version (1.21+)" value="1.21.4"><label><input type="checkbox" id="n_via" style="width:auto"> Force ViaProxy</label>
-<input id="n_join" placeholder="Join command after login (optional, e.g. /server survival)"><button onclick="addBot()">Add</button><div id="aerr" class="error"></div></div></div>
+<label class="f">Join command after login (optional)<input id="n_join" placeholder="e.g. /server survival"></label><button onclick="addBot()">Add</button><div id="aerr" class="error"></div></div></div>
 <div class="card" id="detail"><b id="dtitle">Select a bot</b><div id="dstat" style="margin:6px 0;color:#9aa"></div>
 <div class="row" style="width:auto"><button onclick="act('start')">Start</button><button class="grey" onclick="act('stop')">Stop</button><button class="red" onclick="delBot()">Delete</button></div>
-<div id="edit" class="row" style="margin:6px 0"><input id="e_join" placeholder="Join command (sent once after login)"><label><input type="checkbox" id="e_auto" style="width:auto"> Autostart</label><input id="e_ss" placeholder="Online from HH:MM" style="max-width:130px"><input id="e_se" placeholder="until HH:MM" style="max-width:120px"><input id="e_stz" placeholder="Timezone" value="Asia/Kolkata" style="max-width:130px"><button class="grey" onclick="saveEdit()">Save</button></div>
+<div id="edit" class="row" style="margin:6px 0;align-items:flex-end;flex-wrap:wrap"><label class="f" style="flex:1;min-width:180px">Join command<input id="e_join" placeholder="/server survival"></label><label class="f">Autostart<br><input type="checkbox" id="e_auto" style="width:auto"></label><label class="f">Online from<input id="e_ss" placeholder="HH:MM" style="max-width:100px"></label><label class="f">Until<input id="e_se" placeholder="HH:MM" style="max-width:100px"></label><label class="f">Timezone<input id="e_stz" placeholder="Asia/Kolkata" value="Asia/Kolkata" style="max-width:130px"></label><button class="grey" onclick="saveEdit()">Save</button></div>
 <div id="log"></div><div class="row"><input id="cmd" placeholder="Command or chat (e.g. .help, hello)" onkeydown="if(event.key==='Enter')sendCmd()"><button onclick="sendCmd()">Send</button></div></div></main></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
