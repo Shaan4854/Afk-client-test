@@ -44,9 +44,15 @@ Method: unzip Sonar.jar, parse GravityHandler.class with python `jawa` (pip) and
 - Tolerance 1e-7 means the exact float32 drag used by prismarine-physics (Math.fround(0.98)) is what Sonar expects, not the exact double. I set exact doubles earlier; with float drag the dy is within tolerance of the expected value, with exact doubles the difference is 1.5e-9 which also passes. So the drag constant is not the failure.
 - Observed on our bot: first checked movement is dy=-0.0784 with ly equal to the teleport y, g=false, and Sonar rejects it. So the previous delta Sonar holds is not 0. Next: print Sonar's own expected value (decompile `failOrShowCaptcha` arguments) or try sending the first in-air packet with dy=0 as a real 'position' packet.
 
-## Sonar 2.1.53 on Paper 1.21.8 (own test server): state after decompile
+## Sonar 2.1.53 on Paper 1.21.8 (own test server): PASSES
 
-- GravityHandler passes once an unchanged position tick is sent as position_look (zero-delta needs rotation on protocol < 26.3) and exact double gravity is used (`AFK_POS_AS_LOOK`, default on).
-- After landing Sonar sends the vehicle stage. VehicleHandler expects: keepalive echo, then per tick player_input (floats <= 0.98), vehicle_move with boat y falling by exactly `prevMotion - 0.04` (tolerance 1e-7), paddle_boat, set_player_rotation/position in the right order, and tick_end on 1.21.2+.
-- Open: the raw packets the bot receives in that stage are `0x62 ffffffff0f`, `0x62 01`, `0x02 <entityId> 00` (decoded by minecraft-data 1.21.8 as held_item_slot x2 and animation), not spawn_entity or set_passengers. So the bot never mounts the boat and Sonar closes the socket after ~10 s. Either Sonar's 1.21.7/8 packet-id table differs from minecraft-data 1.21.8 or the vehicle stage uses ids the library maps differently. Not resolved yet; needs a raw-id comparison against a vanilla 1.21.8 client.
-- Debug: AFK_DBG_Y=1 prints `[RAW]` ids for held_item_slot/animation/passenger/vehicle packets.
+Log: `[Sonar] AfkRx7 has been verified successfully (1.513s!)`, then the bot joins ("joined the game"). Sonar kicks once with "You have successfully passed the verification", the client rejoins after 2 s.
+
+Sonar's stages (from decompiling GravityHandler, ProtocolHandler, VehicleHandler; packet ids from SonarPacketRegistry) and what a vanilla client does:
+1. Gravity: first tick as position_look with rotation (zero delta needs rotation), then exact double gravity `(vy-0.08)*0.98`. (`AFK_POS_AS_LOOK`, exact constants on 'login'.)
+2. Protocol check: Sonar sends a ping (answered with pong), then a hotbar change with an invalid slot (-1) and then a random valid slot. A vanilla client ignores the invalid slot and echoes the valid slot with a serverbound held_item_slot. Then Sonar swings the player's arm and expects a serverbound arm swing (hand 0). Mineflayer did neither; the old clamp to slot 0 also hid the problem.
+3. Vehicle check (boat, then minecart): Sonar spawns a boat at a random high Y and sets the player as passenger. A passenger sends no position packets. Per tick: rotation (look), vehicle_move with the boat falling `vy -= 0.0399999991...` (Sonar compares with tolerance 1e-7 against the float 0.04), steer_boat (boats only), tick_end. After 3 ticks Sonar removes the vehicle; the player must then fall from the boat position (not onGround, y <= boat y), then the same with a minecart.
+Mineflayer problems found: (a) physics stops on mount and only restarts after a server teleport; (b) it listens for 'entityGone' on the wrong emitter, so a removed vehicle never dismounts the bot. Both are worked around in src/connection.js (own ride tick at 20 Hz, own after-ride physics steps, manual dismount).
+
+Debug switches: AFK_DBG_W=1 (sent packets and `[RIDE]` lines), AFK_DBG_Y=1 (received packets), AFK_RIDE=0 turns the ride handling off.
+Limits: tested only on my own Paper 1.21.8 + Sonar 2.1.53 test server, offline mode, one version. Other Sonar versions and settings (map captcha, vehicle timing) untested.

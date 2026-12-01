@@ -124,7 +124,15 @@ async function connect() {
     return origWriteChannel(channel, data);
   };
   // A server (Sonar verification) may send an out-of-range held slot; mineflayer asserts and the worker crashes.
-  bot._client.prependListener('held_item_slot', (p) => { if (!(p && Number.isInteger(p.slot) && p.slot >= 0 && p.slot <= 8)) p.slot = 0; });
+  // Server-initiated hotbar change (Sonar's protocol check, also vanilla servers): an out-of-range slot is
+  // ignored (as the vanilla client does); a valid one is applied and then echoed with a serverbound
+  // held_item_slot, which is what the vanilla client does on its next tick (ensureHasSentCarriedItem).
+  bot._client.prependListener('held_item_slot', (p) => {
+    if (p && Number.isInteger(p.slot) && p.slot >= 0 && p.slot <= 8) { const slot = p.slot; setImmediate(() => { try { bot._client.write('held_item_slot', { slotId: slot }); } catch {} }); }
+    else p.slot = Number.isInteger(bot.quickBarSlot) ? bot.quickBarSlot : 0;
+  });
+  // Server swings our own arm: the vanilla client answers with a serverbound arm swing for this animation.
+  bot._client.on('animation', (p) => { if (p && p.animation === 0 && bot.entity && p.entityId === bot.entity.id) { try { bot._client.write('arm_animation', { hand: 0 }); } catch {} } });
   bot._client.on('state', (newState) => {
     if (newState !== 'configuration') return;
     try {
@@ -152,10 +160,77 @@ async function connect() {
   // Mineflayer never sends player_input (1.21.2+) while walking; Grim uses it to
   // predict movement. Send it on control-state change, before the movement packet.
   {
-    let lastPos = null, lastLook = null;
+    // Sonar's gravity check wants the zero-delta tick as position_look, but Grim flags repeated identical looks
+    // (AimDuplicateLook), so only do it for 12 s after a login/teleport (Sonar's check window).
+    let lastPos = null, lastLook = null, lastTeleportAt = Date.now();
+    bot.on('forcedMove', () => { lastTeleportAt = Date.now(); });
     const MOVE_PKTS = new Set(['position', 'position_look', 'look', 'flying']);
     const origWrite = bot._client.write.bind(bot._client);
+    // Riding a vehicle (Sonar's boat check, or any server): a vanilla client sends no position packets while a
+    // passenger. Per tick it sends the player rotation, then the vehicle's movement, then the paddle state.
+    let boat = null;
+    const boatMotion = (v) => {
+      if (!boat || boat.id !== v.id) boat = { id: v.id, y: v.position.y, vy: 0 };
+      boat.vy -= 0.03999999910593033; boat.y += boat.vy; // free fall of an unsupported boat, exact doubles
+      return boat;
+    };
+    // mineflayer's physics loop stops while mounted, so drive the passenger tick ourselves (20 Hz).
+    // mineflayer only resumes physics after a server teleport, but the vehicle is removed without one (Sonar's
+    // check, boats breaking). While nothing else is ticking after a ride, step the player ourselves, like vanilla.
+    // mineflayer listens for 'entityGone' on the wrong emitter, so a removed vehicle never dismounts the bot.
+    bot.on('entityGone', (en) => { if (bot.vehicle && en === bot.vehicle) { const v = bot.vehicle; bot.vehicle = null; bot.emit('dismount', v); } });
+    let rode = false, lastPhysics = Date.now();
+    bot.on('physicsTick', () => { lastPhysics = Date.now(); });
+    bot.on('forcedMove', () => { rode = false; });
+    const { PlayerState } = require('prismarine-physics');
+    const afterRideTick = () => {
+      try {
+        const ps = new PlayerState(bot, bot.controlState);
+        bot.physics.simulatePlayer(ps, bot.world).apply(bot);
+        const e = bot.entity, deg = (r) => -r * 180 / Math.PI + 180;
+        if (process.env.AFK_DBG_W && (afterRideTick.n = (afterRideTick.n || 0) + 1) <= 12) logger.log('[RIDE] after-ride ' + afterRideTick.n + ' y=' + e.position.y + ' g=' + e.onGround + ' t=' + Date.now() % 100000);
+        origWrite('position_look', { x: e.position.x, y: e.position.y, z: e.position.z, yaw: deg(e.yaw), pitch: -e.pitch * 180 / Math.PI, flags: { onGround: !!e.onGround, hasHorizontalCollision: false } });
+        if (tickEndSupported && tickEndWorking) origWrite('tick_end', {});
+      } catch (e) { logger.log('[!] after-ride tick failed: ' + e.message); }
+    };
+    const rideTick = () => {
+      if (!bot.vehicle || !bot.vehicle.position || !bot.entity) {
+        boat = null;
+        if (rode && bot.entity && Date.now() - lastPhysics > 120) afterRideTick();
+        return;
+      }
+      rode = true;
+      const deg = (r) => -r * 180 / Math.PI + 180;
+      const v = bot.vehicle, b = boatMotion(v);
+      if (process.env.AFK_DBG_W && (b.n = (b.n || 0) + 1) <= 5) logger.log('[RIDE] tick ' + b.n + ' y=' + b.y + ' vy=' + b.vy + ' t=' + Date.now() % 100000);
+      try {
+        origWrite('look', { yaw: deg(bot.entity.yaw), pitch: -bot.entity.pitch * 180 / Math.PI, flags: { onGround: false, hasHorizontalCollision: false } });
+        origWrite('vehicle_move', { x: v.position.x, y: b.y, z: v.position.z, yaw: deg(bot.entity.yaw), pitch: 0, onGround: false });
+        if (/boat|raft/.test(String(v.name || ''))) origWrite('steer_boat', { leftPaddle: false, rightPaddle: false });
+        // the passenger travels with its vehicle (vanilla), so after the server removes the vehicle the player falls from there
+        bot.entity.position.set(v.position.x, b.y - 0.1, v.position.z); bot.entity.velocity.set(0, 0, 0); bot.entity.onGround = false;
+        if (tickEndSupported && tickEndWorking) origWrite('tick_end', {});
+      } catch (e) { logger.log('[!] ride tick failed: ' + e.message); }
+    };
+    const rideTimer = setInterval(() => { if (process.env.AFK_RIDE !== '0') rideTick(); }, 50);
+    bot._client.once('end', () => clearInterval(rideTimer));
+    bot.once('end', () => clearInterval(rideTimer));
     bot._client.write = (name, params) => {
+      if (bot.vehicle && MOVE_PKTS.has(name)) return; // vanilla sends no position packets while a passenger
+      if (false) {
+        const yaw = bot.entity ? bot.entity.yaw : 0, pitch = bot.entity ? bot.entity.pitch : 0;
+        const deg = (r) => -r * 180 / Math.PI + 180; // mineflayer radians -> notchian degrees
+        const v = bot.vehicle, b = boatMotion(v);
+        if (process.env.AFK_DBG_W && b.n === undefined) b.n = 0;
+        if (process.env.AFK_DBG_W && b.n++ < 6) logger.log('[RIDE] vehicle_move y=' + b.y + ' vy=' + b.vy);
+        try {
+          origWrite('look', { yaw: deg(yaw), pitch: -pitch * 180 / Math.PI, flags: { onGround: false, hasHorizontalCollision: false } });
+          origWrite('vehicle_move', { x: v.position.x, y: b.y, z: v.position.z, yaw: deg(yaw), pitch: 0, onGround: false });
+          origWrite('steer_boat', { leftPaddle: false, rightPaddle: false });
+        } catch (e) { logger.log('[!] ride packet failed: ' + e.message); }
+        return;
+      }
+      if (!bot.vehicle) boat = null;
       if (tickEndSupported && MOVE_PKTS.has(name)) {
         const c = bot.controlState || {};
         const inputs = { forward: !!c.forward, backward: !!c.back, left: !!c.left, right: !!c.right, jump: !!c.jump, shift: !!c.sneak, sprint: !!c.sprint };
@@ -169,7 +244,7 @@ async function connect() {
       // Vanilla sends a plain 'flying' packet when the position did not change; mineflayer's 1s keepalive
       // sends 'position' instead (e.g. right after a server teleport). Sonar rejects that as a bad packet order.
       if (name === 'position' && lastPos && params.x === lastPos.x && params.y === lastPos.y && params.z === lastPos.z && process.env.AFK_POS_AS_FLYING !== '0') {
-        if (process.env.AFK_POS_AS_LOOK !== '0' && lastLook) { try { return origWrite('position_look', { ...params, yaw: lastLook.yaw, pitch: lastLook.pitch }); } catch (e) { logger.log('[!] position_look convert failed: ' + e.message); } }
+        if (process.env.AFK_POS_AS_LOOK !== '0' && lastLook && Date.now() - lastTeleportAt < 12000) { try { return origWrite('position_look', { ...params, yaw: lastLook.yaw, pitch: lastLook.pitch }); } catch (e) { logger.log('[!] position_look convert failed: ' + e.message); } }
         return origWrite('flying', { onGround: !!(params.flags ? params.flags.onGround : params.onGround), flags: { onGround: !!(params.flags ? params.flags.onGround : params.onGround), hasHorizontalCollision: undefined } });
       }
       if (name === 'position' || name === 'position_look') lastPos = { x: params.x, y: params.y, z: params.z };
@@ -182,7 +257,9 @@ async function connect() {
   if (process.env.AFK_DOUBLE_GRAVITY !== '0') bot._client.on('login', () => { try { bot.physics.gravity = 0.08; bot.physics.airdrag = 0.98; } catch {} });
   bot.on('forcedMove', () => { lastInputMask = -1; if (process.env.AFK_FORCED_VY === '1' && bot.entity && bot.entity.velocity.y === 0) bot.entity.velocity.y = -0.0784; if (process.env.AFK_FORCED_TICKEND === '1' && tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} } });
   if (process.env.AFK_DBG_Y) { for (const ev of ['disconnect', 'kick_disconnect', 'end', 'error']) bot._client.on(ev, (p) => logger.log('[DBGD] ' + ev + ' ' + JSON.stringify(p && p.reason !== undefined ? p.reason : (p && p.message) || p).slice(0, 300))); }
-  if (process.env.AFK_DBG_Y) bot._client.on('raw', (buf, meta) => { if (meta.state === 'play' && buf.length < 80 && /held|anim|passen|spawn_entity|vehicle|move_vehicle/.test(meta.name)) logger.log('[RAW] ' + meta.name + ' ' + buf.toString('hex')); });
+  if (process.env.AFK_DBG_W) { bot.on('entityAttach', (e, v) => logger.log('[RIDE] attach ' + e.id + ' -> ' + (v && v.id) + ' me=' + (bot.entity && bot.entity.id))); bot.on('dismount', () => logger.log('[RIDE] dismount t=' + Date.now() % 100000 + ' pos=' + bot.entity.position)); bot._client.on('keep_alive', () => logger.log('[RIDE] keep_alive in t=' + Date.now() % 100000)); bot.on('mount', () => logger.log('[RIDE] mount vehicle=' + (bot.vehicle && bot.vehicle.id))); let pt = 0; bot.on('physicsTick', () => { if (pt++ % 5 === 0 || bot.vehicle === null) logger.log('[RIDE] physicsTick #' + pt + ' vehicle=' + !!bot.vehicle); }); }
+  if (process.env.AFK_DBG_W) { const w0 = bot._client.write.bind(bot._client); bot._client.write = (n, p) => { if (!/^(position|position_look|look|flying|tick_end|player_input)$/.test(n)) logger.log('[SEND] ' + n + ' ' + JSON.stringify(p).slice(0, 100)); return w0(n, p); }; }
+  if (process.env.AFK_DBG_Y) bot._client.on('raw', (buf, meta) => { if (meta.state === 'play' && buf.length < 90 && !/chunk|light|keep_alive|ping|update_time|map_chunk|login|difficulty|tags|registry|recipe|declare|abilities|spawn_position|update_view|player_info|window_items|set_slot|experience/.test(meta.name)) logger.log('[RAW] ' + meta.name + ' ' + buf.toString('hex')); });
   if (process.env.AFK_DBG_Y) bot._client.on('packet', (d, meta) => { if (meta.state === 'play' && !/chunk|light|keep_alive|ping|update_time|entity_velocity/.test(meta.name)) logger.log('[DBGI] ' + meta.name + ' ' + JSON.stringify(d).slice(0, 160)); });
   if (process.env.AFK_DBG_Y) { let n = 0; bot.on('physicsTick', () => { if (n++ < 60) logger.log('[DBGY] tick ' + n + ' y=' + bot.entity.position.y.toPrecision(17) + ' vy=' + bot.entity.velocity.y.toFixed(4) + ' g=' + bot.entity.onGround); }); bot._client.on('position', (p) => logger.log('[DBGY] server teleport ' + JSON.stringify({ x: p.x, y: p.y, z: p.z, flags: p.flags }))); bot._client.on('map_chunk', (c) => logger.log('[DBGY] chunk ' + c.x + ',' + c.z)); }
   // Simulated yaw must equal the yaw sent in the packet (mineflayer PR #3949): no slewing.
@@ -373,7 +450,8 @@ async function connect() {
       logger.log('[Bungee] Server transfer detected — reconnecting to sub-server...');
       return; // let the 'end' handler reconnect normally
     }
-    if (lower.includes('bot verification')) logger.log('[Sonar] ⚠  Failed: gravity/main check');
+    if (lower.includes('successfully passed the verification')) { state.flags.sonarPassed = true; logger.log('[Sonar] ✓ Verification passed - rejoining.'); }
+    else if (lower.includes('bot verification')) logger.log('[Sonar] ⚠  Failed: gravity/main check');
     else if (lower.includes('too many'))    logger.log('[Sonar] ⚠  Failed: reconnect rate-limit — backing off');
     else if (lower.includes('captcha'))     logger.log('[Sonar] ⚠  Failed: CAPTCHA (map-image)');
     else if (lower.includes('resource pack')) logger.log('[ResourcePack] ⚠  Kicked over the resource pack — see [ResourcePack] lines above for what was offered.');
@@ -399,8 +477,9 @@ async function connect() {
     state.setBot(null);
     state.resetConnectionFlags();
 
-    const attempt = state.incrementReconnectAttempts();
-    const delay   = reconnectDelay(attempt);
+    const passed  = state.flags.sonarPassed; state.flags.sonarPassed = false;
+    const attempt = passed ? 0 : state.incrementReconnectAttempts();
+    const delay   = passed ? 2000 : reconnectDelay(attempt);
     logger.log(`[!] Disconnected: ${reason} (attempt #${attempt}) — reconnecting in ${(delay / 1000).toFixed(1)} s...`);
     bus.emit('status', { connected: false, reconnecting: true, attempt, nextRetry: (delay / 1000).toFixed(1), ...state.publicConfig() });
     setTimeout(connect, delay);
