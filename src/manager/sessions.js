@@ -42,7 +42,7 @@ class Session extends EventEmitter {
       this.sys(`[!] ${e.message}`, 'error'); this.crashes++; this.state = 'crashed'; this.emit('state'); this.scheduleRestart(); return;
     }
     if (!this.wantRun) { this.releaseVia(); this.state = 'stopped'; this.emit('state'); return; } // stopped while ViaProxy was starting
-    const child = fork(WORKER, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], execArgv: ['--max-old-space-size=96'] });
+    const child = fork(WORKER, [], { stdio: ['ignore', process.env.AFK_WORKER_STDERR ? 'inherit' : 'ignore', process.env.AFK_WORKER_STDERR ? 'inherit' : 'ignore', 'ipc'], execArgv: ['--max-old-space-size=96'] });
     this.child = child;
     child.on('message', (m) => this.onMsg(m));
     child.on('exit', (code, sig) => { if (this.child === child) this.onExit(code, sig); });

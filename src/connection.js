@@ -114,6 +114,8 @@ async function connect() {
     if (channel === 'minecraft:brand') { if (brandSent) return; brandSent = true; }
     return origWriteChannel(channel, data);
   };
+  // A server (Sonar verification) may send an out-of-range held slot; mineflayer asserts and the worker crashes.
+  bot._client.prependListener('held_item_slot', (p) => { if (!(p && Number.isInteger(p.slot) && p.slot >= 0 && p.slot <= 8)) p.slot = 0; });
   bot._client.on('state', (newState) => {
     if (newState !== 'configuration') return;
     try {
@@ -141,7 +143,7 @@ async function connect() {
   // Mineflayer never sends player_input (1.21.2+) while walking; Grim uses it to
   // predict movement. Send it on control-state change, before the movement packet.
   {
-    let lastPos = null;
+    let lastPos = null, lastLook = null;
     const MOVE_PKTS = new Set(['position', 'position_look', 'look', 'flying']);
     const origWrite = bot._client.write.bind(bot._client);
     bot._client.write = (name, params) => {
@@ -158,9 +160,11 @@ async function connect() {
       // Vanilla sends a plain 'flying' packet when the position did not change; mineflayer's 1s keepalive
       // sends 'position' instead (e.g. right after a server teleport). Sonar rejects that as a bad packet order.
       if (name === 'position' && lastPos && params.x === lastPos.x && params.y === lastPos.y && params.z === lastPos.z && process.env.AFK_POS_AS_FLYING !== '0') {
+        if (process.env.AFK_POS_AS_LOOK !== '0' && lastLook) { try { return origWrite('position_look', { ...params, yaw: lastLook.yaw, pitch: lastLook.pitch }); } catch (e) { logger.log('[!] position_look convert failed: ' + e.message); } }
         return origWrite('flying', { onGround: !!(params.flags ? params.flags.onGround : params.onGround), flags: { onGround: !!(params.flags ? params.flags.onGround : params.onGround), hasHorizontalCollision: undefined } });
       }
       if (name === 'position' || name === 'position_look') lastPos = { x: params.x, y: params.y, z: params.z };
+      if (name === 'position_look' || name === 'look') lastLook = { yaw: params.yaw, pitch: params.pitch };
       return origWrite(name, params);
     };
   }
@@ -168,6 +172,9 @@ async function connect() {
   // Sonar expects exact double fall motion (vy = (vy - 0.08) * 0.98); prismarine-physics uses a float32 airdrag, which makes dy off by 1.5e-9 and fails Sonar.
   if (process.env.AFK_DOUBLE_GRAVITY !== '0') bot._client.on('login', () => { try { bot.physics.gravity = 0.08; bot.physics.airdrag = 0.98; } catch {} });
   bot.on('forcedMove', () => { lastInputMask = -1; if (process.env.AFK_FORCED_VY === '1' && bot.entity && bot.entity.velocity.y === 0) bot.entity.velocity.y = -0.0784; if (process.env.AFK_FORCED_TICKEND === '1' && tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} } });
+  if (process.env.AFK_DBG_Y) { for (const ev of ['disconnect', 'kick_disconnect', 'end', 'error']) bot._client.on(ev, (p) => logger.log('[DBGD] ' + ev + ' ' + JSON.stringify(p && p.reason !== undefined ? p.reason : (p && p.message) || p).slice(0, 300))); }
+  if (process.env.AFK_DBG_Y) bot._client.on('raw', (buf, meta) => { if (meta.state === 'play' && buf.length < 80 && /held|anim|passen|spawn_entity|vehicle|move_vehicle/.test(meta.name)) logger.log('[RAW] ' + meta.name + ' ' + buf.toString('hex')); });
+  if (process.env.AFK_DBG_Y) bot._client.on('packet', (d, meta) => { if (meta.state === 'play' && !/chunk|light|keep_alive|ping|update_time|entity_velocity/.test(meta.name)) logger.log('[DBGI] ' + meta.name + ' ' + JSON.stringify(d).slice(0, 160)); });
   if (process.env.AFK_DBG_Y) { let n = 0; bot.on('physicsTick', () => { if (n++ < 60) logger.log('[DBGY] tick ' + n + ' y=' + bot.entity.position.y.toPrecision(17) + ' vy=' + bot.entity.velocity.y.toFixed(4) + ' g=' + bot.entity.onGround); }); bot._client.on('position', (p) => logger.log('[DBGY] server teleport ' + JSON.stringify({ x: p.x, y: p.y, z: p.z, flags: p.flags }))); bot._client.on('map_chunk', (c) => logger.log('[DBGY] chunk ' + c.x + ',' + c.z)); }
   // Simulated yaw must equal the yaw sent in the packet (mineflayer PR #3949): no slewing.
   if (process.env.AFK_YAW_SLEW !== '1') bot.once('spawn', () => { try { bot.physics.yawSpeed = 1e4; bot.physics.pitchSpeed = 1e4; } catch {} });
