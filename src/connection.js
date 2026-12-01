@@ -90,6 +90,27 @@ async function connect() {
     hideErrors:           false,
   });
 
+  // ── configuration-phase client info (Sonar / strict anti-bot). Mineflayer already sends the brand in configuration; sending it twice is itself flagged. ───────────
+  // The real 1.20.2+ client sends its client settings during the
+  // CONFIGURATION state, before play. Mineflayer only sends them after login
+  // (play state), so Sonar reports "didn't send client settings". Send them
+  // as soon as the client enters configuration.
+  // Mineflayer sends the brand again after login; a second brand packet is
+  // flagged as "duplicate client brand", so drop the later one.
+  const origWriteChannel = bot._client.writeChannel.bind(bot._client);
+  let brandSent = false;
+  bot._client.writeChannel = (channel, data) => {
+    if (channel === 'minecraft:brand') { if (brandSent) return; brandSent = true; }
+    return origWriteChannel(channel, data);
+  };
+  bot._client.on('state', (newState) => {
+    if (newState !== 'configuration') return;
+    try {
+      bot.setSettings({});
+      bot._client.writeChannel('minecraft:brand', 'vanilla'); // brand must arrive during configuration
+    } catch (e) { logger.log(`[!] Could not send configuration client info: ${e.message}`); }
+  });
+
   state.setBot(bot);
   state.flags.loggedIn = false;
   bot.loadPlugin(pathfinder);
@@ -101,6 +122,7 @@ async function connect() {
   // it every position/look packet looks unbounded and gets flagged even at
   // idle. We send it ourselves on servers new enough to expect it.
   let tickEndSupported = false;
+  bot._client.on('login', () => { tickEndSupported = versionAtLeast(bot._client.version || bot.version || '0', '1.21.2'); });
   let tickEndWorking   = true;
   bot.on('physicsTick', () => {
     if (!tickEndSupported || !tickEndWorking) return;
@@ -136,6 +158,7 @@ async function connect() {
   });
 
   bot.on('forcedMove', () => {
+    if (tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} }
     const newPos = bot.entity?.position;
     const jumpDistance = (lastKnownPos && newPos) ? lastKnownPos.distanceTo(newPos) : Infinity;
 
@@ -153,7 +176,7 @@ async function connect() {
       // Disable physics for ~2 ticks only (not the whole verify window) so
       // gravity/knockback still work. Closes the gap where mineflayer's local
       // state is behind the server's chunk data right after a teleport.
-      bot.physicsEnabled = false;
+      if (process.env.AFK_FREEZE_PHYSICS === '1') bot.physicsEnabled = false; // off by default: Sonar needs gravity ticks right after the teleport
       clearTimeout(state.handles.physicsResumeTimeout);
       state.handles.physicsResumeTimeout = setTimeout(() => {
         bot.physicsEnabled = true;
