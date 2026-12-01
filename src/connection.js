@@ -85,6 +85,16 @@ async function connect() {
     username:             CONFIG.username,
     version:              version,        // always a real version string now
     auth:                 CONFIG.auth,
+    // Microsoft device-code login: the code + link show up in the bot log and the
+    // status payload (dashboard). Tokens are cached per account so it is one-time.
+    ...(CONFIG.auth === 'microsoft' ? {
+      profilesFolder: require('path').join(process.env.AFK_DATA || require('os').tmpdir(), 'msa-profiles', String(CONFIG.username || 'default').replace(/[^a-zA-Z0-9_.@-]/g, '_')),
+      onMsaCode: (data) => {
+        const uri = data.verification_uri || 'https://www.microsoft.com/link';
+        logger.log(`[MSA] Open ${uri} and enter code ${data.user_code} (expires in ${data.expires_in || 900}s)`);
+        bus.emit('status', { msa: { code: data.user_code, uri, expiresAt: Date.now() + (data.expires_in || 900) * 1000 } });
+      },
+    } : {}),
     checkTimeoutInterval: 30000,
     physicsEnabled:       true,
     maxCatchupTicks:      1, // never burst-replay missed ticks (event-loop stalls from pathfinding otherwise trip Grim's Timer check)
@@ -123,7 +133,7 @@ async function connect() {
   // it every position/look packet looks unbounded and gets flagged even at
   // idle. We send it ourselves on servers new enough to expect it.
   let tickEndSupported = false;
-  bot._client.on('login', () => { tickEndSupported = versionAtLeast(bot._client.version || bot.version || '0', '1.21.2'); });
+  bot._client.on('login', () => { bus.emit('status', { msa: null }); tickEndSupported = versionAtLeast(bot._client.version || bot.version || '0', '1.21.2'); });
   let tickEndWorking   = true;
   let lastInputMask    = -1;
 

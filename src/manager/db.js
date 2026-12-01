@@ -27,7 +27,7 @@ function assertVersion(v) {
 function clean(b, cur) {
   const o = {};
   if (b.host !== undefined || !cur) { const h = String(b.host ?? '').trim(); if (!h || /[\s\x00-\x1f]/.test(h)) throw new Error('invalid host'); o.host = h; }
-  if (b.username !== undefined || !cur) { const u = String(b.username ?? '').trim(); if (!u || u.length > 16 || /[\s\x00-\x1f]/.test(u)) throw new Error('invalid username (1-16 chars, no spaces)'); o.username = u; }
+  if (b.username !== undefined || !cur) { const u = String(b.username ?? '').trim(); if (!u || u.length > (b.auth === 'microsoft' || cur?.auth === 'microsoft' ? 64 : 16) || /[\s\x00-\x1f]/.test(u)) throw new Error('invalid username (1-16 chars, or up to 64 for Microsoft accounts; no spaces)'); o.username = u; }
   if (b.port !== undefined || !cur) { const n = b.port === undefined || b.port === '' ? 25565 : Number(b.port); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error('invalid port'); o.port = n; }
   if (b.auth !== undefined) { if (!['offline', 'microsoft'].includes(b.auth)) throw new Error('invalid auth'); o.auth = b.auth; }
   return o;
