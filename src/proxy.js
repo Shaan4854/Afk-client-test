@@ -5,10 +5,11 @@
 const net = require('net');
 
 function parse(url) {
+  if (String(url).length > 2000) throw new Error('proxy URL too long');
   let u; try { u = new URL(String(url).trim()); } catch { throw new Error('invalid proxy URL (use socks5://user:pass@host:port or http://host:port)'); }
   const proto = u.protocol.replace(':', '');
   if (!['socks5', 'socks', 'http'].includes(proto)) throw new Error('proxy must be socks5:// or http://');
-  if (!u.hostname || /[\s\x00-\x1f]/.test(u.hostname)) throw new Error('invalid proxy host');
+  if (!u.hostname || u.hostname.length > 253 || /[\s\x00-\x1f]/.test(u.hostname)) throw new Error('invalid proxy host');
   const port = Number(u.port || (proto === 'http' ? 8080 : 1080));
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid proxy port');
   return { type: proto === 'http' ? 'http' : 'socks5', host: u.hostname, port, user: decodeURIComponent(u.username || ''), pass: decodeURIComponent(u.password || '') };

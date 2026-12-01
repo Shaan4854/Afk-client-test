@@ -28,3 +28,5 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 
 ## Final step (after all features are built)
 - [ ] Tests get written via Gemini using the owner's Google account in the browser. Parent arranges this. Do not start it before the build is finished.
+
+Note: stop condition 'log out if hit' triggers on ANY health loss (fall, fire, suffocation too), by design: an AFK bot that is losing health is in danger.
