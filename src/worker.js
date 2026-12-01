@@ -20,6 +20,7 @@ process.on('message', (m) => {
     started = true;
     const cfg = { guiPort: 0, ...m.cfg };
     state.setConfig(cfg);
+    for (const [k, v] of Object.entries(cfg.toggles || {})) if (k in state.flags && typeof v === 'boolean') state.flags[k] = v;
     require('./commands'); // subscribes itself to bus 'command'
     require('./connection').connect();
   } else if (m.type === 'command' && typeof m.line === 'string') {

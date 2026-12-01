@@ -19,6 +19,17 @@ db.exec(`CREATE TABLE IF NOT EXISTS bots (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`);
 
+try { db.exec("ALTER TABLE bots ADD COLUMN toggles TEXT NOT NULL DEFAULT ''"); } catch {}
+const TOGGLE_KEYS = ['autoEatEnabled', 'antiAfkEnabled', 'autoRespawnEnabled', 'cameraEnabled'];
+function getToggles(id) {
+  const r = db.prepare('SELECT toggles FROM bots WHERE id=?').get(id);
+  try { const t = JSON.parse(r?.toggles || '{}'); return Object.fromEntries(TOGGLE_KEYS.filter(k => typeof t[k] === 'boolean').map(k => [k, t[k]])); } catch { return {}; }
+}
+function saveToggles(id, t) {
+  const o = Object.fromEntries(TOGGLE_KEYS.filter(k => typeof t?.[k] === 'boolean').map(k => [k, t[k]]));
+  db.prepare('UPDATE bots SET toggles=? WHERE id=?').run(JSON.stringify(o), id);
+}
+
 // Only 1.21+ Java is supported (Shaan's rule).
 function assertVersion(v) {
   const m = /^1\.(\d+)(?:\.(\d+))?$/.exec(String(v));
@@ -70,4 +81,4 @@ function update(id, b) {
   return get(id);
 }
 function remove(id) { return db.prepare('DELETE FROM bots WHERE id=?').run(id).changes > 0; }
-module.exports = { list, get, getRuntime, create, update, remove, db };
+module.exports = { getToggles, saveToggles, TOGGLE_KEYS, list, get, getRuntime, create, update, remove, db };
