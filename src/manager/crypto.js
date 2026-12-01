@@ -24,10 +24,13 @@ function encrypt(plain) {
 }
 function decrypt(blob) {
   if (!blob) return '';
+  if (!blob.startsWith('v1:')) throw new Error('stored password is corrupt or in an unknown format');
   const b = Buffer.from(blob.slice(3), 'base64');
+  if (b.length < 29) throw new Error('stored password is corrupt');
   const d = crypto.createDecipheriv('aes-256-gcm', KEY, b.subarray(0, 12));
   d.setAuthTag(b.subarray(12, 28));
-  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+  try { return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'); }
+  catch { throw new Error('cannot decrypt stored password (data/secret.key changed?) - re-enter it'); }
 }
 function tokenOk(t) {
   if (typeof t !== 'string' || !t || !ADMIN_TOKEN || ADMIN_TOKEN.length < 16) return false;

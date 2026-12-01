@@ -27,6 +27,11 @@ const t = async (label, fn) => { if (process.env.VIA_ONLY && !/^ViaProxy/.test(l
   await t('rejects version below 1.21', async () => { const r = await call('POST', '/bots', { host: HOST, username: 'x', version: '1.20.4' }); assert.equal(r.status, 400); });
   await t('socket without token refused', async () => { const c = io(base, { auth: { token: 'bad' }, reconnection: false }); const err = await new Promise((res) => c.on('connect_error', res)); assert(/unauthorized/.test(err.message)); c.close(); });
 
+  await t('validation: bad port/host/auth/empty command rejected', async () => {
+    assert.equal((await call('POST', '/bots', { host: HOST, username: 'x', port: 70000, version: VER })).status, 400);
+    assert.equal((await call('POST', '/bots', { host: ' ', username: 'x', version: VER })).status, 400);
+    assert.equal((await call('POST', '/bots', { host: HOST, username: 'x', auth: 'foo', version: VER })).status, 400);
+  });
   let a, b;
   await t('create 2 bots; password never returned, stored encrypted', async () => {
     a = (await call('POST', '/bots', { name: 'A', host: HOST, port: PORT, username: 'AfkA', password: 'secret123', version: VER })).body;
@@ -61,6 +66,7 @@ const t = async (label, fn) => { if (process.env.VIA_ONLY && !/^ViaProxy/.test(l
     const pid = sessions.get(a.id).child.pid; process.kill(pid, 'SIGKILL');
     await waitFor(() => sessions.get(a.id).state === 'running' && sessions.get(a.id).child?.pid !== pid, 60000, 'restart');
   });
+  await t('empty command rejected', async () => { assert.equal((await call('POST', `/bots/${a.id}/command`, {})).status, 400); });
   await t('stop works, worker gone', async () => {
     await call('POST', `/bots/${a.id}/stop`); await waitFor(() => sessions.get(a.id).state === 'stopped', 8000, 'stopped');
   });

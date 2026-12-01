@@ -24,7 +24,8 @@ class Session extends EventEmitter {
 
   async start() {
     if (this.child || this.state === 'starting') return;
-    const cfg = db.getRuntime(this.id);
+    let cfg;
+    try { cfg = db.getRuntime(this.id); } catch (e) { this.sys(`[!] ${e.message}`, 'error'); this.state = 'crashed'; this.emit('state'); return; }
     if (!cfg) throw new Error('no such bot');
     this.wantRun = true; if (!this.restartTimer) this.crashes = this.crashes; this.state = 'starting'; this.emit('state');
     let host = cfg.host, port = cfg.port, version = cfg.version;
@@ -80,4 +81,10 @@ const sessions = new Map();
 function get(id) { if (!sessions.has(id)) sessions.set(id, new Session(id)); return sessions.get(id); }
 function drop(id) { const s = sessions.get(id); if (s) { s.stop(); sessions.delete(id); } }
 function stopAll() { for (const s of sessions.values()) s.stop(); }
-module.exports = { get, drop, stopAll, all: () => [...sessions.values()] };
+// resolves once every worker has exited (SIGKILL fallback inside stop())
+function stopAllAndWait(ms = 4000) {
+  stopAll();
+  const end = Date.now() + ms;
+  return new Promise((res) => { const t = setInterval(() => { if (![...sessions.values()].some((s) => s.child) || Date.now() > end) { clearInterval(t); res(); } }, 100); });
+}
+module.exports = { get, drop, stopAll, stopAllAndWait, all: () => [...sessions.values()] };

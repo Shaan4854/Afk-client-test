@@ -16,7 +16,7 @@ let nextPort = Number(process.env.VIA_BASE_PORT) || 25600;
 
 function freePort() {
   return new Promise((res, rej) => {
-    const tryPort = (p) => { const s = net.createServer(); s.once('error', () => tryPort(p + 1)); s.listen(p, '127.0.0.1', () => s.close(() => { nextPort = p + 1; res(p); })); };
+    const tryPort = (p) => { if (p > 65000) p = Number(process.env.VIA_BASE_PORT) || 25600; const s = net.createServer(); s.once('error', () => tryPort(p + 1)); s.listen(p, '127.0.0.1', () => s.close(() => { nextPort = p + 1; res(p); })); };
     tryPort(nextPort);
   });
 }

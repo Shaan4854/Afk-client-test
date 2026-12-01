@@ -24,6 +24,14 @@ function assertVersion(v) {
   const m = /^1\.(\d+)(?:\.(\d+))?$/.exec(String(v));
   if (!m || Number(m[1]) < 21) throw new Error('version must be 1.21 or newer (e.g. 1.21.4)');
 }
+function clean(b, cur) {
+  const o = {};
+  if (b.host !== undefined || !cur) { const h = String(b.host ?? '').trim(); if (!h || /[\s\x00-\x1f]/.test(h)) throw new Error('invalid host'); o.host = h; }
+  if (b.username !== undefined || !cur) { const u = String(b.username ?? '').trim(); if (!u || u.length > 16 || /[\s\x00-\x1f]/.test(u)) throw new Error('invalid username (1-16 chars, no spaces)'); o.username = u; }
+  if (b.port !== undefined || !cur) { const n = b.port === undefined || b.port === '' ? 25565 : Number(b.port); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error('invalid port'); o.port = n; }
+  if (b.auth !== undefined) { if (!['offline', 'microsoft'].includes(b.auth)) throw new Error('invalid auth'); o.auth = b.auth; }
+  return o;
+}
 function pub(r) {
   if (!r) return null;
   return { id: r.id, name: r.name, host: r.host, port: r.port, username: r.username, hasPassword: !!r.password_enc,
@@ -38,9 +46,9 @@ function getRuntime(id) {
 }
 function create(b) {
   assertVersion(b.version || '1.21.4');
-  if (!b.host || !b.username) throw new Error('host and username required');
+  const c = clean(b, null);
   const r = db.prepare(`INSERT INTO bots (name,host,port,username,password_enc,auth,version,via,join_command,autostart)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(b.name || b.username, String(b.host), Number(b.port) || 25565, String(b.username),
+    VALUES (?,?,?,?,?,?,?,?,?,?)`).run(b.name || b.username, c.host, c.port, c.username,
     encrypt(b.password), b.auth === 'microsoft' ? 'microsoft' : 'offline', b.version || '1.21.4', b.via ? 1 : 0,
     b.joinCommand || '', b.autostart ? 1 : 0);
   return get(Number(r.lastInsertRowid));
@@ -49,11 +57,12 @@ function update(id, b) {
   const cur = db.prepare('SELECT * FROM bots WHERE id=?').get(id);
   if (!cur) return null;
   if (b.version !== undefined) assertVersion(b.version);
+  const c = clean(b, cur);
   const m = {
-    name: b.name ?? cur.name, host: b.host ?? cur.host, port: b.port !== undefined ? Number(b.port) : cur.port,
-    username: b.username ?? cur.username,
-    password_enc: b.password !== undefined && b.password !== '' ? encrypt(b.password) : cur.password_enc,
-    auth: b.auth ?? cur.auth, version: b.version ?? cur.version, via: b.via !== undefined ? (b.via ? 1 : 0) : cur.via,
+    name: b.name ?? cur.name, host: c.host ?? cur.host, port: c.port ?? cur.port,
+    username: c.username ?? cur.username,
+    password_enc: b.password === null ? '' : (b.password !== undefined && b.password !== '' ? encrypt(b.password) : cur.password_enc),
+    auth: c.auth ?? cur.auth, version: b.version ?? cur.version, via: b.via !== undefined ? (b.via ? 1 : 0) : cur.via,
     join_command: b.joinCommand ?? cur.join_command, autostart: b.autostart !== undefined ? (b.autostart ? 1 : 0) : cur.autostart,
   };
   db.prepare(`UPDATE bots SET name=?,host=?,port=?,username=?,password_enc=?,auth=?,version=?,via=?,join_command=?,autostart=? WHERE id=?`)

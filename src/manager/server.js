@@ -27,7 +27,7 @@ function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST 
   app.delete('/api/bots/:id', auth, wrap((req) => { const id = sid(req); sessions.drop(id); db.remove(id); bcast(); return { ok: true }; }));
   app.post('/api/bots/:id/start', auth, wrap(async (req) => { await sessions.get(sid(req)).start(); return { ok: true }; }));
   app.post('/api/bots/:id/stop', auth, wrap((req) => { sessions.get(sid(req)).stop(); return { ok: true }; }));
-  app.post('/api/bots/:id/command', auth, wrap((req) => { sessions.get(sid(req)).command(req.body?.line); return { ok: true }; }));
+  app.post('/api/bots/:id/command', auth, wrap((req) => { const line = req.body?.line; if (typeof line !== 'string' || !line.trim()) throw new Error('line (string) required'); sessions.get(sid(req)).command(line); return { ok: true }; }));
   app.get('/api/health', (_q, r) => r.json({ ok: true }));
 
   io.use((socket, next) => tokenOk(socket.handshake.auth?.token) ? next() : next(new Error('unauthorized')));

@@ -11,7 +11,8 @@ process.on('unhandledRejection', (e) => console.error('[manager] rejection', e))
 (async () => {
   const s = await start();
   console.log(`[manager] dashboard → http://${process.env.HOST || '127.0.0.1'}:${s.port}  (admin token: data/admin-token)`);
-  for (const b of db.list()) if (b.autostart) sessions.get(b.id).start().catch(() => {});
-  const bye = () => { sessions.stopAll(); setTimeout(() => process.exit(0), 800); };
+  for (const b of db.list()) if (b.autostart) sessions.get(b.id).start().catch((e) => console.error('[manager] autostart', b.id, e.message));
+  let down = false;
+  const bye = async () => { if (down) return; down = true; s.io.close(); await sessions.stopAllAndWait(); require('./src/manager/via').stopAll(); try { db.db.close(); } catch {} process.exit(0); };
   process.on('SIGINT', bye); process.on('SIGTERM', bye);
 })();
