@@ -87,6 +87,7 @@ async function connect() {
     auth:                 CONFIG.auth,
     checkTimeoutInterval: 30000,
     physicsEnabled:       true,
+    maxCatchupTicks:      1, // never burst-replay missed ticks (event-loop stalls from pathfinding otherwise trip Grim's Timer check)
     hideErrors:           false,
   });
 
