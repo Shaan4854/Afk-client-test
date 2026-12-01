@@ -24,7 +24,7 @@ function waitPort(port, proc, ms = 60000) {
   const end = Date.now() + ms;
   return new Promise((res, rej) => {
     const tick = () => {
-      if (proc.exitCode !== null) return rej(new Error('ViaProxy exited early (is Java 17+ installed? JAVA_BIN)'));
+      if (proc.exitCode !== null || proc.signalCode !== null) return rej(new Error('ViaProxy exited early (is Java 17+ installed? JAVA_BIN)'));
       const s = net.connect(port, '127.0.0.1');
       s.once('connect', () => { s.destroy(); res(); });
       s.once('error', () => { s.destroy(); Date.now() > end ? rej(new Error('ViaProxy start timeout')) : setTimeout(tick, 500); });
@@ -37,25 +37,31 @@ async function acquire(host, port, version, log = () => {}) {
   if (!fs.existsSync(JAR)) throw new Error(`ViaProxy jar missing at ${JAR} (set VIAPROXY_JAR or put it in data/)`);
   const key = `${host}:${port}@${version}`;
   let p = proxies.get(key);
-  if (p) { p.refs++; await p.ready; return p.port; }
+  if (p) { p.refs++; try { await p.ready; return p.port; } catch (e) { release(host, port, version); throw e; } }
+  p = { proc: null, port: null, refs: 1 };
+  proxies.set(key, p); // registered synchronously, before any await, so concurrent callers share it
+  p.ready = start(p, key, host, port, version, log);
+  try { await p.ready; return p.port; } catch (e) { release(host, port, version); throw e; }
+}
+async function start(p, key, host, port, version, log) {
   const bind = await freePort();
+  p.port = bind;
   const args = [`-Xmx${process.env.VIA_XMX || '300M'}`, '-jar', JAR, 'cli', '--bind-address', `127.0.0.1:${bind}`, '--target-address', `${host}:${port}`,
     '--target-version', version, '--auth-method', 'NONE', '--chat-signing', 'false', '--log-ips', 'false'];
   const proc = spawn(JAVA, args, { cwd: DATA, stdio: ['ignore', 'pipe', 'pipe'] });
   proc.stdout.on('data', (d) => log(String(d).replace(/\x1b\[[0-9;]*m/g, '').trim()));
   proc.stderr.on('data', (d) => log(String(d).replace(/\x1b\[[0-9;]*m/g, '').trim()));
-  p = { proc, port: bind, refs: 1 };
-  p.ready = waitPort(bind, proc);
-  proxies.set(key, p);
+  p.proc = proc;
+  proc.once('error', () => {});
   proc.once('exit', () => { if (proxies.get(key) === p) proxies.delete(key); });
-  try { await p.ready; } catch (e) { release(host, port, version); throw e; }
+  await waitPort(bind, proc);
   return bind;
 }
 function release(host, port, version) {
   const key = `${host}:${port}@${version}`;
   const p = proxies.get(key);
   if (!p) return;
-  if (--p.refs <= 0) { proxies.delete(key); try { p.proc.kill(); } catch {} }
+  if (--p.refs <= 0) { proxies.delete(key); try { p.proc && p.proc.kill(); } catch {} }
 }
 function stopAll() { for (const p of proxies.values()) try { p.proc.kill(); } catch {} proxies.clear(); }
 process.on('exit', stopAll);

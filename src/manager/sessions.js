@@ -26,7 +26,7 @@ class Session extends EventEmitter {
     if (this.child || this.state === 'starting') return;
     const cfg = db.getRuntime(this.id);
     if (!cfg) throw new Error('no such bot');
-    this.wantRun = true; this.state = 'starting'; this.emit('state');
+    this.wantRun = true; if (!this.restartTimer) this.crashes = this.crashes; this.state = 'starting'; this.emit('state');
     let host = cfg.host, port = cfg.port, version = cfg.version;
     const needVia = cfg.via || (supported.length && !supported.includes(cfg.version));
     try {
@@ -38,12 +38,13 @@ class Session extends EventEmitter {
         host = '127.0.0.1'; port = p; version = CLIENT_VERSION;
       }
     } catch (e) {
-      this.sys(`[!] ${e.message}`, 'error'); this.state = 'crashed'; this.emit('state'); this.scheduleRestart(); return;
+      this.sys(`[!] ${e.message}`, 'error'); this.crashes++; this.state = 'crashed'; this.emit('state'); this.scheduleRestart(); return;
     }
+    if (!this.wantRun) { this.releaseVia(); this.state = 'stopped'; this.emit('state'); return; } // stopped while ViaProxy was starting
     const child = fork(WORKER, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], execArgv: ['--max-old-space-size=96'] });
     this.child = child;
     child.on('message', (m) => this.onMsg(m));
-    child.on('exit', (code, sig) => this.onExit(code, sig));
+    child.on('exit', (code, sig) => { if (this.child === child) this.onExit(code, sig); });
     child.send({ type: 'start', cfg: { host, port, version, username: cfg.username, password: cfg.password, auth: cfg.auth, joinCommand: cfg.joinCommand, guiPort: 0 } });
     this.sys(`[*] Worker pid ${child.pid} started for '${cfg.name}'`);
   }
@@ -67,7 +68,7 @@ class Session extends EventEmitter {
   }
   releaseVia() { if (this.viaArgs) { via.release(...this.viaArgs); this.viaArgs = null; this.viaKey = null; } }
   stop() {
-    this.wantRun = false; clearTimeout(this.restartTimer);
+    this.wantRun = false; this.crashes = 0; clearTimeout(this.restartTimer);
     if (this.child) { try { this.child.send({ type: 'stop' }); } catch {} const c = this.child; setTimeout(() => { try { c.kill('SIGKILL'); } catch {} }, 3000); }
     else { this.state = 'stopped'; this.emit('state'); }
   }

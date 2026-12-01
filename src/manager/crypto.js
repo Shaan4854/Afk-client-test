@@ -30,6 +30,7 @@ function decrypt(blob) {
   return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
 }
 function tokenOk(t) {
+  if (typeof t !== 'string' || !t || !ADMIN_TOKEN || ADMIN_TOKEN.length < 16) return false;
   const a = Buffer.from(String(t || '')), b = Buffer.from(ADMIN_TOKEN);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }

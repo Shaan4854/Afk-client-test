@@ -6,10 +6,10 @@ const state = require('./state');
 const bus = require('./bus');
 const logger = require('./logger');
 
-process.on('uncaughtException', (e) => { logger.rawLog(`[!] Uncaught exception: ${e?.stack || e}`); logger.flushLogs(); });
+process.on('uncaughtException', (e) => { logger.rawLog(`[!] Uncaught exception: ${e?.stack || e}`); logger.flushLogs(); setTimeout(() => process.exit(1), 100); });
 process.on('unhandledRejection', (r) => { logger.rawLog(`[!] Unhandled rejection: ${r?.stack || r}`); logger.flushLogs(); });
 
-const send = (type, payload) => { if (process.connected) process.send({ type, payload }); };
+const send = (type, payload) => { if (process.connected) process.send({ type, payload }, () => {}); };
 for (const ev of ['logBatch', 'status', 'toggles', 'stats']) bus.on(ev, (p) => send(ev, p));
 // state.publicConfig() already strips the password.
 
