@@ -24,7 +24,7 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 8. [x] Chat history (stored 30 days, 5000 lines per bot, GET /api/bots/:id/chat)
 9. [x] Hold-click / autoclicker 1-20 per second (left attacks what you look at, right uses item)
 10. [x] Move/look/jump/sneak controls, pathfinding goto, position (API + dashboard Movement panel). Auto eat + anti-AFK + auto respawn + look-around toggles are now checkboxes in the dashboard (POST /api/bots/:id/toggle); auto-eat verified live.
-11. [~] Bot POV: DONE top-down map (block colours, entities, facing) + waypoints (save, go, delete). NOT DONE: real 3D world view, freecam, tracers, zoom, schematic export, WASD drive, mouse play.
+11. [~] Bot POV: DONE top-down map (block colours, entities, facing) + waypoints (save, go, delete). 3D world view (prismarine-viewer, three.js) per bot, on 127.0.0.1 only, tested that it starts and serves; versions 1.21.1 and 1.21.4 only (library limit, 1.21.8 shows a message), VISUAL RENDER NOT VERIFIED (headless Chrome here could not capture WebGL). NOT DONE: freecam, tracers, zoom, schematic export, WASD drive, mouse play.
 
 ## Final step (after all features are built)
 - [ ] Tests get written via Gemini using the owner's Google account in the browser. Parent arranges this. Do not start it before the build is finished.

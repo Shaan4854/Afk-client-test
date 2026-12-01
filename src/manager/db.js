@@ -50,6 +50,8 @@ function setWaypoints(id, list) {
   const clean = list.map((w) => { const name = typeof w?.name === 'string' ? w.name.trim() : ''; if (!name || name.length > 40 || /[\r\n\x00<>]/.test(name)) throw new Error('waypoint name must be 1-40 characters'); return { name, x: n(w.x, 'x'), y: n(w.y, 'y'), z: n(w.z, 'z') }; });
   db.prepare('UPDATE bots SET waypoints=? WHERE id=?').run(JSON.stringify(clean), id); return clean;
 }
+try { db.exec("ALTER TABLE bots ADD COLUMN viewer_cfg TEXT NOT NULL DEFAULT ''"); } catch {}
+const viewerOf = (r) => { try { const o = JSON.parse(r.viewer_cfg || '{}'); return { on: !!o.on, firstPerson: !!o.firstPerson }; } catch { return { on: false, firstPerson: false }; } };
 const guiJoin = require('../guijoin'), spamLib = require('../spam');
 try { db.exec("ALTER TABLE bots ADD COLUMN spam TEXT NOT NULL DEFAULT ''"); } catch {}
 try { db.exec("ALTER TABLE bots ADD COLUMN gui_join TEXT NOT NULL DEFAULT ''"); } catch {}
@@ -58,6 +60,7 @@ const stopOf = (r) => { try { const o = JSON.parse(r.stop_cfg || '{}'); return {
 function applyExtras(id, b) {
   if (b.webhook !== undefined) db.prepare('UPDATE bots SET webhook_enc=? WHERE id=?').run(b.webhook ? encrypt(notify.validate(b.webhook)) : '', id);
   if (b.macros !== undefined) db.prepare('UPDATE bots SET macros=? WHERE id=?').run(JSON.stringify(macroLib.validate(b.macros)), id);
+  if (b.viewer !== undefined) db.prepare('UPDATE bots SET viewer_cfg=? WHERE id=?').run(JSON.stringify({ on: !!b.viewer?.on, firstPerson: !!b.viewer?.firstPerson }), id);
   if (b.spam !== undefined) db.prepare('UPDATE bots SET spam=? WHERE id=?').run(JSON.stringify(spamLib.validate(b.spam)), id);
   if (b.guiJoin !== undefined) db.prepare('UPDATE bots SET gui_join=? WHERE id=?').run(JSON.stringify(guiJoin.validate(b.guiJoin)), id);
   if (b.stop !== undefined) { const o = { onHit: !!b.stop?.onHit, onPlayer: !!b.stop?.onPlayer }; db.prepare('UPDATE bots SET stop_cfg=? WHERE id=?').run(JSON.stringify(o), id); }
@@ -89,7 +92,7 @@ function clean(b, cur) {
 function pub(r) {
   if (!r) return null;
   return { id: r.id, name: r.name, host: r.host, port: r.port, username: r.username, hasPassword: !!r.password_enc,
-    auth: r.auth, version: r.version, via: !!r.via, joinCommand: r.join_command, macros: (() => { try { return JSON.parse(r.macros || '[]'); } catch { return []; } })(), spam: (() => { try { return JSON.parse(r.spam || '[]'); } catch { return []; } })(), guiJoin: (() => { try { return JSON.parse(r.gui_join || '[]'); } catch { return []; } })(), webhook: !!r.webhook_enc, stop: stopOf(r), proxy: (() => { try { return r.proxy_enc ? proxyLib.mask(proxyLib.parse(decrypt(r.proxy_enc))) : ''; } catch { return ''; } })(), autostart: !!r.autostart, schedule: (() => { try { return r.schedule ? JSON.parse(r.schedule) : null; } catch { return null; } })() };
+    auth: r.auth, version: r.version, via: !!r.via, joinCommand: r.join_command, viewer: viewerOf(r), macros: (() => { try { return JSON.parse(r.macros || '[]'); } catch { return []; } })(), spam: (() => { try { return JSON.parse(r.spam || '[]'); } catch { return []; } })(), guiJoin: (() => { try { return JSON.parse(r.gui_join || '[]'); } catch { return []; } })(), webhook: !!r.webhook_enc, stop: stopOf(r), proxy: (() => { try { return r.proxy_enc ? proxyLib.mask(proxyLib.parse(decrypt(r.proxy_enc))) : ''; } catch { return ''; } })(), autostart: !!r.autostart, schedule: (() => { try { return r.schedule ? JSON.parse(r.schedule) : null; } catch { return null; } })() };
 }
 function list() { return db.prepare('SELECT * FROM bots ORDER BY id').all().map(pub); }
 function get(id) { return pub(db.prepare('SELECT * FROM bots WHERE id=?').get(id)); }
