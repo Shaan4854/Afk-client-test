@@ -80,6 +80,7 @@ async function rpc(op, a = {}) {
       await bot.clickWindow(2, 0, 1); await new Promise((r) => setTimeout(r, 500));
       return { ok: true };
     }
+    case 'macroRun': if (!state.macroRun) throw new Error('no macros loaded'); state.macroRun(String(a.name)); return { ok: true };
     case 'clickStart': return require('./clicker').start(a.button, a.cps);
     case 'clickStop': require('./clicker').stop(); return { ok: true };
     case 'clickStatus': return require('./clicker').status();

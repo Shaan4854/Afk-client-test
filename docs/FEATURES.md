@@ -19,7 +19,7 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 3. [x] Stop conditions: log out if hit, log out if a player appears (no reconnect, Start to resume)
 4. [x] Inventory view, equip, drop, 2x2 craft, chests (open, take), villager trading (repeat like shift-click). API: POST /api/bots/:id/inv/:op
 5. [x] Auto GUI join (click menu items by name or slot, up to 5 steps) - logic-tested with a fake bot, no live menu plugin available
-6. [ ] Macros (triggers, steps, loops, variables, share)
+6. [x] Macros: triggers join/timer/chat/death/manual; steps chat, wait, waitChat, look, goto, sneak, jump, click, gui, repeat, logout, reconnect. JSON editor in the dashboard. Not done: variables, if/for-each, community sharing, official macros (sell axe, spawner farms).
 7. [x] Spam chat/commands timer (fixed or random). Saved messages not done yet.
 8. [x] Chat history (stored 30 days, 5000 lines per bot, GET /api/bots/:id/chat)
 9. [x] Hold-click / autoclicker 1-20 per second (left attacks what you look at, right uses item)
