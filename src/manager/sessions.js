@@ -32,6 +32,7 @@ class Session extends EventEmitter {
     let host = cfg.host, port = cfg.port, version = cfg.version;
     const needVia = cfg.via || (supported.length && !supported.includes(cfg.version));
     try {
+      if (needVia && cfg.auth === 'microsoft') throw new Error('Microsoft login through ViaProxy is not supported yet (the proxy would connect offline). Use a server version Mineflayer speaks natively, or an offline-mode server.');
       if (needVia) {
         this.sys(`[Via] Starting ViaProxy sidecar → ${cfg.host}:${cfg.port} (server ${cfg.version}, bot speaks ${CLIENT_VERSION})`);
         const p = await via.acquire(cfg.host, cfg.port, cfg.version, (l) => l && this.sys(`[Via] ${l.slice(0, 200)}`));
