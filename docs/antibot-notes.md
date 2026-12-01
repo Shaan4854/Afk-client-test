@@ -1,0 +1,19 @@
+# Anti-cheat / anti-bot notes (persistent, reuse every time)
+
+Scope: making this client behave like a vanilla client on servers running GrimAC or Sonar.
+Tested locally on Paper 1.21.8 with GrimAC 2.3.75 and Sonar 2.1.53. Add a row for every new flag.
+Rule: test only on your own server. Do not use this to get past bot protection on servers you do not run.
+
+| Flag | Cause | Fix | Status here | Source |
+|---|---|---|---|---|
+| Grim Timer / TickTimer "type=flying" or "type=end" | Since 1.21.2 the client sends tick_end once per tick. More than one flying packet per tick, or a missing/duplicate tick_end, flags. | Send exactly one tick_end per tick, after the movement packet. | Fixed (extra tick_end in forced-move handler removed; tick_end registered after pathfinder plugin) | https://github.com/PrismarineJS/mineflayer/issues/3800 , https://github.com/PrismarineJS/mineflayer/pull/3948 |
+| Grim Simulation (offsets about 0.013 up to 0.42) | Mineflayer does not send the full player_input state (forward/back/left/right/jump/sprint) on 1.21.2+, and the rotation used for simulation differs from the yaw/pitch sent in the packet. Grim predicts from player_input and the sent rotation. | Send full player_input on every control change before the movement packet; sync simulated yaw/pitch with the sent packet yaw/pitch; disable sprint. | Partly: player_input sent, sprint off. Yaw sync NOT done yet. Flags fell from about 10 to about 4 per 40 s walk. | https://github.com/PrismarineJS/mineflayer/pull/3949 , https://github.com/PrismarineJS/mineflayer/issues/4234 |
+| Grim GroundSpoof "claimed false" | Seen after I changed playerHalfWidth to the float value. | Revert (left opt-in: AFK_FROUND_WIDTH=1). | Fixed by revert | local test |
+| Sonar: no client settings / no brand / duplicate brand | Mineflayer sends settings and brand only after login. Sonar wants them in the configuration state, brand once. | Send settings and brand in configuration; drop the later brand write. | Fixed | https://github.com/jonesdevelopment/sonar |
+| Sonar: illegal movement packet order (gravity stage) | Sonar teleports the player and expects gravity every tick with the right packet order. Mineflayer does not fall on its first ticks after chunk load. | Open. Needs per-tick vanilla-like motion. See Sonar's own repo for its checks. | Not fixed | https://github.com/jonesdevelopment/sonar |
+| Pathfinder keeps jumping on flat ground | Unknown. Jump input seen on 90+ ticks in a 40 s walk, vy 0.333, onGround false. | Open. Candidates: target Y not on the floor, A* path through jump nodes. Check pathfinder issues. | Open | https://github.com/PrismarineJS/mineflayer-pathfinder/issues/86 , https://github.com/PrismarineJS/mineflayer-pathfinder/pull/338 |
+
+## Next steps
+1. Sync sent yaw/pitch with the yaw used by physics (PR 3949 approach).
+2. Find the jump bounce: log pathfinder path nodes and their jump flags.
+3. Then Sonar gravity ordering.
