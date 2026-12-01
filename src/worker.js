@@ -1,0 +1,34 @@
+'use strict';
+// One bot per process. The old single-bot modules (state/connection/features/
+// commands) are reused unchanged: each worker process has its own state
+// singleton, so bots can't interfere. The manager talks to us over IPC.
+const state = require('./state');
+const bus = require('./bus');
+const logger = require('./logger');
+
+process.on('uncaughtException', (e) => { logger.rawLog(`[!] Uncaught exception: ${e?.stack || e}`); logger.flushLogs(); });
+process.on('unhandledRejection', (r) => { logger.rawLog(`[!] Unhandled rejection: ${r?.stack || r}`); logger.flushLogs(); });
+
+const send = (type, payload) => { if (process.connected) process.send({ type, payload }); };
+for (const ev of ['logBatch', 'status', 'toggles', 'stats']) bus.on(ev, (p) => send(ev, p));
+// state.publicConfig() already strips the password.
+
+let started = false;
+process.on('message', (m) => {
+  if (!m) return;
+  if (m.type === 'start' && !started) {
+    started = true;
+    const cfg = { guiPort: 0, ...m.cfg };
+    state.setConfig(cfg);
+    require('./commands'); // subscribes itself to bus 'command'
+    require('./connection').connect();
+  } else if (m.type === 'command' && typeof m.line === 'string') {
+    logger.log(`[GUI] Command: ${m.line}`);
+    bus.emit('command', m.line.trim());
+  } else if (m.type === 'stop') {
+    const b = state.getBot(); try { b && b.quit(); } catch {}
+    setTimeout(() => process.exit(0), 300);
+  }
+});
+process.on('disconnect', () => process.exit(0));
+send('ready', {});

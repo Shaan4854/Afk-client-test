@@ -157,3 +157,10 @@ reading the code — see the relevant comments in `src/connection.js` and
 
 Nothing else changed: same commands, same dashboard layout/toggles, same
 timing constants, same Sonar verification flow, same food priority list.
+
+## Phase 1: multi-bot manager (branch phase1-spine)
+
+`npm start` runs `manager.js`: SQLite bot list (passwords AES-256-GCM encrypted), one worker process per bot (reuses the old single-bot modules unchanged), Socket.IO rooms per bot, token-protected dashboard at http://127.0.0.1:3000 (token in `data/admin-token`), crash auto-restart, ViaProxy sidecar for versions Mineflayer doesn't ship (or when "Force ViaProxy" is set). Only 1.21+ is accepted.
+Needs Java 17+ for ViaProxy (`JAVA_BIN`), jar at `data/ViaProxy.jar` (or `VIAPROXY_JAR`). Old CLI mode: `npm run start:cli`.
+Tests: `npm test` (needs an offline-mode Paper server on 127.0.0.1:25565; `TEST_VIA=1 MC_VIA_VERSION=...` adds the ViaProxy test).
+Known limit: Microsoft accounts through ViaProxy are not wired yet (proxy runs auth NONE).
