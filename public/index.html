@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFK Client</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:#0f1115;color:#e6e6e6}
+header{padding:12px 16px;background:#171a21;display:flex;justify-content:space-between;align-items:center}
+main{display:grid;grid-template-columns:320px 1fr;gap:12px;padding:12px}@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:#171a21;border-radius:8px;padding:12px;margin-bottom:12px}
+input,select,button{background:#0f1115;color:#e6e6e6;border:1px solid #2c3140;border-radius:6px;padding:7px;margin:2px 0;width:100%}
+button{cursor:pointer;width:auto;background:#2b6cff;border:0;padding:7px 12px}button.red{background:#c0392b}button.grey{background:#394056}
+.bot{padding:8px;border:1px solid #2c3140;border-radius:6px;margin-bottom:6px;cursor:pointer}.bot.sel{border-color:#2b6cff}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#777}.running{background:#2ecc71}.starting{background:#f1c40f}.crashed{background:#e74c3c}
+#log{height:380px;overflow:auto;background:#0b0d11;padding:8px;font:12px monospace;border-radius:6px;white-space:pre-wrap}
+.chat{color:#8fd}.error{color:#f77}.sonar{color:#fc6}.auth{color:#9cf}.system{color:#bbb}
+#login{max-width:340px;margin:80px auto}.row{display:flex;gap:6px}
+</style></head><body>
+<div id="login" class="card"><h3>AFK Client</h3><input id="tok" type="password" placeholder="Admin token (data/admin-token)"><button onclick="doLogin()">Enter</button><div id="lerr" class="error"></div></div>
+<div id="app" style="display:none"><header><b>AFK Client · Phase 1</b><span id="conn">…</span></header>
+<main><div><div class="card"><b>Bots</b><div id="bots" style="margin-top:8px"></div></div>
+<div class="card"><b>Add bot</b>
+<input id="n_name" placeholder="Name"><input id="n_host" placeholder="Server host"><input id="n_port" placeholder="Port" value="25565">
+<input id="n_user" placeholder="Username"><input id="n_pass" type="password" placeholder="/login password (optional)">
+<select id="n_auth"><option value="offline">offline / cracked</option><option value="microsoft">microsoft</option></select>
+<input id="n_ver" placeholder="Server version (1.21+)" value="1.21.4"><label><input type="checkbox" id="n_via" style="width:auto"> Force ViaProxy</label>
+<button onclick="addBot()">Add</button><div id="aerr" class="error"></div></div></div>
+<div class="card" id="detail"><b id="dtitle">Select a bot</b><div id="dstat" style="margin:6px 0;color:#9aa"></div>
+<div class="row" style="width:auto"><button onclick="act('start')">Start</button><button class="grey" onclick="act('stop')">Stop</button><button class="red" onclick="delBot()">Delete</button></div>
+<div id="log"></div><div class="row"><input id="cmd" placeholder="Command or chat (e.g. .help, hello)" onkeydown="if(event.key==='Enter')sendCmd()"><button onclick="sendCmd()">Send</button></div></div></main></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let tok=sessionStorage.getItem('tok')||'',sock,bots=[],sel=null;
+const $=id=>document.getElementById(id);
+const api=(m,p,b)=>fetch('/api'+p,{method:m,headers:{'content-type':'application/json','x-admin-token':tok},body:b?JSON.stringify(b):undefined}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error);return j});
+async function doLogin(){tok=$('tok').value||tok;try{await api('GET','/bots');sessionStorage.setItem('tok',tok);init()}catch(e){$('lerr').textContent='Wrong token'}}
+function init(){$('login').style.display='none';$('app').style.display='block';
+ sock=io({auth:{token:tok}});sock.on('connect',()=>$('conn').textContent='live');sock.on('disconnect',()=>$('conn').textContent='offline');
+ sock.on('bots',b=>{bots=b;render()});
+ sock.on('logHistory',d=>{if(d.id===sel){$('log').innerHTML='';d.logs.forEach(addLog)}});
+ sock.on('logBatch',d=>{if(d.id===sel)d.batch.forEach(addLog)});
+ sock.on('stats',d=>{if(d.id===sel)stat(d.stats)});}
+function addLog(e){const l=$('log'),s=document.createElement('div');s.className=e.type;s.textContent=`[${e.time}] ${e.msg}`;l.appendChild(s);while(l.childNodes.length>400)l.removeChild(l.firstChild);l.scrollTop=l.scrollHeight}
+function stat(s){const b=bots.find(x=>x.id===sel);$('dstat').textContent=(b?`${b.state}${b.via?' · via '+b.via:''}`:'')+(s?` · HP ${s.health} · food ${s.food} · xyz ${s.x},${s.y},${s.z}`:'')}
+function render(){$('bots').innerHTML='';bots.forEach(b=>{const d=document.createElement('div');d.className='bot'+(b.id===sel?' sel':'');d.innerHTML=`<span class="dot ${b.state}"></span><b></b> <small></small>`;d.querySelector('b').textContent=b.name;d.querySelector('small').textContent=`${b.host}:${b.port} · ${b.version} · ${b.state}`;d.onclick=()=>{sel=b.id;sock.emit('subscribe',b.id);$('dtitle').textContent=b.name;render()};$('bots').appendChild(d)});if(sel)stat(bots.find(x=>x.id===sel)?.stats)}
+async function addBot(){try{await api('POST','/bots',{name:$('n_name').value,host:$('n_host').value,port:$('n_port').value,username:$('n_user').value,password:$('n_pass').value,auth:$('n_auth').value,version:$('n_ver').value,via:$('n_via').checked});$('aerr').textContent=''}catch(e){$('aerr').textContent=e.message}}
+const act=a=>sel&&api('POST',`/bots/${sel}/${a}`).catch(e=>alert(e.message));
+const sendCmd=()=>{if(sel&&$('cmd').value){api('POST',`/bots/${sel}/command`,{line:$('cmd').value}).catch(e=>alert(e.message));$('cmd').value=''}};
+const delBot=()=>sel&&confirm('Delete this bot?')&&api('DELETE','/bots/'+sel).then(()=>{sel=null;$('dtitle').textContent='Select a bot';$('log').innerHTML=''});
+if(tok){$('tok').value=tok;doLogin()}
+</script></body></html>
