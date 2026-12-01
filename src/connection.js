@@ -159,7 +159,6 @@ async function connect() {
   });
 
   bot.on('forcedMove', () => {
-    if (tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} }
     const newPos = bot.entity?.position;
     const jumpDistance = (lastKnownPos && newPos) ? lastKnownPos.distanceTo(newPos) : Infinity;
 
