@@ -57,7 +57,7 @@ function getConfig()    { return CONFIG; }
 // CONFIG directly — CONFIG.password would otherwise be readable in the
 // browser's network tab.
 function publicConfig() {
-  const { password, ...safe } = CONFIG;
+  const { password, proxy, ...safe } = CONFIG;
   return safe;
 }
 

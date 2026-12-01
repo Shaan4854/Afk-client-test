@@ -14,7 +14,7 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 - [x] Map captcha shown for a human + needs-human park
 
 ## Queue (priority order)
-1. [ ] Per-bot IP proxy (SOCKS5/HTTP). No VPN-block bypass.
+1. [x] Per-bot IP proxy (SOCKS5/HTTP CONNECT, encrypted at rest, masked in API). No VPN-block bypass.
 2. [ ] Alerts: Discord webhooks (kick, captcha needed, reconnect, stop condition)
 3. [ ] Stop conditions (log out when hit or when a player shows up)
 4. [ ] Inventory view, management, chests/menus, villager trading

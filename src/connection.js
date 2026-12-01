@@ -85,6 +85,7 @@ async function connect() {
   // custom_payload and chat_command_signed decode errors on the server side.
   const version = await resolveVersion(CONFIG.host, CONFIG.port, CONFIG.version);
 
+  if (CONFIG.proxy) logger.log('[Proxy] Routing this bot through ' + require('./proxy').mask(require('./proxy').parse(CONFIG.proxy)));
   logger.log(`[*] Connecting to ${CONFIG.host}:${CONFIG.port} as '${CONFIG.username}' (${CONFIG.auth}) · MC ${version}...`);
   bus.emit('status', { connected: false, reconnecting: true, attempt: state.getReconnectAttempts(), ...state.publicConfig() });
 
@@ -104,6 +105,7 @@ async function connect() {
         bus.emit('status', { msa: { code: data.user_code, uri, expiresAt: Date.now() + (data.expires_in || 900) * 1000 } });
       },
     } : {}),
+    ...(CONFIG.proxy ? { connect: require('./proxy').connectHook(require('./proxy').parse(CONFIG.proxy), CONFIG.host, CONFIG.port, (e) => logger.log('[Proxy] ' + e.message)) } : {}),
     checkTimeoutInterval: 30000,
     physicsEnabled:       true,
     maxCatchupTicks:      1, // never burst-replay missed ticks (event-loop stalls from pathfinding otherwise trip Grim's Timer check)
