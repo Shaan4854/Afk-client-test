@@ -96,6 +96,14 @@ async function rpc(op, a = {}) {
     }
     case 'stopGoto': if (bot.pathfinder) bot.pathfinder.setGoal(null); for (const k of ['forward', 'back', 'left', 'right', 'jump', 'sprint']) bot.setControlState(k, false); return { ok: true };
     case 'position': { const p = bot.entity.position; return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +(bot.entity.yaw * 180 / Math.PI).toFixed(1), pitch: +(bot.entity.pitch * 180 / Math.PI).toFixed(1), sneaking: !!bot.controlState.sneak }; }
+    case 'minimap': {
+      const R = Math.min(Math.max(Number(a.radius) || 16, 4), 24), c = bot.entity.position.floored(), V = require('vec3').Vec3, rows = [];
+      for (let dz = -R; dz <= R; dz++) { const row = []; for (let dx = -R; dx <= R; dx++) {
+        let name = null, y = c.y + 8; for (; y > c.y - 24; y--) { const b = bot.blockAt(new V(c.x + dx, y, c.z + dz), false); if (b && b.name !== 'air' && b.name !== 'cave_air' && b.name !== 'void_air') { name = b.name; break; } }
+        row.push(name === null ? '' : name + '@' + (y - c.y)); } rows.push(row); }
+      const ents = Object.values(bot.entities).filter((e) => e !== bot.entity && e.position && Math.abs(e.position.x - bot.entity.position.x) <= R && Math.abs(e.position.z - bot.entity.position.z) <= R).slice(0, 80).map((e) => ({ dx: +(e.position.x - bot.entity.position.x).toFixed(1), dz: +(e.position.z - bot.entity.position.z).toFixed(1), type: e.type, name: e.username || e.name || '' }));
+      return { radius: R, center: { x: c.x, y: c.y, z: c.z }, yaw: +(bot.entity.yaw * 180 / Math.PI).toFixed(1), rows, entities: ents };
+    }
     case 'clickStart': return require('./clicker').start(a.button, a.cps);
     case 'clickStop': require('./clicker').stop(); return { ok: true };
     case 'clickStatus': return require('./clicker').status();

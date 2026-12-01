@@ -42,6 +42,14 @@ function setSaved(id, list) {
   const clean = [...new Set(list.map((t) => { if (typeof t !== 'string' || !t.trim() || t.length > 200 || /[\r\n\x00]/.test(t)) throw new Error('each saved message must be 1-200 characters on one line'); return t.trim(); }))];
   db.prepare('UPDATE bots SET saved_msgs=? WHERE id=?').run(JSON.stringify(clean), id); return clean;
 }
+try { db.exec("ALTER TABLE bots ADD COLUMN waypoints TEXT NOT NULL DEFAULT ''"); } catch {}
+function getWaypoints(id) { try { return JSON.parse(db.prepare('SELECT waypoints FROM bots WHERE id=?').get(id)?.waypoints || '[]'); } catch { return []; } }
+function setWaypoints(id, list) {
+  if (!Array.isArray(list) || list.length > 50) throw new Error('waypoints: a list of at most 50');
+  const n = (v, w) => { v = Number(v); if (!Number.isFinite(v) || Math.abs(v) > 3e7) throw new Error(w + ' must be a number'); return Math.round(v * 10) / 10; };
+  const clean = list.map((w) => { const name = typeof w?.name === 'string' ? w.name.trim() : ''; if (!name || name.length > 40 || /[\r\n\x00<>]/.test(name)) throw new Error('waypoint name must be 1-40 characters'); return { name, x: n(w.x, 'x'), y: n(w.y, 'y'), z: n(w.z, 'z') }; });
+  db.prepare('UPDATE bots SET waypoints=? WHERE id=?').run(JSON.stringify(clean), id); return clean;
+}
 const guiJoin = require('../guijoin'), spamLib = require('../spam');
 try { db.exec("ALTER TABLE bots ADD COLUMN spam TEXT NOT NULL DEFAULT ''"); } catch {}
 try { db.exec("ALTER TABLE bots ADD COLUMN gui_join TEXT NOT NULL DEFAULT ''"); } catch {}
@@ -128,4 +136,4 @@ function update(id, b) {
   return get(id);
 }
 function remove(id) { return db.prepare('DELETE FROM bots WHERE id=?').run(id).changes > 0; }
-module.exports = { getSaved, setSaved, addChat, chatHistory, getToggles, saveToggles, TOGGLE_KEYS, list, get, getRuntime, create, update, remove, db };
+module.exports = { getWaypoints, setWaypoints, getSaved, setSaved, addChat, chatHistory, getToggles, saveToggles, TOGGLE_KEYS, list, get, getRuntime, create, update, remove, db };
