@@ -30,6 +30,8 @@ process.on('message', (m) => {
     // A human typed this answer in the dashboard. Sent as plain chat only.
     const b = state.getBot();
     if (b) { logger.log('[Human] Sending the captcha answer typed in the dashboard.'); b.chat(m.answer); }
+  } else if (m.type === 'rpc' && typeof m.id === 'number') {
+    require('./inventory').rpc(String(m.op), m.args || {}).then((r) => send('rpc', { id: m.id, result: r }), (e) => (process.env.AFK_DBG_RPC && console.log(e.stack), send('rpc', { id: m.id, error: String(e.message || e).slice(0, 200) })));
   } else if (m.type === 'stop') {
     const b = state.getBot(); try { b && b.quit(); } catch {}
     setTimeout(() => process.exit(0), 300);

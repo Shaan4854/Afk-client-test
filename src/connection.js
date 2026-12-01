@@ -390,6 +390,7 @@ async function connect() {
   });
 
   // ── Spawn ────────────────────────────────────────────────────────────────
+  require('./inventory').attach(bot);
   bot.once('spawn', () => {
     bus.emit('event', { name: 'joined', text: 'Joined the server as ' + bot.username });
     // Stop conditions (per bot, set in the dashboard): log out and do NOT reconnect.

@@ -55,6 +55,7 @@ class Session extends EventEmitter {
     if (m.type === 'logBatch') { for (const e of m.payload) { this.logs.push(e); if (this.logs.length > LOG_RING) this.logs.shift(); } this.emit('log', m.payload); }
     else if (m.type === 'status') { this.status = { ...this.status, ...strip(m.payload) }; if (m.payload.connected) { this.state = 'running'; this.crashes = 0; } this.emit('state'); }
     else if (m.type === 'event') { try { const c = db.getRuntime(this.id); require('./notify').send(c && c.webhookUrl, c ? c.name : 'bot', m.payload.name, m.payload.text); } catch {} }
+    else if (m.type === 'rpc') { const w = this.rpcs && this.rpcs.get(m.payload.id); if (w) { this.rpcs.delete(m.payload.id); clearTimeout(w.t); m.payload.error ? w.rej(new Error(m.payload.error)) : w.res(m.payload.result); } }
     else if (m.type === 'toggles') { this.toggles = m.payload; try { db.saveToggles(this.id, m.payload); } catch {} this.emit('state'); }
     else if (m.type === 'stats') { this.stats = m.payload; this.emit('stats', m.payload); }
   }
@@ -75,6 +76,11 @@ class Session extends EventEmitter {
     this.wantRun = false; this.crashes = 0; clearTimeout(this.restartTimer);
     if (this.child) { try { this.child.send({ type: 'stop' }); } catch {} const c = this.child; setTimeout(() => { try { c.kill('SIGKILL'); } catch {} }, 3000); }
     else { this.state = 'stopped'; this.emit('state'); }
+  }
+  rpc(op, args) {
+    if (!this.child) return Promise.reject(new Error('bot not running'));
+    this.rpcs = this.rpcs || new Map(); this.rpcSeq = (this.rpcSeq || 0) + 1; const id = this.rpcSeq;
+    return new Promise((res, rej) => { const t = setTimeout(() => { this.rpcs.delete(id); rej(new Error('timed out')); }, 15000); this.rpcs.set(id, { res, rej, t }); this.child.send({ type: 'rpc', id, op, args }); });
   }
   captcha(answer) {
     if (typeof answer !== 'string' || !require('../captcha').ANSWER.test(answer)) throw new Error('answer must be 1-16 letters or digits');

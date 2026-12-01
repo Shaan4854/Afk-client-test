@@ -1,0 +1,84 @@
+'use strict';
+// Inventory, container and villager-trade operations, exposed to the dashboard through a small RPC.
+const bus = require('./bus'), state = require('./state'), logger = require('./logger');
+
+const item = (it) => it && { slot: it.slot, name: it.name, label: it.displayName, count: it.count };
+const slots = (arr) => arr.map(item).filter(Boolean);
+let win = null, villager = null;
+
+// Mineflayer does not copy a container's player-inventory part back into bot.inventory when it closes,
+// so after a chest or trade the local view can be stale. Copy it across (window slots inventoryStart.. = inventory 9..44).
+function syncFrom(w, bot) {
+  if (!w || w.inventoryStart === undefined) return;
+  for (let i = 0; i < 36; i++) { const it = w.slots[w.inventoryStart + i]; const dst = 9 + i; const cur = bot.inventory.slots[dst];
+    if (!it && cur) bot.inventory.updateSlot(dst, null); else if (it && (!cur || cur.type !== it.type || cur.count !== it.count)) bot.inventory.updateSlot(dst, it); }
+}
+function snapshot() {
+  const bot = state.getBot(); if (!bot || !bot.inventory) return null;
+  const inv = bot.inventory;
+  return { held: bot.quickBarSlot, items: slots(inv.slots), armor: { head: item(inv.slots[5]), torso: item(inv.slots[6]), legs: item(inv.slots[7]), feet: item(inv.slots[8]), offhand: item(inv.slots[45]) } };
+}
+let timer = null;
+function publish() { clearTimeout(timer); timer = setTimeout(() => { const s = snapshot(); if (s) bus.emit('status', { inventory: s }); }, 400); }
+function attach(bot) {
+  bot.once('spawn', () => { bot.inventory.on('updateSlot', publish); publish(); });
+}
+
+const num = (v, name) => { if (!Number.isInteger(v) || v < 0 || v > 200) throw new Error(name + ' must be a slot number'); return v; };
+const need = () => { const b = state.getBot(); if (!b) throw new Error('bot is not connected'); return b; };
+const DEST = ['hand', 'head', 'torso', 'legs', 'feet', 'off-hand'];
+
+async function rpc(op, a = {}) {
+  const bot = need();
+  switch (op) {
+    case 'inventory': syncFrom(villager || win, bot); return snapshot();
+    case 'equip': {
+      const it = bot.inventory.slots[num(a.slot, 'slot')]; if (!it) throw new Error('slot is empty');
+      const dest = DEST.includes(a.dest) ? a.dest : 'hand'; await bot.equip(it, dest); return { ok: true };
+    }
+    case 'drop': {
+      const it = bot.inventory.slots[num(a.slot, 'slot')]; if (!it) throw new Error('slot is empty');
+      const n = a.count === undefined ? it.count : Math.min(Number(a.count) || 0, it.count); if (n < 1) throw new Error('count must be 1 or more');
+      await bot.toss(it.type, it.metadata, n); return { ok: true };
+    }
+    case 'move': await bot.moveSlotItem(num(a.from, 'from'), num(a.to, 'to')); return { ok: true };
+    case 'craft': {
+      const it = bot.registry.itemsByName[String(a.item)]; if (!it) throw new Error('unknown item');
+      const rec = bot.recipesFor(it.id, null, 1, null)[0]; if (!rec) throw new Error('no 2x2 recipe you can make with what you carry');
+      await bot.craft(rec, Math.min(Math.max(Number(a.count) || 1, 1), 64), null); return { ok: true };
+    }
+    case 'openChest': {
+      if (win) { try { win.close ? bot.closeWindow(win) : 0; } catch {} win = null; }
+      const ids = ['chest', 'trapped_chest', 'barrel', 'ender_chest', 'shulker_box'].map((n) => bot.registry.blocksByName[n]?.id).filter(Boolean);
+      const blk = a.x !== undefined ? bot.blockAt(new (require('vec3').Vec3)(a.x | 0, a.y | 0, a.z | 0)) : bot.findBlock({ matching: ids, maxDistance: 5 });
+      if (!blk) throw new Error('no container within reach (5 blocks)');
+      win = await bot.openContainer(blk);
+      return { title: String(win.title), slots: slots(win.containerItems()), inventoryStart: win.inventoryStart };
+    }
+    case 'window': { if (!win) throw new Error('no window open'); return { title: String(win.title), slots: slots(win.slots) }; }
+    case 'click': {
+      if (!win) throw new Error('no window open');
+      const mode = [0, 1].includes(a.mode) ? a.mode : 0, button = [0, 1].includes(a.button) ? a.button : 0;
+      await bot.clickWindow(num(a.slot, 'slot'), button, mode); return { ok: true, slots: slots(win.slots) };
+    }
+    case 'closeWindow': { syncFrom(villager || win, bot); if (win) { try { bot.closeWindow(win); } catch {} win = null; } villager = null; return { ok: true }; }
+    case 'openVillager': {
+      const e = bot.nearestEntity((x) => x.name === 'villager' && x.position.distanceTo(bot.entity.position) < 5); if (!e) throw new Error('no villager within reach (5 blocks)');
+      villager = await bot.openVillager(e);
+      return { trades: villager.trades.map((t, i) => ({ index: i, give: [t.inputItem1, t.inputItem2].filter(Boolean).map((x) => ({ name: x.name, count: x.count })), get: { name: t.outputItem.name, count: t.outputItem.count }, disabled: t.tradeDisabled, uses: t.nbTradeUses, max: t.maximumNbTradeUses })) };
+    }
+    case 'trade': {
+      // Like shift-clicking the result in the game: repeats the chosen trade until the items or the villager's stock run out.
+      if (!villager) throw new Error('no villager window open');
+      const idx = num(a.index, 'index'), t = villager.trades[idx];
+      if (!t) throw new Error('no such trade'); if (t.tradeDisabled) throw new Error('trade is sold out');
+      let ok = false;
+      for (let tries = 0; tries < 3 && !ok; tries++) { villager.selectedTrade = t; bot._client.write('select_trade', { slot: idx }); for (let i = 0; i < 8 && !ok; i++) { await new Promise((r) => setTimeout(r, 150)); ok = !!villager.slots[2]; } }
+      if (!ok) throw new Error('server did not offer the result (missing items?)');
+      await bot.clickWindow(2, 0, 1); await new Promise((r) => setTimeout(r, 500));
+      return { ok: true };
+    }
+    default: throw new Error('unknown op');
+  }
+}
+module.exports = { rpc, attach, snapshot };
