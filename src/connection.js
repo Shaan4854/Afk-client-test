@@ -148,7 +148,9 @@ async function connect() {
   }
   if (process.env.AFK_FROUND_WIDTH === '1') bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
   bot.on('forcedMove', () => { lastInputMask = -1; });
-  if (process.env.AFK_DBG_INPUT) bot.on('physicsTick', () => { if (bot.controlState.jump) logger.log('[DBGJ] jump y=' + bot.entity.position.y.toFixed(3) + ' g=' + bot.entity.onGround + ' vy=' + bot.entity.velocity.y.toFixed(3)); });
+  // Simulated yaw must equal the yaw sent in the packet (mineflayer PR #3949): no slewing.
+  if (process.env.AFK_YAW_SLEW !== '1') bot.once('spawn', () => { try { bot.physics.yawSpeed = 1e4; bot.physics.pitchSpeed = 1e4; } catch {} });
+  if (process.env.AFK_DBG_INPUT) bot.on('physicsTick', () => { if (bot.controlState.jump) logger.log('[DBGJ] sp=' + bot.controlState.sprint + ' f=' + bot.controlState.forward + ' below=' + (bot.blockAt(bot.entity.position.offset(0,-0.5,0))||{}).name + ' ahead=' + (bot.blockAt(bot.entity.position.offset(0,0,0))||{}).name + ' pf=' + bot.pathfinder.isMoving() + ' y=' + bot.entity.position.y.toFixed(3) + ' g=' + bot.entity.onGround + ' vy=' + bot.entity.velocity.y.toFixed(3)); });
   // tick_end registered AFTER the pathfinder plugin so it is sent last in the tick.
   bot.on('physicsTick', () => {
     if (!tickEndSupported || !tickEndWorking) return;
