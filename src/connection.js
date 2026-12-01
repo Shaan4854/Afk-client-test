@@ -146,7 +146,7 @@ async function connect() {
       return origWrite(name, params);
     };
   }
-  bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
+  if (process.env.AFK_FROUND_WIDTH === '1') bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
   bot.on('forcedMove', () => { lastInputMask = -1; });
   // tick_end registered AFTER the pathfinder plugin so it is sent last in the tick.
   bot.on('physicsTick', () => {
