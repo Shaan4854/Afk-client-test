@@ -32,6 +32,8 @@ process.on('message', (m) => {
     if (b) { logger.log('[Human] Sending the captcha answer typed in the dashboard.'); b.chat(m.answer); }
   } else if (m.type === 'rpc' && typeof m.id === 'number') {
     require('./inventory').rpc(String(m.op), m.args || {}).then((r) => send('rpc', { id: m.id, result: r }), (e) => (process.env.AFK_DBG_RPC && console.log(e.stack), send('rpc', { id: m.id, error: String(e.message || e).slice(0, 200) })));
+  } else if (m.type === 'toggle' && typeof m.key === 'string' && typeof m.value === 'boolean' && ['autoEatEnabled', 'antiAfkEnabled', 'autoRespawnEnabled', 'cameraEnabled'].includes(m.key)) {
+    state.flags[m.key] = m.value; logger.log(`[GUI] ${m.key} = ${m.value}`); bus.emit('toggles', state.getToggles());
   } else if (m.type === 'stop') {
     const b = state.getBot(); try { b && b.quit(); } catch {}
     setTimeout(() => process.exit(0), 300);

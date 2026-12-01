@@ -82,6 +82,11 @@ class Session extends EventEmitter {
     this.rpcs = this.rpcs || new Map(); this.rpcSeq = (this.rpcSeq || 0) + 1; const id = this.rpcSeq;
     return new Promise((res, rej) => { const t = setTimeout(() => { this.rpcs.delete(id); rej(new Error('timed out')); }, 15000); this.rpcs.set(id, { res, rej, t }); this.child.send({ type: 'rpc', id, op, args }); });
   }
+  toggle(key, value) {
+    if (!db.TOGGLE_KEYS.includes(key) || typeof value !== 'boolean') throw new Error('unknown toggle');
+    if (!this.child) { db.saveToggles(this.id, { ...db.getToggles(this.id), [key]: value }); this.toggles = { ...this.toggles, [key]: value }; this.emit('state'); return { ok: true, offline: true }; }
+    this.child.send({ type: 'toggle', key, value }); return { ok: true };
+  }
   captcha(answer) {
     if (typeof answer !== 'string' || !require('../captcha').ANSWER.test(answer)) throw new Error('answer must be 1-16 letters or digits');
     if (!this.child) throw new Error('bot not running');

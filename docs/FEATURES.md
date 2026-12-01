@@ -23,7 +23,7 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 7. [x] Spam chat/commands timer (fixed or random). Saved messages done (per bot, dashboard Star button + dropdown).
 8. [x] Chat history (stored 30 days, 5000 lines per bot, GET /api/bots/:id/chat)
 9. [x] Hold-click / autoclicker 1-20 per second (left attacks what you look at, right uses item)
-10. [x] Move/look/jump/sneak controls, pathfinding goto, position (API + dashboard Movement panel). Auto eat already existed as the autoEat toggle (chat command), not re-verified.
+10. [x] Move/look/jump/sneak controls, pathfinding goto, position (API + dashboard Movement panel). Auto eat + anti-AFK + auto respawn + look-around toggles are now checkboxes in the dashboard (POST /api/bots/:id/toggle); auto-eat verified live.
 11. [~] Bot POV: DONE top-down map (block colours, entities, facing) + waypoints (save, go, delete). NOT DONE: real 3D world view, freecam, tracers, zoom, schematic export, WASD drive, mouse play.
 
 ## Final step (after all features are built)
