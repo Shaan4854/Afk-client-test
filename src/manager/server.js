@@ -29,8 +29,9 @@ function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST 
   app.post('/api/bots/:id/stop', auth, wrap((req) => { sessions.get(sid(req)).stop(); return { ok: true }; }));
   app.post('/api/bots/:id/command', auth, wrap((req) => { const line = req.body?.line; if (typeof line !== 'string' || !line.trim()) throw new Error('line (string) required'); sessions.get(sid(req)).command(line); return { ok: true }; }));
   app.post('/api/bots/:id/captcha', auth, wrap((req) => { sessions.get(sid(req)).captcha(req.body?.answer); return { ok: true }; }));
-  const OPS = new Set(['inventory', 'equip', 'drop', 'move', 'craft', 'openChest', 'window', 'click', 'closeWindow', 'openVillager', 'trade']);
+  const OPS = new Set(['inventory', 'equip', 'drop', 'move', 'craft', 'openChest', 'window', 'click', 'closeWindow', 'openVillager', 'trade', 'clickStart', 'clickStop', 'clickStatus']);
   app.post('/api/bots/:id/inv/:op', auth, wrap((req) => { if (!OPS.has(req.params.op)) throw new Error('unknown op'); return sessions.get(sid(req)).rpc(req.params.op, req.body || {}); }));
+  app.get('/api/bots/:id/chat', auth, wrap((req) => db.chatHistory(sid(req), Number(req.query.limit) || 200)));
   app.get('/api/health', (_q, r) => r.json({ ok: true }));
 
   io.use((socket, next) => tokenOk(socket.handshake.auth?.token) ? next() : next(new Error('unauthorized')));

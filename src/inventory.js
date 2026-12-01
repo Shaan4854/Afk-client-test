@@ -50,9 +50,11 @@ async function rpc(op, a = {}) {
     case 'openChest': {
       if (win) { try { win.close ? bot.closeWindow(win) : 0; } catch {} win = null; }
       const ids = ['chest', 'trapped_chest', 'barrel', 'ender_chest', 'shulker_box'].map((n) => bot.registry.blocksByName[n]?.id).filter(Boolean);
-      const blk = a.x !== undefined ? bot.blockAt(new (require('vec3').Vec3)(a.x | 0, a.y | 0, a.z | 0)) : bot.findBlock({ matching: ids, maxDistance: 5 });
+      const find = () => a.x !== undefined ? bot.blockAt(new (require('vec3').Vec3)(a.x | 0, a.y | 0, a.z | 0)) : bot.findBlock({ matching: ids, maxDistance: 5 });
+      let blk = find(); for (let i = 0; i < 6 && !blk; i++) { await new Promise((r) => setTimeout(r, 500)); blk = find(); }
       if (!blk) throw new Error('no container within reach (5 blocks)');
-      win = await bot.openContainer(blk);
+      const tmo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('container did not open')), ms))]);
+      try { win = await tmo(bot.openContainer(blk), 5000); } catch { try { bot.closeWindow(bot.currentWindow); } catch {} win = await tmo(bot.openContainer(blk), 5000); }
       return { title: String(win.title), slots: slots(win.containerItems()), inventoryStart: win.inventoryStart };
     }
     case 'window': { if (!win) throw new Error('no window open'); return { title: String(win.title), slots: slots(win.slots) }; }
@@ -78,6 +80,9 @@ async function rpc(op, a = {}) {
       await bot.clickWindow(2, 0, 1); await new Promise((r) => setTimeout(r, 500));
       return { ok: true };
     }
+    case 'clickStart': return require('./clicker').start(a.button, a.cps);
+    case 'clickStop': require('./clicker').stop(); return { ok: true };
+    case 'clickStatus': return require('./clicker').status();
     default: throw new Error('unknown op');
   }
 }

@@ -18,10 +18,10 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 2. [x] Alerts: Discord webhooks (joined, kick, captcha needed, parked, stopped). Rate limited, URL stored encrypted.
 3. [x] Stop conditions: log out if hit, log out if a player appears (no reconnect, Start to resume)
 4. [x] Inventory view, equip, drop, 2x2 craft, chests (open, take), villager trading (repeat like shift-click). API: POST /api/bots/:id/inv/:op
-5. [ ] Auto GUI join (click through a join menu)
+5. [x] Auto GUI join (click menu items by name or slot, up to 5 steps) - logic-tested with a fake bot, no live menu plugin available
 6. [ ] Macros (triggers, steps, loops, variables, share)
-7. [ ] Spam chat/commands timer + saved messages
-8. [ ] Chat history (stored)
-9. [ ] Hold-click / autoclicker
+7. [x] Spam chat/commands timer (fixed or random). Saved messages not done yet.
+8. [x] Chat history (stored 30 days, 5000 lines per bot, GET /api/bots/:id/chat)
+9. [x] Hold-click / autoclicker 1-20 per second (left attacks what you look at, right uses item)
 10. [ ] Move/look/jump page, pathfinding, auto eat, sneak (verify what exists)
 11. [ ] Bot POV view, freecam, minimap, waypoints, schematic export, WASD drive
