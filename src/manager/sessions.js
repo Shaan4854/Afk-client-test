@@ -4,6 +4,7 @@ const path = require('path');
 const EventEmitter = require('events');
 const db = require('./db');
 const via = require('./via');
+const { inWindow } = require('./schedule');
 
 const WORKER = path.join(__dirname, '..', 'worker.js');
 const CLIENT_VERSION = process.env.VIA_CLIENT_VERSION || '1.21.4'; // protocol the bot speaks to ViaProxy
@@ -87,4 +88,19 @@ function stopAllAndWait(ms = 4000) {
   const end = Date.now() + ms;
   return new Promise((res) => { const t = setInterval(() => { if (![...sessions.values()].some((s) => s.child) || Date.now() > end) { clearInterval(t); res(); } }, 100); });
 }
-module.exports = { get, drop, stopAll, stopAllAndWait, all: () => [...sessions.values()] };
+// Scheduler: acts only when a bot's window opens or closes (edge), so a manual
+// start/stop inside or outside the window sticks until the next edge.
+const lastWant = new Map();
+function schedTick(now = new Date()) {
+  for (const b of db.list()) {
+    if (!b.schedule) { lastWant.delete(b.id); continue; }
+    const want = inWindow(b.schedule, now), prev = lastWant.get(b.id);
+    lastWant.set(b.id, want);
+    const s = get(b.id);
+    if (want && (prev === undefined || prev === false) && !s.wantRun) { s.sys(`[Schedule] Window ${b.schedule.start}-${b.schedule.end} (${b.schedule.tz}) opened, starting.`); s.start().catch(() => {}); }
+    else if (!want && prev === true && s.wantRun) { s.sys('[Schedule] Window closed, stopping.'); s.stop(); }
+  }
+}
+let schedTimer = null;
+function startScheduler(ms = 15000) { clearInterval(schedTimer); schedTimer = setInterval(() => { try { schedTick(); } catch {} }, ms); schedTimer.unref(); schedTick(); }
+module.exports = { schedTick, startScheduler, get, drop, stopAll, stopAllAndWait, all: () => [...sessions.values()] };

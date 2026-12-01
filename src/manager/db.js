@@ -20,6 +20,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS bots (
 )`);
 
 try { db.exec("ALTER TABLE bots ADD COLUMN toggles TEXT NOT NULL DEFAULT ''"); } catch {}
+try { db.exec("ALTER TABLE bots ADD COLUMN schedule TEXT NOT NULL DEFAULT ''"); } catch {}
+const { validate: validSchedule } = require('./schedule');
 const TOGGLE_KEYS = ['autoEatEnabled', 'antiAfkEnabled', 'autoRespawnEnabled', 'cameraEnabled'];
 function getToggles(id) {
   const r = db.prepare('SELECT toggles FROM bots WHERE id=?').get(id);
@@ -46,7 +48,7 @@ function clean(b, cur) {
 function pub(r) {
   if (!r) return null;
   return { id: r.id, name: r.name, host: r.host, port: r.port, username: r.username, hasPassword: !!r.password_enc,
-    auth: r.auth, version: r.version, via: !!r.via, joinCommand: r.join_command, autostart: !!r.autostart };
+    auth: r.auth, version: r.version, via: !!r.via, joinCommand: r.join_command, autostart: !!r.autostart, schedule: (() => { try { return r.schedule ? JSON.parse(r.schedule) : null; } catch { return null; } })() };
 }
 function list() { return db.prepare('SELECT * FROM bots ORDER BY id').all().map(pub); }
 function get(id) { return pub(db.prepare('SELECT * FROM bots WHERE id=?').get(id)); }
@@ -57,11 +59,13 @@ function getRuntime(id) {
 }
 function create(b) {
   assertVersion(b.version || '1.21.4');
+  const sched0 = validSchedule(b.schedule);
   const c = clean(b, null);
   const r = db.prepare(`INSERT INTO bots (name,host,port,username,password_enc,auth,version,via,join_command,autostart)
     VALUES (?,?,?,?,?,?,?,?,?,?)`).run(b.name || b.username, c.host, c.port, c.username,
     encrypt(b.password), b.auth === 'microsoft' ? 'microsoft' : 'offline', b.version || '1.21.4', b.via ? 1 : 0,
     b.joinCommand || '', b.autostart ? 1 : 0);
+  if (sched0) db.prepare('UPDATE bots SET schedule=? WHERE id=?').run(JSON.stringify(sched0), Number(r.lastInsertRowid));
   return get(Number(r.lastInsertRowid));
 }
 function update(id, b) {
@@ -69,6 +73,8 @@ function update(id, b) {
   if (!cur) return null;
   if (b.version !== undefined) assertVersion(b.version);
   const c = clean(b, cur);
+  const sched = b.schedule !== undefined ? validSchedule(b.schedule) : undefined;
+  if (sched !== undefined) db.prepare('UPDATE bots SET schedule=? WHERE id=?').run(sched ? JSON.stringify(sched) : '', id);
   const m = {
     name: b.name ?? cur.name, host: c.host ?? cur.host, port: c.port ?? cur.port,
     username: c.username ?? cur.username,
