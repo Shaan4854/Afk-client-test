@@ -25,3 +25,6 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 9. [x] Hold-click / autoclicker 1-20 per second (left attacks what you look at, right uses item)
 10. [ ] Move/look/jump page, pathfinding, auto eat, sneak (verify what exists)
 11. [ ] Bot POV view, freecam, minimap, waypoints, schematic export, WASD drive
+
+## Final step (after all features are built)
+- [ ] Tests get written via Gemini using the owner's Google account in the browser. Parent arranges this. Do not start it before the build is finished.
