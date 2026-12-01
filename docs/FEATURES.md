@@ -20,10 +20,10 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 4. [x] Inventory view, equip, drop, 2x2 craft, chests (open, take), villager trading (repeat like shift-click). API: POST /api/bots/:id/inv/:op
 5. [x] Auto GUI join (click menu items by name or slot, up to 5 steps) - logic-tested with a fake bot, no live menu plugin available
 6. [x] Macros: triggers join/timer/chat/death/manual; steps chat, wait, waitChat, look, goto, sneak, jump, click, gui, repeat, logout, reconnect. JSON editor in the dashboard. Not done: variables, if/for-each, community sharing, official macros (sell axe, spawner farms).
-7. [x] Spam chat/commands timer (fixed or random). Saved messages not done yet.
+7. [x] Spam chat/commands timer (fixed or random). Saved messages done (per bot, dashboard Star button + dropdown).
 8. [x] Chat history (stored 30 days, 5000 lines per bot, GET /api/bots/:id/chat)
 9. [x] Hold-click / autoclicker 1-20 per second (left attacks what you look at, right uses item)
-10. [ ] Move/look/jump page, pathfinding, auto eat, sneak (verify what exists)
+10. [x] Move/look/jump/sneak controls, pathfinding goto, position (API + dashboard Movement panel). Auto eat already existed as the autoEat toggle (chat command), not re-verified.
 11. [ ] Bot POV view, freecam, minimap, waypoints, schematic export, WASD drive
 
 ## Final step (after all features are built)

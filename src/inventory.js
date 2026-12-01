@@ -41,7 +41,6 @@ async function rpc(op, a = {}) {
       const n = a.count === undefined ? it.count : Math.min(Number(a.count) || 0, it.count); if (n < 1) throw new Error('count must be 1 or more');
       await bot.toss(it.type, it.metadata, n); return { ok: true };
     }
-    case 'move': await bot.moveSlotItem(num(a.from, 'from'), num(a.to, 'to')); return { ok: true };
     case 'craft': {
       const it = bot.registry.itemsByName[String(a.item)]; if (!it) throw new Error('unknown item');
       const rec = bot.recipesFor(it.id, null, 1, null)[0]; if (!rec) throw new Error('no 2x2 recipe you can make with what you carry');
@@ -81,6 +80,22 @@ async function rpc(op, a = {}) {
       return { ok: true };
     }
     case 'macroRun': if (!state.macroRun) throw new Error('no macros loaded'); state.macroRun(String(a.name)); return { ok: true };
+    case 'move': {
+      // (name clash guard: inventory 'move' uses from/to)
+      if (a.dir === undefined) { await bot.moveSlotItem(num(a.from, 'from'), num(a.to, 'to')); return { ok: true }; }
+      const DIRS = ['forward', 'back', 'left', 'right', 'jump', 'sneak', 'sprint']; if (!DIRS.includes(a.dir)) throw new Error('dir must be one of ' + DIRS.join(', '));
+      const ms = Math.min(Math.max(Number(a.ms) || 500, 50), 10000);
+      if (a.dir === 'sneak') { bot.setControlState('sneak', a.on !== false); return { ok: true, sneak: a.on !== false }; }
+      bot.setControlState(a.dir, true); await new Promise((r) => setTimeout(r, ms)); bot.setControlState(a.dir, false); return { ok: true };
+    }
+    case 'lookAt': { const yaw = Number(a.yaw), pitch = Number(a.pitch); if (!Number.isFinite(yaw) || !Number.isFinite(pitch) || Math.abs(pitch) > 90) throw new Error('yaw and pitch (-90..90) in degrees'); await bot.look(yaw * Math.PI / 180, pitch * Math.PI / 180, true); return { ok: true }; }
+    case 'goto': {
+      if (!bot.pathfinder) throw new Error('pathfinder not loaded'); const { goals } = require('mineflayer-pathfinder');
+      const x = Number(a.x), y = Number(a.y), z = Number(a.z); if (![x, y, z].every(Number.isFinite)) throw new Error('x, y, z required');
+      bot.pathfinder.setGoal(new goals.GoalNear(x, y, z, 1)); return { ok: true, going: { x, y, z } };
+    }
+    case 'stopGoto': if (bot.pathfinder) bot.pathfinder.setGoal(null); for (const k of ['forward', 'back', 'left', 'right', 'jump', 'sprint']) bot.setControlState(k, false); return { ok: true };
+    case 'position': { const p = bot.entity.position; return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +(bot.entity.yaw * 180 / Math.PI).toFixed(1), pitch: +(bot.entity.pitch * 180 / Math.PI).toFixed(1), sneaking: !!bot.controlState.sneak }; }
     case 'clickStart': return require('./clicker').start(a.button, a.cps);
     case 'clickStop': require('./clicker').stop(); return { ok: true };
     case 'clickStatus': return require('./clicker').status();
