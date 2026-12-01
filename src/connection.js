@@ -125,13 +125,34 @@ async function connect() {
   let tickEndSupported = false;
   bot._client.on('login', () => { tickEndSupported = versionAtLeast(bot._client.version || bot.version || '0', '1.21.2'); });
   let tickEndWorking   = true;
+  let lastInputMask    = -1;
+
+  // ── Grim-friendly movement packets (Gemini review) ───────────────────────
+  // Mineflayer never sends player_input (1.21.2+) while walking; Grim uses it to
+  // predict movement. Send it on control-state change, before the movement packet.
+  {
+    const MOVE_PKTS = new Set(['position', 'position_look', 'look', 'flying']);
+    const origWrite = bot._client.write.bind(bot._client);
+    bot._client.write = (name, params) => {
+      if (tickEndSupported && MOVE_PKTS.has(name)) {
+        const c = bot.controlState || {};
+        const inputs = { forward: !!c.forward, backward: !!c.back, left: !!c.left, right: !!c.right, jump: !!c.jump, shift: !!c.sneak, sprint: !!c.sprint };
+        const mask = (inputs.forward << 0) | (inputs.backward << 1) | (inputs.left << 2) | (inputs.right << 3) | (inputs.jump << 4) | (inputs.shift << 5) | (inputs.sprint << 6);
+        if (mask !== lastInputMask) {
+          lastInputMask = mask;
+          try { origWrite('player_input', { inputs }); } catch {}
+        }
+      }
+      return origWrite(name, params);
+    };
+  }
+  bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
+  bot.on('forcedMove', () => { lastInputMask = -1; });
+  // tick_end registered AFTER the pathfinder plugin so it is sent last in the tick.
   bot.on('physicsTick', () => {
     if (!tickEndSupported || !tickEndWorking) return;
     try { bot._client.write('tick_end', {}); }
-    catch (e) {
-      tickEndWorking = false;
-      logger.log(`[!] client_tick_end packet rejected (${e.message}) — disabling for this connection.`);
-    }
+    catch (e) { tickEndWorking = false; logger.log(`[!] client_tick_end packet rejected (${e.message}) - disabling for this connection.`); }
   });
 
   // ── forcedMove (Sonar verification) ─────────────────────────────────────
@@ -254,6 +275,7 @@ async function connect() {
     movements.allowParkour     = false;
     movements.scafoldingBlocks = [];
     bot.pathfinder.setMovements(movements);
+    bot.pathfinder.tickTimeout = 10;
     // Default is unlimited (-1): with digging/towers off above, getting
     // around an obstacle means a real detour (not a shortcut through it),
     // and A* will fully explore every possible detour before picking one —
