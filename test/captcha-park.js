@@ -1,5 +1,6 @@
 'use strict';
 // Needs Sonar map-captcha ALWAYS with a short max-duration. Nobody answers: the bot must park, not retry.
+// Sonar denylists the local IP after a failed verification: restart the test server between runs.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 process.env.AFK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'afkp-'));
 const db = require('../src/manager/db'), S = require('../src/manager/sessions');
