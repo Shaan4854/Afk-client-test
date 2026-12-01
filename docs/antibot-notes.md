@@ -11,9 +11,12 @@ Rule: test only on your own server. Do not use this to get past bot protection o
 | Grim GroundSpoof "claimed false" | Seen after I changed playerHalfWidth to the float value. | Revert (left opt-in: AFK_FROUND_WIDTH=1). | Fixed by revert | local test |
 | Sonar: no client settings / no brand / duplicate brand | Mineflayer sends settings and brand only after login. Sonar wants them in the configuration state, brand once. | Send settings and brand in configuration; drop the later brand write. | Fixed | https://github.com/jonesdevelopment/sonar |
 | Sonar: illegal movement packet order (gravity stage) | Sonar teleports the player and expects gravity every tick with the right packet order. Mineflayer does not fall on its first ticks after chunk load. | Open. Needs per-tick vanilla-like motion. See Sonar's own repo for its checks. | Not fixed | https://github.com/jonesdevelopment/sonar |
-| Pathfinder keeps jumping on flat ground | Unknown. Jump input seen on 90+ ticks in a 40 s walk, vy 0.333, onGround false. | Open. Candidates: target Y not on the floor, A* path through jump nodes. Check pathfinder issues. | Open | https://github.com/PrismarineJS/mineflayer-pathfinder/issues/86 , https://github.com/PrismarineJS/mineflayer-pathfinder/pull/338 |
+| Pathfinder jumps / Simulation about .41 on natural terrain | Not a bug: the natural-terrain test world has hills and the bot hops over them. On a superflat world (Paper 1.21.8 + Grim 2.3.75, 4 .move commands, 40 s): 0 jumps, 2 small Simulation flags (about .008 to .010), no kick. Remaining jump-tick mismatch is open. Earlier text: Jump input seen on 90+ ticks in a 40 s walk, vy 0.333, onGround false. | Open. Candidates: target Y not on the floor, A* path through jump nodes. Check pathfinder issues. | Open | https://github.com/PrismarineJS/mineflayer-pathfinder/issues/86 , https://github.com/PrismarineJS/mineflayer-pathfinder/pull/338 |
 
 ## Next steps
 1. Sync sent yaw/pitch with the yaw used by physics (PR 3949 approach).
 2. Find the jump bounce: log pathfinder path nodes and their jump flags.
 3. Then Sonar gravity ordering.
+
+## Status 8:48 PM IST 1 Dec 2026
+Flat-world result above. Sonar work is paused by the user until he says otherwise.
