@@ -250,6 +250,8 @@ async function connect() {
     const movements = new Movements(bot);
     movements.canDig           = false;
     movements.allow1by1towers  = false;
+    movements.allowSprinting   = process.env.AFK_SPRINT === '1';
+    movements.allowParkour     = false;
     movements.scafoldingBlocks = [];
     bot.pathfinder.setMovements(movements);
     // Default is unlimited (-1): with digging/towers off above, getting
