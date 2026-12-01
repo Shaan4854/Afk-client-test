@@ -34,6 +34,7 @@ const flags = {
   eating:             false,
   attackActive:       false,
   verifying:          false,
+  joinSent:           false,
 };
 
 // ─── Per-connection timer / listener handles ───────────────────────────────
@@ -89,6 +90,7 @@ function resetConnectionFlags() {
   flags.eating       = false;
   flags.attackActive = false;
   flags.verifying    = false;
+  flags.joinSent     = false;
 }
 
 // Snapshot of live player telemetry for the GUI stats panel / .stats command.

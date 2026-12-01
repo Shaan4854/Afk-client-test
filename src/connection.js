@@ -68,6 +68,15 @@ function safeChat(msg) {
   catch (e) { logger.log(`[!] Chat send failed: ${e.message}`); return false; }
 }
 
+// Sends the per-bot join command (e.g. "/server survival") once per connection,
+// after login (or straight away when no password is set).
+function sendJoinCommand() {
+  const jc = String(state.getConfig().joinCommand || '').trim();
+  if (!jc || state.flags.joinSent) return;
+  state.flags.joinSent = true;
+  setTimeout(() => { if (safeChat(jc)) logger.log(`[Join] Sent: ${jc}`); }, humanDelay(2500, 4000));
+}
+
 // ─── Main connect loop ───────────────────────────────────────────────────────
 async function connect() {
   const CONFIG = state.getConfig();
@@ -275,6 +284,7 @@ async function connect() {
         text.includes('successfully') || text.includes('authenticated'))) {
       state.flags.loggedIn = true;
       logger.log('[Auth] Logged in successfully.');
+      sendJoinCommand();
       bus.emit('toggles', state.getToggles());
       return;
     }
@@ -320,7 +330,7 @@ async function connect() {
     bot.pathfinder.searchRadius = 32;
 
     bus.emit('status', { connected: true, reconnecting: false, username: bot.username, version: bot.version, ...state.publicConfig() });
-    if (!state.getConfig().password) state.flags.loggedIn = true;
+    if (!state.getConfig().password) { state.flags.loggedIn = true; sendJoinCommand(); }
 
     setTimeout(() => {
       if (!state.flags.verifying) { features.startAntiAfk(); features.startCamera(); }
