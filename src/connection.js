@@ -165,7 +165,7 @@ async function connect() {
     };
   }
   if (process.env.AFK_FROUND_WIDTH === '1') bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
-  bot.on('forcedMove', () => { lastInputMask = -1; if (process.env.AFK_FORCED_VY === '1' && bot.entity && bot.entity.velocity.y === 0) bot.entity.velocity.y = -0.0784; if (process.env.AFK_FORCED_TICKEND !== '0' && tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} } });
+  bot.on('forcedMove', () => { lastInputMask = -1; if (process.env.AFK_FORCED_VY === '1' && bot.entity && bot.entity.velocity.y === 0) bot.entity.velocity.y = -0.0784; if (process.env.AFK_FORCED_TICKEND === '1' && tickEndSupported && tickEndWorking) { try { bot._client.write('tick_end', {}); } catch {} } });
   if (process.env.AFK_DBG_Y) { let n = 0; bot.on('physicsTick', () => { if (n++ < 60) logger.log('[DBGY] tick ' + n + ' y=' + bot.entity.position.y.toFixed(4) + ' vy=' + bot.entity.velocity.y.toFixed(4) + ' g=' + bot.entity.onGround); }); bot._client.on('position', (p) => logger.log('[DBGY] server teleport ' + JSON.stringify({ x: p.x, y: p.y, z: p.z, flags: p.flags }))); bot._client.on('map_chunk', (c) => logger.log('[DBGY] chunk ' + c.x + ',' + c.z)); }
   // Simulated yaw must equal the yaw sent in the packet (mineflayer PR #3949): no slewing.
   if (process.env.AFK_YAW_SLEW !== '1') bot.once('spawn', () => { try { bot.physics.yawSpeed = 1e4; bot.physics.pitchSpeed = 1e4; } catch {} });
