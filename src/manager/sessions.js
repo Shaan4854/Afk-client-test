@@ -75,6 +75,11 @@ class Session extends EventEmitter {
     if (this.child) { try { this.child.send({ type: 'stop' }); } catch {} const c = this.child; setTimeout(() => { try { c.kill('SIGKILL'); } catch {} }, 3000); }
     else { this.state = 'stopped'; this.emit('state'); }
   }
+  captcha(answer) {
+    if (typeof answer !== 'string' || !require('../captcha').ANSWER.test(answer)) throw new Error('answer must be 1-16 letters or digits');
+    if (!this.child) throw new Error('bot not running');
+    this.child.send({ type: 'captcha', answer });
+  }
   command(line) { if (!this.child) throw new Error('bot not running'); this.child.send({ type: 'command', line: String(line).slice(0, 500) }); }
 }
 const strip = ({ password, host, port, ...rest }) => rest;

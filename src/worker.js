@@ -26,6 +26,10 @@ process.on('message', (m) => {
   } else if (m.type === 'command' && typeof m.line === 'string') {
     logger.log(`[GUI] Command: ${m.line}`);
     bus.emit('command', m.line.trim());
+  } else if (m.type === 'captcha' && typeof m.answer === 'string' && /^[A-Za-z0-9]{1,16}$/.test(m.answer)) {
+    // A human typed this answer in the dashboard. Sent as plain chat only.
+    const b = state.getBot();
+    if (b) { logger.log('[Human] Sending the captcha answer typed in the dashboard.'); b.chat(m.answer); }
   } else if (m.type === 'stop') {
     const b = state.getBot(); try { b && b.quit(); } catch {}
     setTimeout(() => process.exit(0), 300);

@@ -56,3 +56,13 @@ Mineflayer problems found: (a) physics stops on mount and only restarts after a 
 
 Debug switches: AFK_DBG_W=1 (sent packets and `[RIDE]` lines), AFK_DBG_Y=1 (received packets), AFK_RIDE=0 turns the ride handling off.
 Limits: tested only on my own Paper 1.21.8 + Sonar 2.1.53 test server, offline mode, one version. Other Sonar versions and settings (map captcha, vehicle timing) untested.
+
+## Map captcha: human answers, no auto solver
+
+Some servers (Sonar `map-captcha`, tested locally with timing ALWAYS) ask the player to type the text shown on a map.
+
+- The client only renders the map packet to a PNG (src/captcha.js) and shows it in the dashboard with a "Needs a human" banner. A person reads it and types the answer; `POST /api/bots/:id/captcha` sends it as chat. The answer must match `^[A-Za-z0-9]{1,16}$`, so it can never become a command.
+- There is deliberately NO automatic captcha reader/solver. Do not add one.
+- If the server kicks the bot while a captcha is pending, the bot parks: no reconnect, no retry spam, status `needsHuman: captcha`. Press Start in the dashboard to try again.
+- Captchas often have a time limit (Sonar default 30 s), so answer soon after the image appears.
+- Use only on your own servers. Do not test against servers you do not own.

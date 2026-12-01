@@ -334,6 +334,17 @@ async function connect() {
     }, humanDelay(2500, 4500));
   });
 
+  // ── Map captcha: show to a human, never answer automatically (see src/captcha.js) ──
+  const maps = new (require('./captcha').MapStore)();
+  let lastMapId = null;
+  const showCaptcha = () => {
+    if (lastMapId === null || !state.flags.captchaPrompt) return;
+    const img = maps.render(lastMapId);
+    if (!img) return;
+    bus.emit('status', { needsHuman: 'captcha', captcha: { png: img.toString('base64'), at: Date.now() } });
+  };
+  bot._client.on('map', (p) => { const id = maps.update(p); if (id !== null) { lastMapId = id; showCaptcha(); } });
+
   // ── Chat / auth ──────────────────────────────────────────────────────────
   bot.on('message', (jsonMsg) => {
     const raw  = jsonMsg.toString();
@@ -342,6 +353,7 @@ async function connect() {
     logger.logChat(raw, motd);
 
     if (raw.includes('<') || raw.includes('>')) return; // player chat
+    if ((text.includes('captcha') || text.includes('displayed on the map')) && !state.flags.captchaPrompt) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); }
 
     const cfg = state.getConfig();
 
@@ -406,7 +418,7 @@ async function connect() {
     // of hanging silently.
     bot.pathfinder.searchRadius = 32;
 
-    bus.emit('status', { connected: true, reconnecting: false, username: bot.username, version: bot.version, ...state.publicConfig() });
+    bus.emit('status', { needsHuman: null, captcha: null, connected: true, reconnecting: false, username: bot.username, version: bot.version, ...state.publicConfig() });
     if (!state.getConfig().password) { state.flags.loggedIn = true; sendJoinCommand(); }
 
     setTimeout(() => {
@@ -475,8 +487,14 @@ async function connect() {
     // to absorb it rather than letting Node treat it as an uncaught exception.
     bot.on('error', (err) => logger.rawLog(`[!] (post-disconnect) ${err.message}`));
     state.setBot(null);
+    const captchaWaiting = state.flags.captchaPrompt && !state.flags.sonarPassed;
     state.resetConnectionFlags();
 
+    if (captchaWaiting) {
+      logger.log('[Human] Parked: the server wanted a captcha and the connection ended. Not retrying (no spam). Press Start in the dashboard when you are ready to answer it.');
+      bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'captcha' });
+      return;
+    }
     const passed  = state.flags.sonarPassed; state.flags.sonarPassed = false;
     const attempt = passed ? 0 : state.incrementReconnectAttempts();
     const delay   = passed ? 2000 : reconnectDelay(attempt);

@@ -7,7 +7,7 @@ const db = require('./db');
 const sessions = require('./sessions');
 const { tokenOk, ADMIN_TOKEN } = require('./crypto');
 
-function snapshotAll() { return db.list().map((b) => ({ ...b, ...sessions.get(b.id).snapshot() })); }
+function snapshotAll() { return db.list().map((b) => { const x = { ...b, ...sessions.get(b.id).snapshot() }; if (x.status && x.status.captcha) x.status = { ...x.status, captcha: true }; return x; }); }
 
 function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST || '127.0.0.1') {
   const app = express();
@@ -28,6 +28,7 @@ function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST 
   app.post('/api/bots/:id/start', auth, wrap(async (req) => { await sessions.get(sid(req)).start(); return { ok: true }; }));
   app.post('/api/bots/:id/stop', auth, wrap((req) => { sessions.get(sid(req)).stop(); return { ok: true }; }));
   app.post('/api/bots/:id/command', auth, wrap((req) => { const line = req.body?.line; if (typeof line !== 'string' || !line.trim()) throw new Error('line (string) required'); sessions.get(sid(req)).command(line); return { ok: true }; }));
+  app.post('/api/bots/:id/captcha', auth, wrap((req) => { sessions.get(sid(req)).captcha(req.body?.answer); return { ok: true }; }));
   app.get('/api/health', (_q, r) => r.json({ ok: true }));
 
   io.use((socket, next) => tokenOk(socket.handshake.auth?.token) ? next() : next(new Error('unauthorized')));
