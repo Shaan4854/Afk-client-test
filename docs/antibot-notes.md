@@ -29,3 +29,8 @@ Findings from packet logs (Paper 1.21.8 + Sonar, one bot):
 - With those three, Sonar's error changed from "illegal movement packet order: 0.0" to "unexpected y motion: -0.0784" on the second gravity tick. First tick dy=0 passes. Not solved: the expected motion of the following ticks. Tried pre-applying vy=-0.0784 at the teleport (AFK_FORCED_VY=1): same error.
 - Sonar's own source file was not found by search; only the jar strings. Next: log 8 ticks of dy and packet types and compare with vanilla order (gravity applied before or after the move in 1.21.2+).
 Source: local packet logs (AFK_DBG_Y=1), Sonar README https://github.com/jonesdevelopment/sonar
+
+### Sonar gravity, later findings
+- prismarine-physics uses Math.fround(0.98) as airdrag, so each fall tick differs from exact double by 1.5e-9. Set gravity=0.08 and airdrag=0.98 exactly on 'login' (bot.physics does not exist right after createBot, and teleports arrive before 'spawn'). Opt-out AFK_DOUBLE_GRAVITY=0.
+- Sonar's "unexpected y motion: X" prints our actual dy for that tick. It is still rejected with exact dy -0.0784 on the first position packet after the teleport, so the expected value is something else. Tried: dy sequence [0 as flying, -0.0784], [-0.0784, ...] with float and double constants: all rejected. Open.
+- Hypotheses not yet tested: Sonar expects position packets (not flying) for the first ticks; Sonar starts counting from the first position packet and expects y delta of 0 then gravity; the 1.21.7 protocol path (ViaVersion on 1.21.8 server) changes the packet shape.
