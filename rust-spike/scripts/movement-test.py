@@ -109,7 +109,7 @@ if not f9:
 
 # Phase C: F6 inventory - equip hotbar slot, drop a stack, take a chest.
 console("clear rs0")
-p = run_client({"INV_EQUIP": "3", "INV_DROP_SLOT": "36", "CHEST_TAKE": "1", "INV_DELAY": "14"})
+p = run_client({"INV_EQUIP": "3", "INV_DROP_SLOT": "36", "CHEST_TAKE": "1", "INV_DELAY": "14"}, err_path="/tmp/mv-inv.err")
 time.sleep(6)
 console("item replace entity rs0 hotbar.0 with diamond 5")
 console("execute at rs0 run setblock ~1 ~ ~ chest")
@@ -146,7 +146,7 @@ import json as _json
 _json.dump([{"chat": "macro-one"}, {"wait_ms": 500},
             {"repeat": 3, "steps": [{"chat": "macro-rep"}, {"wait_ms": 300}]},
             {"equip": 5}, {"chat": "macro-end"}], open("/tmp/macro.json", "w"))
-p = run_client({"MACRO_FILE": "/tmp/macro.json"})
+p = run_client({"MACRO_FILE": "/tmp/macro.json"}, err_path="/tmp/mv-macro.err")
 time.sleep(14)
 console("data get entity rs0 SelectedItemSlot")
 time.sleep(2)
@@ -162,7 +162,7 @@ if not f11:
 
 # Phase E: F6 2x2 craft - oak logs in hotbar.0 become planks via the crafting grid.
 console("clear rs0")
-p = run_client({"INV_CRAFT": "1", "INV_DELAY": "12"})
+p = run_client({"INV_CRAFT": "1", "INV_DELAY": "12"}, err_path="/tmp/mv-craft.err")
 time.sleep(6)
 console("item replace entity rs0 hotbar.0 with oak_log 4")
 for _ in range(30):

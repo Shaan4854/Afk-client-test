@@ -374,10 +374,19 @@ async fn inv_actions(mut bot: Client) {
         }
     }
     if std::env::var("CHEST_TAKE").is_ok() {
-        let found = bot
-            .world()
-            .read()
-            .find_block(bot.position(), &azalea::registry::Block::Chest.into());
+        // the chunk update for a just-placed chest can lag: retry a few times
+        let mut found = None;
+        for attempt in 0..6 {
+            found = bot
+                .world()
+                .read()
+                .find_block(bot.position(), &azalea::registry::Block::Chest.into());
+            if found.is_some() {
+                break;
+            }
+            eprintln!("chest: none found yet (attempt {attempt})");
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        }
         let Some(pos) = found else {
             eprintln!("chest: none found");
             return;
@@ -388,7 +397,16 @@ async fn inv_actions(mut bot: Client) {
             eprintln!("chest: nearest chest {d:.1} blocks away, skipping");
             return;
         }
-        let Some(chest) = bot.open_container_at(pos).await else {
+        let mut opened = None;
+        for attempt in 0..3 {
+            opened = bot.open_container_at(pos).await;
+            if opened.is_some() {
+                break;
+            }
+            eprintln!("chest: could not open (attempt {attempt})");
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+        let Some(chest) = opened else {
             eprintln!("chest: could not open");
             return;
         };
