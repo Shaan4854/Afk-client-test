@@ -105,12 +105,12 @@ public class MainActivity extends Activity {
             b.setText(String.valueOf(i + 1));
             b.setMinWidth(0);
             b.setMinimumWidth(0);
-            b.setOnClickListener(v -> BotService.sendCommand("{"cmd":"select","slot":" + slot + "}"));
+            b.setOnClickListener(v -> BotService.sendCommand("{\"cmd\":\"select\",\"slot\":" + slot + "}"));
             hb.addView(b);
         }
         Button use = new Button(this);
         use.setText("Use item");
-        use.setOnClickListener(v -> BotService.sendCommand("{"cmd":"use"}"));
+        use.setOnClickListener(v -> BotService.sendCommand("{\"cmd\":\"use\"}"));
         hb.addView(use);
         hbScroll.addView(hb);
         root.addView(hbScroll);
