@@ -900,7 +900,18 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
                 let b = bot.clone();
                 tokio::spawn(async move {
                     for _ in 0..200 {
-                        eprintln!("pos: {:?}", b.position());
+                        let pp = b.position();
+                        eprintln!("pos: {:?}", pp);
+                        {
+                            let w = b.world();
+                            let w = w.read();
+                            let (bx, bz) = (pp.x.floor() as i32, pp.z.floor() as i32);
+                            let by = pp.y.floor() as i32;
+                            let col: Vec<String> = (by - 4..=by)
+                                .map(|y| format!("{y}:{:?}", w.get_block_state(&azalea::BlockPos::new(bx, y, bz))))
+                                .collect();
+                            eprintln!("col: {}", col.join(" "));
+                        }
                         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
                     }
                 });
@@ -932,7 +943,8 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         Event::Packet(pkt) => {
             if std::env::var("POS_LOG").ok().as_deref() == Some("1") {
                 let d = format!("{:?}", pkt);
-                let d: String = d.chars().take(260).collect();
+                let lim = if d.starts_with("SectionBlocksUpdate") { 4000 } else { 260 };
+                let d: String = d.chars().take(lim).collect();
                 eprintln!("pkt: {d}");
             }
         }
