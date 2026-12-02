@@ -54,6 +54,15 @@ def joins(since, who="rs0"):
 console("scoreboard objectives add sn minecraft.custom:minecraft.sneak_time")
 console("scoreboard objectives add used minecraft.used:minecraft.snowball")
 console("gamerule sendCommandFeedback true")
+console("scoreboard objectives add snk dummy")
+os.makedirs("/tmp/mc/world/datapacks/t/data/t/predicate", exist_ok=True)
+json.dump({"pack": {"pack_format": 61, "description": "t"}}, open("/tmp/mc/world/datapacks/t/pack.mcmeta", "w"))
+json.dump({"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"flags": {"is_sneaking": True}}},
+          open("/tmp/mc/world/datapacks/t/data/t/predicate/sneak.json", "w"))
+console("reload")
+time.sleep(8)
+console('datapack enable "file/t"')
+time.sleep(3)
 
 # learn the bot's spawn position (it is saved by the server, so later joins resume there)
 p = run_client({}, err="/tmp/m2-learn.err")
@@ -109,15 +118,18 @@ def s1():
     cl = run_client(m, err="/tmp/m2-s1.err")
     time.sleep(8)
     console("item replace entity rs0 hotbar.0 with snowball 16")
-    console("execute at rs0 run summon zombie ~1 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b}")
-    time.sleep(8)
+    console("execute at rs0 run summon zombie ~1 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"m2z\"]}")
+    for _ in range(16):
+        console("execute as rs0 if predicate t:sneak run scoreboard players add rs0 snk 1")
+        time.sleep(0.5)
     console("data get entity rs0 Rotation")
     time.sleep(6)
     console("say go-now")
     time.sleep(6)
-    console("scoreboard players get rs0 sn")
+    console("scoreboard players get rs0 snk")
     console("scoreboard players get rs0 used")
-    console("data get entity @e[type=zombie,limit=1] Health")
+    console("data get entity @e[tag=m2z,limit=1] Health")
+    console("data get entity @e[tag=m2z,limit=1] Pos")
     time.sleep(3)
     stop(cl)
     txt = read(LOG)[base:]
@@ -130,11 +142,11 @@ def s1():
     sneak_v = used_v = None
     mm = re.findall(r"rs0 has (\d+) \[(\w+)\]", txt)
     for v, o in mm:
-        if o == "sn": sneak_v = int(v)
+        if o == "snk": sneak_v = int(v)
         if o == "used": used_v = int(v)
     return {"look_yaw_east": yaw is not None and abs(abs(yaw) - 90) < 4 and yaw < 0,
             "yaw": yaw,
-            "sneak_ticks": sneak_v, "sneak": bool(sneak_v and sneak_v > 10),
+            "sneak_server_polls_with_predicate": sneak_v, "sneak": bool(sneak_v and sneak_v >= 3),
             "click_left_hit": bool(zh) and float(zh[-1]) < 20.0,
             "click_right_used_item": bool(used_v and used_v >= 1),
             "waitChat_match": "after-wait" in chat,
@@ -169,12 +181,12 @@ def s2():
     time.sleep(6)
     console("item replace entity rs0 hotbar.0 with diamond 3")
     console("item replace entity rs0 hotbar.1 with emerald 2")
-    time.sleep(12)
+    time.sleep(8)
     for i in range(36):
         console(f"item replace entity rs0 container.{i} with stone")
-    time.sleep(7)
+    time.sleep(5)
     console("clear rs0 stone")
-    time.sleep(28)
+    time.sleep(35)
     console("data get entity rs0 Pos")
     time.sleep(2)
     stop(cl)

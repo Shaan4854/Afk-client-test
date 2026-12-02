@@ -501,11 +501,16 @@ fn player_near(bot: &Client, dist: f64, name: Option<&str>) -> bool {
     false
 }
 
-fn nearest_entity_within(bot: &Client, max: f64) -> Option<MinecraftEntityId> {
-    let me = bot.eye_position();
+/// Entity under the crosshair: nearest entity whose body centre is within `max`
+/// blocks along the view ray and within ~0.9 blocks of the ray (approximate hitbox).
+fn entity_at_cursor(bot: &Client, max: f64) -> Option<(MinecraftEntityId, f64, f64)> {
+    let eye = bot.eye_position();
+    let look = bot.component::<azalea::entity::LookDirection>();
+    let yaw = (look.y_rot as f64).to_radians();
+    let pitch = (look.x_rot as f64).to_radians();
+    let (dx, dy, dz) = (-yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos());
     let inst = bot.component::<InstanceName>();
-    let mut best: Option<MinecraftEntityId> = None;
-    let mut best_d = f64::INFINITY;
+    let mut best: Option<(MinecraftEntityId, f64, f64)> = None;
     let mut ecs = bot.ecs.lock();
     let mut q = ecs.query_filtered::<(&MinecraftEntityId, &Position, &InstanceName), (
         Without<LocalEntity>,
@@ -515,10 +520,15 @@ fn nearest_entity_within(bot: &Client, max: f64) -> Option<MinecraftEntityId> {
         if i != &inst {
             continue;
         }
-        let d = me.distance_to(pos);
-        if d < max && d < best_d {
-            best = Some(id);
-            best_d = d;
+        let (rx, ry, rz) = (pos.x - eye.x, pos.y + 0.9 - eye.y, pos.z - eye.z);
+        let t = rx * dx + ry * dy + rz * dz;
+        if t < 0.0 || t > max {
+            continue;
+        }
+        let (px, py, pz) = (rx - dx * t, ry - dy * t, rz - dz * t);
+        let perp = (px * px + py * py + pz * pz).sqrt();
+        if perp <= 0.9 && best.map(|b| t < b.1).unwrap_or(true) {
+            best = Some((id, t, perp));
         }
     }
     best
@@ -697,14 +707,14 @@ fn tmacro_steps<'a>(
                             pitch: look.x_rot,
                         });
                         eprintln!("tmacro: click right (use item)");
-                    } else if let Some(id) = nearest_entity_within(bot, 3.5) {
+                    } else if let Some((id, t, perp)) = entity_at_cursor(bot, 3.5) {
                         bot.attack(id);
-                        eprintln!("tmacro: click left (attack {id:?})");
+                        eprintln!("tmacro: click left (attack {id:?} along view ray, t={t:.2} off-axis={perp:.2})");
                     } else {
                         let _ = bot.write_packet(azalea::protocol::packets::game::s_swing::ServerboundSwing {
                             hand: InteractionHand::MainHand,
                         });
-                        eprintln!("tmacro: click left (swing, no entity)");
+                        eprintln!("tmacro: click left (swing, nothing under the crosshair)");
                     }
                 }
                 "gui" => {
