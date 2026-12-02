@@ -938,6 +938,9 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         Event::Chat(m) => {
             let text = m.message().to_string();
             chat_history_log(&bot.profile.name, &text);
+            if std::env::var("CHAT_STDERR").ok().as_deref() == Some("1") {
+                eprintln!("chat: {text}");
+            }
             if std::env::var("MACROS_FILE").is_ok() {
                 tmacro_trigger(&bot, "chat", Some(&text));
             }
@@ -956,6 +959,16 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
             }
         }
         Event::Packet(pkt) => {
+            if std::env::var("PKT_NAMES").ok().as_deref() == Some("1") {
+                let d = format!("{:?}", pkt);
+                for key in ["Login", "StartConfiguration", "Respawn", "Disconnect", "CustomPayload", "Transfer", "ResourcePack", "Title", "OpenScreen"] {
+                    if d.starts_with(key) {
+                        let d: String = d.chars().take(160).collect();
+                        eprintln!("pkt: {d}");
+                        break;
+                    }
+                }
+            }
             if std::env::var("POS_LOG").ok().as_deref() == Some("1") {
                 let d = format!("{:?}", pkt);
                 let lim = if d.starts_with("SectionBlocksUpdate") { 4000 } else { 260 };
