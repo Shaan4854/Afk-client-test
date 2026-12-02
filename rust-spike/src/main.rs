@@ -122,9 +122,16 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         Event::Chat(m) => {
             let text = m.message().to_string();
             if park_mode() {
+                eprintln!("chat(park): {text}");
                 let l = text.to_lowercase();
-                if l.contains("captcha") || l.contains("verif") || l.contains("code") {
+                if l.contains("captcha")
+                    || l.contains("verif")
+                    || l.contains("code")
+                    || l.contains("displayed on the map")
+                    || l.contains("sonar")
+                {
                     eprintln!("[Human] Parked: verification challenge detected; waiting for a human");
+                    alert(format!("captcha-parked: {}", bot.profile.name));
                 }
             }
         }
@@ -169,6 +176,20 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         Event::Disconnect(reason) => {
             eprintln!("{} disconnected: {:?}", bot.profile.name, reason);
             alert(format!("disconnected: {} ({:?})", bot.profile.name, reason));
+            if park_mode() {
+                // Sonar kicks after max-duration; the kick reason is the last
+                // verification signal we get, so park on it too.
+                let d = format!("{reason:?}").to_lowercase();
+                if d.contains("captcha")
+                    || d.contains("verif")
+                    || d.contains("sonar")
+                    || d.contains("logging in")
+                    || d.contains("displayed on the map")
+                {
+                    eprintln!("[Human] Parked: kicked by verification challenge; waiting for a human");
+                    alert(format!("captcha-parked: {}", bot.profile.name));
+                }
+            }
         }
         _ => {}
     }
