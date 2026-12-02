@@ -8,7 +8,7 @@ B = "/tmp/bg"
 ERR = "/tmp/bungee-client.err"
 def rd(p):
     return open(p, errors="ignore").read() if os.path.exists(p) else ""
-env = dict(os.environ, BOT_PREFIX="rs", JOIN_CMD="/server two", POS_LOG="1")
+env = dict(os.environ, BOT_PREFIX="rs", JOIN_CMD="/server two", POS_LOG="1", RUST_LOG="warn,azalea_client=debug,azalea_protocol=debug")
 p = subprocess.Popen([BIN, "1", "127.0.0.1:25577"], stdout=subprocess.DEVNULL, stderr=open(ERR, "w"), env=env)
 time.sleep(40)
 alive = p.poll() is None
@@ -28,6 +28,9 @@ print("--- two tail ---"); print("\n".join(two.splitlines()[-8:]))
 print("--- client stderr tail ---"); el=err.splitlines()
 print("client stderr lines:", len(el))
 print("\n".join(l[:240] for l in el[:6]))
+dl=[l for l in el if not l.startswith(("pkt:","pos:","col:")) and any(k in l for k in ("onfig","ogin","inish","tart","isconnect","ERROR","WARN","panick","nstance","switch"))]
+print("--- debug lines of interest (last 70) ---")
+print("\n".join(l[:260] for l in dl[-70:]))
 print("--- last 50 ---")
 print("\n".join(l[:240] for l in el[-50:]))
 sys.exit(0)
