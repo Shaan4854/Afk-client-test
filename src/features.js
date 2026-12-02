@@ -30,7 +30,7 @@ function scheduleAntiAfk() {
   state.handles.antiAfkTimeout = setTimeout(() => {
     if (!state.flags.verifying) doAntiAfkAction();
     scheduleAntiAfk();
-  }, humanDelay(25000, 45000));
+  }, process.env.AFK_ANTIAFK_FAST ? humanDelay(3000, 5000) : humanDelay(25000, 45000)); // AFK_ANTIAFK_FAST: bench/test only
 }
 
 function startAntiAfk() {
