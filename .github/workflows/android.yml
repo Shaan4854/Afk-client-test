@@ -37,6 +37,8 @@ jobs:
         run: gradle -p android assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         with: { name: afk-client-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
       - name: Local Paper for the emulator (own server in the runner)
         run: SERVER_IP=0.0.0.0 scripts/ci/start-paper.sh
       - name: Enable KVM
