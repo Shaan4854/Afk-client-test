@@ -289,6 +289,7 @@ jobs:
       - name: Put the Rust binary into the app as libazalea_spike.so
         run: |
           ls -R bins | head -20
+          mkdir -p rust-spike/android-app/app/src/main/jniLibs/arm64-v8a rust-spike/android-app/app/src/main/jniLibs/x86_64
           cp bins/aarch64-linux-android/release/azalea-spike rust-spike/android-app/app/src/main/jniLibs/arm64-v8a/libazalea_spike.so
           cp bins/x86_64-linux-android/release/azalea-spike rust-spike/android-app/app/src/main/jniLibs/x86_64/libazalea_spike.so
       - name: Build the signed RELEASE apk (persistent key from secrets, versionCode = run number)
