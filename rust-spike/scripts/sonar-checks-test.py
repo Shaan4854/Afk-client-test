@@ -10,7 +10,7 @@ LOG = "/tmp/mc-sonar/log.txt"
 ERR = "/tmp/sonar-checks.err"
 subprocess.run("pkill -x azalea-spike || true", shell=True)
 time.sleep(2)
-p = subprocess.Popen([BIN, "1"], stdout=subprocess.DEVNULL, stderr=open(ERR, "w"), env=dict(os.environ))
+p = subprocess.Popen([BIN, "1"], stdout=subprocess.DEVNULL, stderr=open(ERR, "w"), env=dict(os.environ, POS_LOG="1"))
 time.sleep(50)
 alive = p.poll() is None
 if alive:
@@ -24,5 +24,8 @@ kicked = [l for l in log.splitlines() if "rs0" in l and ("lost connection" in l 
 print(json.dumps(dict(test="sonar-gravity-vehicle", joined_real_server=joined, chatted=chatted,
                       still_connected=alive, panicked="panicked" in err,
                       verdict="PASS" if joined and chatted else "FAIL", sonar_lines=kicked)), flush=True)
-sys.stdout.write("--- client stderr tail ---\n" + err[-1500:] + "\n")
+import re
+pos=[l for l in err.splitlines() if l.startswith("pos:")]
+print("client pos samples:", len(pos), "first:", pos[:6], "last:", pos[-3:])
+print("sonar xyz debug lines:", [l[-120:] for l in log.splitlines() if "rs0" in l][:12])
 sys.exit(0)

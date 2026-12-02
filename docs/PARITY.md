@@ -62,7 +62,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
 | Inventory / equip / drop / craft / chests / trading | PASS | PASS | F6: equip hotbar slot, drop stack, 2x2 craft (logs -> planks), take-all from nearest chest, villager trading (1 emerald -> 3 bread via ServerboundInteract + SelectTrade) all PASS (run 46885803276) |
 | Auto GUI join | PASS | PASS | F12: GUI_STEPS=name:X;slot:N; same test-only AfkTestKit plugin as Node (copied unchanged to rust-spike/testplugin); CI: click by name, by slot, missing item clicks nothing (run 46875209532) |
-| Macros engine | PASS | PARTIAL | F11: MACRO_FILE JSON steps chat/wait_ms/equip/goto_rel/repeat PASS (run 46869545357). Node trigger-based steps (on chat, on health, etc.) not ported |
+| Macros engine | PASS | IMPLEMENTED (CI run pending) | F11 MACRO_FILE steps PASS (run 46869545357). F11b trigger macros (MACROS_FILE: join, timer, chat, death triggers; set, if, runMacro, repeat, jump) pending CI. Not ported: look, goto, sneak, click, gui, waitChat, forEachPlayer, forEachItem, logout, reconnect, has_item, player_near, inventory_full |
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
 | Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
 | Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |

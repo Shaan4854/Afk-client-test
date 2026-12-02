@@ -193,6 +193,50 @@ print(json.dumps({"test": "F6-trading", "inv_samples": len(inv_lines), "bread": 
 if not bread:
     failures.append("F6-trading")
 
+# Phase G: F11b trigger macros - join, timer, chat, death triggers; set/templating, if, runMacro, repeat.
+console("gamemode survival rs0")
+macros = [
+    {"name": "join-m", "trigger": {"type": "join"}, "steps": [
+        {"type": "set", "var": "who", "value": "alice"},
+        {"type": "chat", "text": "tm-join-{{who}}"},
+        {"type": "runMacro", "name": "sub"},
+        {"type": "if", "cond": {"type": "var_equals", "var": "who", "value": "alice"},
+         "then": [{"type": "chat", "text": "tm-then"}], "else": [{"type": "chat", "text": "tm-else"}]},
+        {"type": "if", "cond": {"type": "health_below", "n": 5},
+         "then": [{"type": "chat", "text": "tm-lowhp"}], "else": [{"type": "chat", "text": "tm-okhp"}]},
+        {"type": "repeat", "times": 2, "steps": [{"type": "chat", "text": "tm-rep"}, {"type": "wait", "sec": 0.3}]}]},
+    {"name": "sub", "trigger": {"type": "manual"}, "steps": [{"type": "chat", "text": "tm-sub-{{who}}"}]},
+    {"name": "timer-m", "trigger": {"type": "timer", "everySec": 5}, "steps": [{"type": "chat", "text": "tm-timer"}]},
+    {"name": "chat-m", "trigger": {"type": "chat", "match": "pingtest"}, "steps": [{"type": "chat", "text": "tm-pong"}]},
+    {"name": "death-m", "trigger": {"type": "death"}, "steps": [{"type": "wait", "sec": 3}, {"type": "chat", "text": "tm-death"}]},
+]
+json.dump(macros, open("/tmp/macros.json", "w"))
+off = len(read(SERVER_LOG))
+p = run_client({"MACROS_FILE": "/tmp/macros.json"}, err_path="/tmp/mv-tmacro.err")
+time.sleep(10)
+console("say pingtest")
+time.sleep(4)
+console("kill rs0")
+time.sleep(9)
+stop(p)
+txt = read(SERVER_LOG)[off:]
+err = read("/tmp/mv-tmacro.err")
+seen = re.findall(r"<rs0> (tm-[a-z-]+)", txt)
+g = {
+    "join": "tm-join-alice" in seen,
+    "templating_runMacro": "tm-sub-alice" in seen,
+    "if_var": "tm-then" in seen and "tm-else" not in seen,
+    "if_health": "tm-okhp" in seen and "tm-lowhp" not in seen,
+    "repeat": seen.count("tm-rep") == 2,
+    "timer": seen.count("tm-timer") >= 2,
+    "chat_trigger": "tm-pong" in seen,
+    "death_trigger": "tmacro: death-m started" in err,
+}
+print(json.dumps({"test": "F11b-trigger-macros", "chat_seen": seen, "death_reply_chat_seen": "tm-death" in seen, **g, "ok": all(g.values())}))
+if not all(g.values()):
+    failures.append("F11b-trigger-macros")
+    print(err[-1500:], file=sys.stderr)
+
 if failures:
     print("FAILED: " + ", ".join(failures), file=sys.stderr)
     sys.exit(1)

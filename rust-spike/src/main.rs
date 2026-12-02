@@ -27,6 +27,9 @@
 //                  slot, or the first slot whose custom name/item kind contains the name
 //   MACRO_FILE=path  JSON array of steps run once after spawn (F11): {"chat":"text"},
 //                  {"wait_ms":n}, {"equip":slot}, {"goto_rel":[dx,dy,dz]}, {"repeat":n,"steps":[...]}
+//   MACROS_FILE=path  Node-style trigger macros [{name, trigger:{type:join|timer|chat|death, everySec, match},
+//                  steps:[chat{text} wait{sec} set{var,value} if{cond,then,else} repeat{times,steps} jump runMacro{name}]}];
+//                  conditions health_below food_below var_equals var_set (+not); {{var}} templating (F11b)
 //   MSA_EMAIL=email  Microsoft account sign-in (device code, cached); one bot, online-mode servers
 //   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
 //   INV_EQUIP=0..8  select that hotbar slot (F6 equip)
@@ -325,6 +328,197 @@ fn macro_steps<'a>(
                 }
             } else {
                 eprintln!("macro: unknown step {step}");
+            }
+        }
+    })
+}
+
+// ---- Trigger macros (F11b): Node-style {name, trigger, steps} from MACROS_FILE ----
+static TMACROS: OnceLock<Vec<serde_json::Value>> = OnceLock::new();
+static TMACRO_RUNNING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+
+fn tmacros() -> &'static Vec<serde_json::Value> {
+    TMACROS.get_or_init(|| {
+        let Ok(path) = std::env::var("MACROS_FILE") else {
+            return vec![];
+        };
+        let parsed = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+        match parsed {
+            Some(v) => v
+                .as_array()
+                .map(|a| a.iter().take(10).cloned().collect())
+                .unwrap_or_default(),
+            None => {
+                eprintln!("tmacro: cannot read or parse {path}");
+                vec![]
+            }
+        }
+    })
+}
+
+/// Fire every macro whose trigger type is `kind` (join, chat, death).
+/// For chat, `chat_text` must contain the trigger's `match` (case-insensitive)
+/// and must not be the bot's own message.
+fn tmacro_trigger(bot: &Client, kind: &str, chat_text: Option<&str>) {
+    for m in tmacros() {
+        let Some(t) = m.get("trigger") else { continue };
+        if t.get("type").and_then(|v| v.as_str()) != Some(kind) {
+            continue;
+        }
+        if kind == "chat" {
+            let (Some(text), Some(mt)) = (chat_text, t.get("match").and_then(|v| v.as_str())) else {
+                continue;
+            };
+            let l = text.to_lowercase();
+            if l.contains(&format!("<{}>", bot.profile.name.to_lowercase()))
+                || !l.contains(&mt.to_lowercase())
+            {
+                continue;
+            }
+        }
+        tmacro_spawn(bot.clone(), m.clone());
+    }
+}
+
+/// Start the timer-trigger loops (called once per spawn).
+fn tmacro_timers(bot: &Client) {
+    for m in tmacros() {
+        let Some(t) = m.get("trigger") else { continue };
+        if t.get("type").and_then(|v| v.as_str()) != Some("timer") {
+            continue;
+        }
+        let every = t.get("everySec").and_then(|v| v.as_f64()).unwrap_or(60.0).clamp(5.0, 86400.0);
+        let (b, mm) = (bot.clone(), m.clone());
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_millis((every * 1000.0) as u64)).await;
+                tmacro_spawn(b.clone(), mm.clone());
+            }
+        });
+    }
+}
+
+fn tmacro_spawn(bot: Client, m: serde_json::Value) {
+    let name = m.get("name").and_then(|v| v.as_str()).unwrap_or("macro").to_string();
+    let key = format!("{}/{}", bot.profile.name, name);
+    let fresh = TMACRO_RUNNING
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap()
+        .insert(key.clone());
+    if !fresh {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut bot = bot;
+        eprintln!("tmacro: {name} started");
+        let mut vars: HashMap<String, String> = HashMap::new();
+        if let Some(steps) = m.get("steps") {
+            tmacro_steps(&mut bot, steps, &mut vars, 0).await;
+        }
+        eprintln!("tmacro: {name} finished");
+        TMACRO_RUNNING.get().unwrap().lock().unwrap().remove(&key);
+    });
+}
+
+fn tmacro_tpl(t: &str, vars: &HashMap<String, String>) -> String {
+    let mut o = t.to_string();
+    for (k, v) in vars {
+        o = o.replace(&format!("{{{{{k}}}}}"), v);
+    }
+    o
+}
+
+fn tmacro_cond(bot: &Client, c: Option<&serde_json::Value>, vars: &HashMap<String, String>) -> bool {
+    let Some(c) = c else { return false };
+    let ty = c.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    let n = c.get("n").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let var = c.get("var").and_then(|v| v.as_str()).unwrap_or("");
+    let r = match ty {
+        "health_below" => (bot.health() as f64) < n,
+        "food_below" => (bot.hunger().food as f64) < n,
+        "var_equals" => {
+            vars.get(var).map(|v| v.as_str()).unwrap_or("")
+                == c.get("value").and_then(|v| v.as_str()).unwrap_or("")
+        }
+        "var_set" => vars.get(var).map(|v| !v.is_empty()).unwrap_or(false),
+        _ => false,
+    };
+    if c.get("not").and_then(|v| v.as_bool()).unwrap_or(false) {
+        !r
+    } else {
+        r
+    }
+}
+
+fn tmacro_steps<'a>(
+    bot: &'a mut Client,
+    steps: &'a serde_json::Value,
+    vars: &'a mut HashMap<String, String>,
+    depth: u32,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+    Box::pin(async move {
+        let Some(list) = steps.as_array() else { return };
+        for s in list {
+            let ty = s.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            match ty {
+                "chat" => {
+                    if let Some(t) = s.get("text").and_then(|v| v.as_str()) {
+                        let t = tmacro_tpl(t, vars);
+                        bot.chat(&t);
+                        eprintln!("tmacro: chat {t}");
+                    }
+                }
+                "wait" => {
+                    let sec = s.get("sec").and_then(|v| v.as_f64()).unwrap_or(0.0).clamp(0.0, 3600.0);
+                    tokio::time::sleep(std::time::Duration::from_millis((sec * 1000.0) as u64)).await;
+                }
+                "set" => {
+                    let k = s.get("var").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let v = tmacro_tpl(s.get("value").and_then(|v| v.as_str()).unwrap_or(""), vars);
+                    if !k.is_empty() {
+                        vars.insert(k, v);
+                    }
+                }
+                "if" => {
+                    let branch = if tmacro_cond(bot, s.get("cond"), vars) { "then" } else { "else" };
+                    eprintln!("tmacro: if -> {branch}");
+                    if depth < 3 {
+                        if let Some(b) = s.get(branch) {
+                            tmacro_steps(bot, b, vars, depth + 1).await;
+                        }
+                    }
+                }
+                "repeat" => {
+                    let times = s.get("times").and_then(|v| v.as_u64()).unwrap_or(1).min(100);
+                    if depth < 3 {
+                        if let Some(inner) = s.get("steps") {
+                            for _ in 0..times {
+                                tmacro_steps(bot, inner, vars, depth + 1).await;
+                            }
+                        }
+                    }
+                }
+                "jump" => {
+                    bot.jump();
+                }
+                "runMacro" => {
+                    let want = s.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                    let found = tmacros()
+                        .iter()
+                        .find(|m| m.get("name").and_then(|v| v.as_str()) == Some(want));
+                    match found {
+                        Some(m) if depth < 3 => {
+                            if let Some(inner) = m.get("steps") {
+                                tmacro_steps(bot, inner, vars, depth + 1).await;
+                            }
+                        }
+                        _ => eprintln!("tmacro: runMacro: no macro {want:?} or nested too deep"),
+                    }
+                }
+                _ => eprintln!("tmacro: unknown step {s}"),
             }
         }
     })
@@ -656,6 +850,10 @@ async fn on_spawned(bot: Client) {
     if let Ok(path) = std::env::var("MACRO_FILE") {
         tokio::spawn(macro_run(bot.clone(), path));
     }
+    if std::env::var("MACROS_FILE").is_ok() {
+        tmacro_trigger(&bot, "join", None);
+        tmacro_timers(&bot);
+    }
     if std::env::var("INV_EQUIP").is_ok()
         || std::env::var("INV_DROP_SLOT").is_ok()
         || std::env::var("CHEST_TAKE").is_ok()
@@ -698,6 +896,15 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
                     on_spawned(bot2).await;
                 });
             }
+            if std::env::var("POS_LOG").ok().as_deref() == Some("1") {
+                let b = bot.clone();
+                tokio::spawn(async move {
+                    for _ in 0..200 {
+                        eprintln!("pos: {:?}", b.position());
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                });
+            }
             if std::env::var("ANTIAFK").ok().as_deref() == Some("1") {
                 tokio::spawn(antiafk_loop(bot));
             }
@@ -705,6 +912,9 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         Event::Chat(m) => {
             let text = m.message().to_string();
             chat_history_log(&bot.profile.name, &text);
+            if std::env::var("MACROS_FILE").is_ok() {
+                tmacro_trigger(&bot, "chat", Some(&text));
+            }
             if park_mode() {
                 eprintln!("chat(park): {text}");
                 let l = text.to_lowercase();
@@ -763,6 +973,9 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         }
         Event::Death(_) => {
             alert(format!("died: {}", bot.profile.name));
+            if std::env::var("MACROS_FILE").is_ok() {
+                tmacro_trigger(&bot, "death", None);
+            }
             if std::env::var("STOP_ON_HIT").ok().as_deref() == Some("1") {
                 mark_stopped(&bot.profile.name);
             }

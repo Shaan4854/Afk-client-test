@@ -35,6 +35,7 @@ s=re.sub(r'(collision:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(on if mode=='checks' 
 s=re.sub(r'(vehicle:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(on if mode=='checks' else off), s, count=1)
 s=re.sub(r'(map-captcha:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(off if mode=='checks' else on), s, count=1)
 s=re.sub(r'max-duration: \d+', 'max-duration: 20000', s, count=1)
+s=re.sub(r'debug-xyz-positions: \w+','debug-xyz-positions: true',s)
 open(p,'w').write(s)
 PY
 grep -n "timing:\|max-duration\|^  [a-z-]*:$" $CFG | head -40
