@@ -61,7 +61,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Discord webhook alerts | PASS | PASS | F2: joined/disconnected/parked/stop alerts, 1/s rate limit; CI uses a local receiver, real Discord delivery untestable (same as Node) |
 | Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
 | Inventory / equip / drop / craft / chests / trading | PASS | PARTIAL | F6: equip hotbar slot, drop stack, take-all from nearest chest PASS (run 46858475402). 2x2 craft and villager trading TODO |
-| Auto GUI join | PASS | TODO | needs AfkTestKit ported to Rust CI |
+| Auto GUI join | PASS | PASS | F12: GUI_STEPS=name:X;slot:N; same test-only AfkTestKit plugin as Node (copied unchanged to rust-spike/testplugin); CI: click by name, by slot, missing item clicks nothing (run 46875209532) |
 | Macros engine | PASS | PARTIAL | F11: MACRO_FILE JSON steps chat/wait_ms/equip/goto_rel/repeat PASS (run 46869545357). Node trigger-based steps (on chat, on health, etc.) not ported |
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
 | Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
@@ -96,4 +96,3 @@ not a phone; network KB/s not measured on Rust yet.
 ## Next milestones (Rust track, in order)
 
 7. F6 remainder: 2x2 craft and villager trading.
-9. F12: auto GUI join (needs the AfkTestKit menu plugin ported for Rust CI).
