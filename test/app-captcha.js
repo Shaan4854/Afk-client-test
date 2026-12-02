@@ -50,5 +50,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert(sent.some((m) => m.type === 'toggle' && m.key === 'autoEatEnabled'));
   console.log('[PASS] Settings toggle sends the toggle to the bot');
   if (process.env.SHOT_DIR) fs.writeFileSync(path.join(process.env.SHOT_DIR, 'app-settings.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  // More tab
+  await call('PUT', `/bots/${bot.id}/waypoints`, { waypoints: [{ name: 'home', x: 1, y: 64, z: 2 }] });
+  await call('PUT', `/bots/${bot.id}/saved`, { messages: ['/sell all'] });
+  await ev(`document.querySelector('[data-t=more]').click()`); await sleep(1200);
+  assert((await ev(`document.getElementById('m_wps').textContent`)).includes('home (1, 64, 2)'), 'waypoint list not drawn');
+  assert((await ev(`document.getElementById('m_saved').textContent`)).includes('/sell all'), 'saved messages not drawn');
+  assert((await ev(`document.getElementById('m_off').options.length`)) > 0, 'official macros not listed');
+  console.log('[PASS] More tab lists waypoints, saved messages and official macros');
+  await ev(`(()=>{const v=(i,x)=>document.getElementById(i).value=x;document.getElementById('m_auto').checked=true;v('m_ss','09:00');v('m_se','17:30');v('m_gui','compass, 13');v('m_sptxt','/sell all');v('m_spev','90');document.getElementById('m_save').click()})()`); await sleep(1000);
+  const b2 = (await call('GET', '/bots')).body.find((x) => x.id === bot.id);
+  assert.equal(b2.autostart, true); assert.equal(b2.schedule.start, '09:00'); assert.deepEqual(b2.guiJoin, [{ name: 'compass' }, { slot: 13 }]); assert.equal(b2.spam[0].text, '/sell all'); assert.equal(b2.spam[0].everySec, 90);
+  console.log('[PASS] More tab saves autostart, schedule, GUI join clicks and spam');
+  await ev(`(()=>{document.getElementById('m_offadd').click();document.getElementById('m_macsave').click()})()`); await sleep(1000);
+  const b3 = (await call('GET', '/bots')).body.find((x) => x.id === bot.id); assert(b3.macros.length >= 1, 'macro not saved');
+  console.log('[PASS] official macro inserted and saved from the app: ' + b3.macros[0].name);
+  ses.status = { msa: { uri: 'https://www.microsoft.com/link', code: 'ABCD1234' } }; ses.emit('state'); await sleep(800);
+  assert((await ev(`document.getElementById('msa').textContent`)).includes('ABCD1234'));
+  console.log('[PASS] Microsoft device-code banner shows the code');
+  await ev(`(()=>{const d=document.getElementById('drawer');d.classList.add('on');const v=(i,x)=>document.getElementById(i).value=x;v('n_name','Ms1');v('n_host','127.0.0.1');v('n_user','MsUser');v('n_auth','microsoft');v('n_proxy','socks5://127.0.0.1:1080');v('n_join','/server a');document.getElementById('addbot').click()})()`); await sleep(1000);
+  const nb = (await call('GET', '/bots')).body.find((x) => x.name === 'Ms1'); assert(nb && nb.auth === 'microsoft' && nb.joinCommand === '/server a' && nb.proxy.length > 0);
+  console.log('[PASS] Add bot sends login type, proxy and join command');
+  if (process.env.SHOT_DIR) { await ev(`document.getElementById('drawer').classList.remove('on');document.querySelector('[data-t=more]').click()`); await sleep(500); fs.writeFileSync(path.join(process.env.SHOT_DIR, 'app-more.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
   chrome.kill(); process.exit(0);
 })().catch((e) => { console.log('[FAIL]', e.message); process.exit(1); });

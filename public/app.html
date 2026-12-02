@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AFK Client</title>
-<style>
+<style>details{margin:8px 0}summary{cursor:pointer;font-weight:600;padding:6px 0}.pane input,.pane select,.pane textarea{background:var(--logbg);color:var(--txt);border:1px solid var(--line2);border-radius:6px;padding:6px;margin:3px 0;max-width:100%}.pane .row input{flex:1;min-width:0}
 :root{--bg:#0e1116;--panel:#161b22;--panel2:#222b38;--ctl2:#2a3446;--line:#263041;--line2:#33415a;--line3:#3a4a66;--logbg:#0a0d12;--txt:#dfe6ee;--dim:#9aa8bb;--accent:#4ea1ff;--accent2:#2b6cb0;--ok:#7f7;--warn:#fc6;--err:#f77;--chat:#8fd;--auth:#9cf;--mc:#ccf;--link:#8cf;--font:system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px var(--font);overflow:hidden}
@@ -50,8 +50,9 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 </head><body>
 <div id="root">
 <header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
+<div id="msa" style="display:none;margin:6px 8px;padding:8px;border:2px solid var(--accent);border-radius:8px;background:var(--panel);font-size:13px"></div>
 <div id="human"><b style="color:var(--warn)">Needs a human: captcha</b><div style="font-size:12px;color:var(--dim)">The server wants a map captcha. Read the image and type the answer. The bot never solves it itself. Own servers only.</div><img id="cimg" alt="captcha map"><div class="row" style="margin-top:6px"><input id="cans" class="grow" maxlength="16" placeholder="Answer" autocomplete="off" autocapitalize="off"><button class="b" id="csub">Submit</button></div><div id="cmsg" style="font-size:12px;color:var(--warn)"></div></div>
-<div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="set">Settings</button></div>
+<div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
 <main>
  <section class="pane on" id="p-console">
   <div id="log"></div>
@@ -82,6 +83,34 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
   <div id="s_hookcur" style="font-size:11px;color:var(--dim)"></div>
   <div class="row" style="margin-top:8px"><button class="b" id="s_save">Save</button><span id="s_msg" style="font-size:12px;color:var(--warn)"></span></div>
  </section>
+ <section class="pane" id="p-more">
+  <details open><summary>Schedule, autostart, GUI join, spam</summary>
+   <label class="tgl"><input type="checkbox" id="m_auto"> Autostart</label>
+   <div class="row"><input id="m_ss" placeholder="Online from HH:MM"><input id="m_se" placeholder="Until HH:MM"></div>
+   <input id="m_tz" value="Asia/Kolkata" placeholder="Timezone">
+   <label class="f">GUI join clicks (menu item names or slot numbers, comma separated)</label><input id="m_gui" placeholder="compass, survival  or  13">
+   <label class="f">Spam message / command</label><input id="m_sptxt" placeholder="/sell all">
+   <div class="row"><input id="m_spev" placeholder="every s (60)"><input id="m_sprn" placeholder="+random s (0)"></div>
+   <label class="tgl"><input type="checkbox" id="m_view"> 3D view on (local machine only)</label><a id="m_viewlink" target="_blank" style="color:var(--link);font-size:12px"></a>
+   <div class="row" style="margin-top:6px"><button class="b" id="m_save">Save</button><span id="m_msg" style="font-size:12px;color:var(--warn)"></span></div>
+  </details>
+  <details><summary>Autoclicker</summary><div class="row"><select id="m_clk"><option value="left">left</option><option value="right">right</option></select><input id="m_cps" value="5" style="width:60px"><button class="g" id="m_clkon">Start</button><button class="g" id="m_clkoff">Stop</button></div><div id="m_clkst" style="font-size:12px;color:var(--dim)"></div></details>
+  <details><summary>Waypoints</summary><div class="row"><input id="m_wpn" class="grow" placeholder="Waypoint name"><button class="g" id="m_wpadd">Save my position</button></div><div id="m_wps" style="font-size:13px"></div></details>
+  <details><summary>Macros (JSON, max 10)</summary>
+   <textarea id="m_mac" rows="6" style="width:100%;font-family:monospace;font-size:12px;background:var(--logbg);color:var(--txt);border:1px solid var(--line2)"></textarea>
+   <div class="row"><select id="m_off" class="grow"></select><button class="g" id="m_offadd">Insert official</button></div>
+   <div class="row"><select id="m_com" class="grow"></select><button class="g" id="m_comadd">Add from library</button></div>
+   <div class="row"><input id="m_code" class="grow" placeholder="share code"><button class="g" id="m_imp">Import</button><button class="g" id="m_share">Share first</button></div>
+   <div class="row"><button class="b" id="m_macsave">Save macros</button><select id="m_macrun" class="grow"></select><button class="g" id="m_macgo">Run now</button></div><div id="m_macmsg" style="font-size:12px;color:var(--warn)"></div>
+  </details>
+  <details><summary>Chat history and saved messages</summary><div class="row"><button class="g" id="m_hist">Load chat history</button><button class="g" id="m_star">Save console text as message</button></div><div id="m_saved" style="font-size:13px"></div><div id="m_histbox" style="font-size:12px;max-height:240px;overflow:auto;background:var(--logbg);margin-top:6px"></div></details>
+  <details><summary>Villager trading</summary><div class="row"><button class="g" id="m_vil">Open nearest villager</button></div><div id="m_trades" style="font-size:13px"></div></details>
+  <details><summary>Mouse pad, schematic export</summary>
+   <div id="m_pad" style="width:100%;height:90px;border:1px dashed var(--line3);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--dim);touch-action:none;user-select:none">mouse pad: drag to turn, tap = left click, long-press = right click</div>
+   <div class="row" style="margin-top:6px"><input id="m_sa" placeholder="x1,y1,z1"><input id="m_sb" placeholder="x2,y2,z2"><button class="g" id="m_schem">Export .schem</button></div>
+   <div class="row"><button class="g" id="m_tr1">Tracers on</button><button class="g" id="m_tr0">Tracers off</button></div><div id="m_drvmsg" style="font-size:12px;color:var(--dim)"></div>
+  </details>
+ </section>
 </main>
 <div id="ctl">
  <div id="dpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="stopbtn">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div>
@@ -97,6 +126,11 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  <label class="f">Server host (your own server)</label><input id="n_host" style="width:100%" placeholder="10.0.2.2 or your server">
  <label class="f">Port</label><input id="n_port" value="25565" style="width:100%">
  <label class="f">Username</label><input id="n_user" style="width:100%">
+ <label class="f">Password (/login, optional)</label><input id="n_pass" type="password" style="width:100%">
+ <label class="f">Login</label><select id="n_auth" style="width:100%"><option value="offline">offline / cracked</option><option value="microsoft">microsoft (device code)</option></select>
+ <label class="f">Proxy (optional)</label><input id="n_proxy" style="width:100%" placeholder="socks5://host:1080">
+ <label class="f">Join command (optional)</label><input id="n_join" style="width:100%">
+ <label class="tgl"><input type="checkbox" id="n_via"> Force ViaProxy</label>
  <label class="f">Version</label><input id="n_ver" value="1.21.4" style="width:100%">
  <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="delbot">Delete selected</button></div>
  <div id="dmsg" style="color:#fc6;font-size:12px"></div>
@@ -117,10 +151,11 @@ const say=t=>{$('msg').textContent=t||''};
 const color=n=>{if(!n)return getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()||'#161b22';const b=String(n).split('@')[0];let h=0;for(const c of b)h=(h*31+c.charCodeAt(0))>>>0;return`hsl(${h%360},40%,${30+h%20}%)`};
 const short=l=>String(l||'').replace(/_/g,' ').split(' ').map(w=>w[0]||'').join('').slice(0,3).toUpperCase();
 // ---- tabs
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='inv')loadInv();if(tab==='map')loadMap();if(tab==='set')drawSettings(true)});
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='inv')loadInv();if(tab==='map')loadMap();if(tab==='set')drawSettings(true);if(tab==='more')drawMore(true)});
 
 // ---- captcha (human only: the app shows the map image, the person types the answer)
-function human(st){const h=$('human'),x=(st&&st.status)||{};const on=x.needsHuman==='captcha';h.classList.toggle('on',on);const png=x.captcha&&x.captcha.png;const im=$('cimg');if(png){im.src='data:image/png;base64,'+png;im.style.display='block'}else if(!on){im.style.display='none';im.removeAttribute('src')}}
+function msaShow(st){const m=st&&st.status&&st.status.msa,d=$('msa');if(m){d.style.display='block';d.textContent='Microsoft login: open '+m.uri+' and enter code '+m.code}else d.style.display='none'}
+function human(st){msaShow(st);const h=$('human'),x=(st&&st.status)||{};const on=x.needsHuman==='captcha';h.classList.toggle('on',on);const png=x.captcha&&x.captcha.png;const im=$('cimg');if(png){im.src='data:image/png;base64,'+png;im.style.display='block'}else if(!on){im.style.display='none';im.removeAttribute('src')}}
 const sendCap=()=>{const a=$('cans').value.trim();if(!sel||!a)return;api('POST',`/bots/${sel}/captcha`,{answer:a}).then(()=>{$('cans').value='';$('cmsg').textContent='Sent'}).catch(e=>$('cmsg').textContent=e.message)};
 $('csub').onclick=sendCap;$('cans').onkeydown=e=>{if(e.key==='Enter')sendCap()};
 // ---- settings
@@ -130,10 +165,40 @@ function drawSettings(force){const b=bots.find(x=>x.id==sel);if(!b)return;const 
  if(force||d.dataset.bot!=b.id||!d.contains(document.activeElement)){d.dataset.bot=b.id;d.innerHTML='';TOG.forEach(([k,l])=>{const lab=document.createElement('label');lab.className='tgl';const c=document.createElement('input');c.type='checkbox';c.checked=t[k]!==false;c.onchange=()=>api('POST',`/bots/${sel}/toggle`,{key:k,value:c.checked}).catch(e=>$('s_msg').textContent=e.message);lab.appendChild(c);lab.append(l);d.appendChild(lab)})}
  if(force||setBot!==b.id){setBot=b.id;$('s_hit').checked=!!(b.stop&&b.stop.onHit);$('s_ply').checked=!!(b.stop&&b.stop.onPlayer);$('s_join').value=b.joinCommand||'';$('s_proxy').value='';$('s_hook').value='';$('s_proxycur').textContent='Current proxy: '+(b.proxy||'none');$('s_hookcur').textContent='Webhook: '+(b.webhook?'set':'none')}}
 $('s_save').onclick=()=>{if(!sel)return;const body={stop:{onHit:$('s_hit').checked,onPlayer:$('s_ply').checked},joinCommand:$('s_join').value};const p=$('s_proxy').value.trim(),h=$('s_hook').value.trim();if(p)body.proxy=p==='-'?'':p;if(h)body.webhook=h==='-'?'':h;api('PATCH','/bots/'+sel,body).then(()=>{$('s_msg').textContent='Saved (join command applies on next connect)';setBot=null;setTimeout(()=>drawSettings(true),400)}).catch(e=>$('s_msg').textContent=e.message)};
+
+// ---- More tab (all Classic dashboard features)
+const M=id=>$(id);const mmsg=(id,t)=>{M(id).textContent=t||''};let moreBot=null,OFF=[],COM=[];
+const mbot=()=>bots.find(x=>x.id==sel);
+const btn2=(t,f)=>{const b=document.createElement('button');b.className='g';b.style.cssText='padding:2px 8px;margin-left:6px';b.textContent=t;b.onclick=f;return b};
+function drawMore(force){const b=mbot();if(!b)return;if(!force&&moreBot===b.id)return;moreBot=b.id;M('m_auto').checked=!!b.autostart;const sc=b.schedule||{};M('m_ss').value=sc.start||'';M('m_se').value=sc.end||'';if(sc.tz)M('m_tz').value=sc.tz;
+ M('m_gui').value=(b.guiJoin||[]).map(x=>x.name!==undefined?x.name:x.slot).join(', ');const sp=(b.spam||[])[0]||{};M('m_sptxt').value=sp.text||'';M('m_spev').value=sp.everySec||'';M('m_sprn').value=sp.randomSec||'';M('m_view').checked=!!(b.viewer&&b.viewer.on);
+ const st=b.status||{},L=M('m_viewlink');if(st.viewerPort){L.href='http://'+location.hostname+':'+st.viewerPort+'/';L.textContent='Open 3D view'}else{L.removeAttribute('href');L.textContent=st.viewerError||''}
+ M('m_mac').value=JSON.stringify(b.macros||[],null,1);M('m_macrun').innerHTML=(b.macros||[]).map(m=>`<option></option>`).join('');[...M('m_macrun').options].forEach((o,i)=>{o.value=o.textContent=b.macros[i].name});wpLoad();loadSaved2()}
+M('m_save').onclick=()=>{if(!sel)return;const sp=M('m_sptxt').value;const body={autostart:M('m_auto').checked,guiJoin:M('m_gui').value.split(',').map(x=>x.trim()).filter(Boolean).map(x=>/^\d+$/.test(x)?{slot:+x}:{name:x}),spam:sp?[{text:sp,everySec:+M('m_spev').value||60,randomSec:+M('m_sprn').value||0}]:[],viewer:{on:M('m_view').checked},schedule:M('m_ss').value&&M('m_se').value?{start:M('m_ss').value,end:M('m_se').value,tz:M('m_tz').value}:null};api('PATCH','/bots/'+sel,body).then(()=>mmsg('m_msg','Saved (applies on next connect)')).catch(e=>mmsg('m_msg',e.message))};
+M('m_clkon').onclick=()=>inv('clickStart',{button:M('m_clk').value,cps:+M('m_cps').value}).then(r=>mmsg('m_clkst',`clicking ${r.button} ${r.cps}/s`)).catch(e=>mmsg('m_clkst',e.message));
+M('m_clkoff').onclick=()=>inv('clickStop').then(()=>mmsg('m_clkst','click stopped')).catch(e=>mmsg('m_clkst',e.message));
+async function wpLoad(){if(!sel)return;const l=await api('GET','/bots/'+sel+'/waypoints').catch(()=>[]);const d=M('m_wps');d.innerHTML='';l.forEach((w,i)=>{const r=document.createElement('div');r.append(`${w.name} (${w.x}, ${w.y}, ${w.z})`);r.append(btn2('Go',()=>inv('goto',w).catch(e=>mmsg('m_drvmsg',e.message))),btn2('Delete',()=>api('PUT','/bots/'+sel+'/waypoints',{waypoints:l.filter((_,j)=>j!==i)}).then(wpLoad)));d.appendChild(r)})}
+M('m_wpadd').onclick=async()=>{const n=M('m_wpn').value.trim();if(!sel||!n)return;try{const p=await inv('position');const l=await api('GET','/bots/'+sel+'/waypoints');await api('PUT','/bots/'+sel+'/waypoints',{waypoints:[...l,{name:n,x:p.x,y:p.y,z:p.z}]});M('m_wpn').value='';wpLoad()}catch(e){mmsg('m_drvmsg',e.message)}};
+const macCur=()=>{try{return M('m_mac').value.trim()?JSON.parse(M('m_mac').value):[]}catch{mmsg('m_macmsg','Fix the macros JSON first');return null}};
+const macPut=m=>{const c=macCur();if(!c)return;c.push(m);M('m_mac').value=JSON.stringify(c,null,1);mmsg('m_macmsg','Added: '+m.name+' (press Save macros)')};
+api('GET','/official-macros').then(l=>{OFF=l;M('m_off').innerHTML=l.map((o,i)=>`<option value="${i}">${o.label.replace(/[<>&"]/g,'')}</option>`).join('')}).catch(()=>{});
+api('GET','/community-macros').then(l=>{COM=l;M('m_com').innerHTML=l.map((o,i)=>`<option value="${i}">${o.label.replace(/[<>&"]/g,'')}</option>`).join('')}).catch(()=>{});
+M('m_offadd').onclick=()=>{const o=OFF[+M('m_off').value];o&&macPut(o.macro)};M('m_comadd').onclick=()=>{const o=COM[+M('m_com').value];o&&macPut(o.macro)};
+M('m_imp').onclick=()=>api('POST','/macros/import',{code:M('m_code').value}).then(r=>macPut(r.macro)).catch(e=>mmsg('m_macmsg',e.message));
+M('m_share').onclick=()=>{const c=macCur();if(!c)return;if(!c[0])return mmsg('m_macmsg','No macro to share');api('POST','/macros/export',{macro:c[0]}).then(r=>{M('m_code').value=r.code;navigator.clipboard&&navigator.clipboard.writeText(r.code).catch(()=>{});mmsg('m_macmsg','Share code of the first macro ready')}).catch(e=>mmsg('m_macmsg',e.message))};
+M('m_macsave').onclick=()=>{const c=macCur();if(!c||!sel)return;api('PATCH','/bots/'+sel,{macros:c}).then(b=>mmsg('m_macmsg','Saved '+b.macros.length+' macro(s). Restart the bot to apply.')).catch(e=>mmsg('m_macmsg',e.message))};
+M('m_macgo').onclick=()=>inv('macroRun',{name:M('m_macrun').value}).then(()=>mmsg('m_macmsg','Started')).catch(e=>mmsg('m_macmsg',e.message));
+M('m_hist').onclick=()=>sel&&api('GET',`/bots/${sel}/chat?limit=300`).then(h=>{const d=M('m_histbox');d.innerHTML='';h.forEach(x=>{const r=document.createElement('div');r.textContent=new Date(x.ts).toLocaleString()+' '+x.line;d.appendChild(r)});if(!h.length)d.textContent='No history yet'}).catch(e=>mmsg('m_msg',e.message));
+async function loadSaved2(){if(!sel)return;const l=await api('GET','/bots/'+sel+'/saved').catch(()=>[]);const d=M('m_saved');d.innerHTML='';l.forEach((t,i)=>{const r=document.createElement('div');r.append(t);r.append(btn2('Send',()=>sendCmd(t)),btn2('Remove',()=>api('PUT','/bots/'+sel+'/saved',{messages:l.filter((_,j)=>j!==i)}).then(loadSaved2)));d.appendChild(r)})}
+M('m_star').onclick=async()=>{const t=$('cmd').value.trim();if(!sel||!t)return;const l=await api('GET','/bots/'+sel+'/saved').catch(()=>[]);api('PUT','/bots/'+sel+'/saved',{messages:[...l,t]}).then(loadSaved2).catch(e=>mmsg('m_msg',e.message))};
+M('m_vil').onclick=()=>inv('openVillager').then(r=>{const d=M('m_trades');d.innerHTML='';(r.trades||[]).forEach(t=>{const l=document.createElement('div');l.append(t.give.map(g=>g.count+' '+g.name).join(' + ')+' -> '+t.get.count+' '+t.get.name+(t.disabled?' (sold out)':''));l.append(btn2('Trade (repeat)',()=>inv('trade',{index:t.index}).catch(e=>mmsg('m_drvmsg',e.message))));d.appendChild(l)});if(!(r.trades||[]).length)d.textContent='No trades'}).catch(e=>M('m_trades').textContent=e.message);
+{const m=M('m_pad');let last=null,moved=0,lt=null,lf=false;m.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;lf=false;lt=setTimeout(()=>{lf=true;inv('mouse',{button:'right'}).catch(()=>{})},600);m.setPointerCapture(e.pointerId)};m.onpointermove=e=>{if(!last)return;const dx=(e.clientX-last[0])*.4,dy=(e.clientY-last[1])*.4;last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);inv('lookDelta',{dx,dy}).catch(()=>{})};m.onpointerup=()=>{clearTimeout(lt);if(!lf&&moved<2)inv('mouse',{button:'left'}).catch(()=>{});last=null};m.oncontextmenu=e=>e.preventDefault()}
+M('m_schem').onclick=()=>{const a=M('m_sa').value.split(',').map(Number),b=M('m_sb').value.split(',').map(Number);inv('schematic',{x1:a[0],y1:a[1],z1:a[2],x2:b[0],y2:b[1],z2:b[2]}).then(r=>{const bin=atob(r.base64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u]));l.download=r.name;l.click();mmsg('m_drvmsg',`${r.blocks} blocks, ${r.palette} block types${r.unloadedBlocks?`, ${r.unloadedBlocks} not loaded (air)`:''}`)}).catch(e=>mmsg('m_drvmsg',e.message))};
+M('m_tr1').onclick=()=>inv('tracers',{on:true}).then(()=>mmsg('m_drvmsg','tracers on (needs 3D view)')).catch(e=>mmsg('m_drvmsg',e.message));M('m_tr0').onclick=()=>inv('tracers',{on:false}).then(()=>mmsg('m_drvmsg','tracers off')).catch(e=>mmsg('m_drvmsg',e.message));
 // ---- bots + socket
 function connect(){sock=io({auth:{token:tok}});sock.on('connect',()=>{$('live').textContent='live';if(sel)sock.emit('subscribe',sel)});sock.on('disconnect',()=>$('live').textContent='offline');
  sock.on('connect_error',()=>$('live').textContent='no access (token)');
- sock.on('bots',b=>{bots=b;drawBots();if(tab==='set')drawSettings();const cb=bots.find(x=>x.id==sel);if(cb&&!(cb.status&&cb.status.captcha))human(cb)});sock.on('state',d=>{if(d.id===sel)human(d)});sock.on('logHistory',d=>{if(d.id===sel){$('log').innerHTML='';d.logs.forEach(addLog)}});sock.on('logBatch',d=>{if(d.id===sel)d.batch.forEach(addLog)});}
+ sock.on('bots',b=>{bots=b;drawBots();if(tab==='set')drawSettings();if(tab==='more')drawMore();const cb=bots.find(x=>x.id==sel);if(cb&&!(cb.status&&cb.status.captcha))human(cb)});sock.on('state',d=>{if(d.id===sel)human(d)});sock.on('logHistory',d=>{if(d.id===sel){$('log').innerHTML='';d.logs.forEach(addLog)}});sock.on('logBatch',d=>{if(d.id===sel)d.batch.forEach(addLog)});}
 function drawBots(){const s=$('botsel');const keep=sel;s.innerHTML='';if(!bots.length){s.innerHTML='<option value="">No bots: tap ☰ to add one</option>';sel=null}
  bots.forEach(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=`${b.name} · ${b.state}`;s.appendChild(o)});
  if(bots.length){if(!bots.find(b=>b.id==keep))sel=bots[0].id;s.value=sel;if(keep!=sel&&sock)sock.emit('subscribe',sel)}
@@ -194,7 +259,7 @@ $('followb').onclick=()=>{const n=$('players').value;if(!n){inv('follow',{stop:t
 // ---- drawer: add/delete bots
 $('menu').onclick=()=>$('drawer').classList.add('on');$('closedrawer').onclick=()=>$('drawer').classList.remove('on');
 $('classic').href='/index.html#t='+tok;
-$('addbot').onclick=()=>{api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
+$('addbot').onclick=()=>{api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value,password:$('n_pass').value,auth:$('n_auth').value,via:$('n_via').checked,proxy:$('n_proxy').value,joinCommand:$('n_join').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
 $('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).catch(e=>$('dmsg').textContent=e.message)};
 // ---- themes: the 10 Stitch themes land as /themes/<id>.css files (variables only); the picker lists themes/index.json
 function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.remove();return}if(!l){l=document.createElement('link');l.rel='stylesheet';l.id='themelink';document.head.appendChild(l)}l.href='/themes/'+id+'.css'}
