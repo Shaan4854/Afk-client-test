@@ -336,7 +336,10 @@ jobs:
       - name: Local Paper for the emulator (own server in the runner)
         run: |
           SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
+          pkill -f paper.jar || true
+          sleep 5
           bash rust-spike/scripts/build-plugin.sh
+          rm -f /tmp/mc/log.txt
           SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
       - name: Enable KVM
         run: |
@@ -367,7 +370,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(cat rel/version-code.txt)
-          gh release create "rust-v$V" rel/afk-rust.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+          (cd rel && sha256sum afk-rust.apk | awk '{print $1"  afk-rust.apk"}' > afk-rust.apk.sha256)
+          gh release create "rust-v$V" rel/afk-rust.apk rel/afk-rust.apk.sha256 --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "AFK Client (Rust) v0.1.$V" --notes "Signed release APK. Cert SHA-256: $(cat rel/cert-sha256.txt)"
   gui-join:
     runs-on: ubuntu-latest

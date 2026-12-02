@@ -39,7 +39,8 @@
 //   CHEST_TAKE=1    open the nearest chest within 5 blocks and shift-click every stack out (F6 chest)
 //   CONTROL=1      JSON-lines control channel (used by the Android app): commands on stdin
 //                  {"cmd":"state"}, {"cmd":"click","slot":N,"button":"left|right|shift|shift_right|drop|drop_all|swap","hotbar":0-8},
-//                  {"cmd":"close"}, {"cmd":"select","slot":0-8}, {"cmd":"use","item":"compass"}; state lines on stdout "@@STATE {json}"
+//                  {"cmd":"close"}, {"cmd":"select","slot":0-8}, {"cmd":"use","item":"compass"},
+//                  {"cmd":"chat","text":"/l"}; state lines on stdout "@@STATE {json}"
 //                  (window title, every slot with name/count/lore, for the open window or the player inventory)
 //   PHYSICS=0      disable client physics (gravity/knockback/collision) for the bots; position
 //                  packets still go out. Vendored azalea-physics NoPhysics marker.
@@ -1192,8 +1193,11 @@ fn ctrl_snapshot(bot: &Client) -> serde_json::Value {
     };
     let slots_all = menu.map(|m| m.slots()).unwrap_or_default();
     let slots: Vec<serde_json::Value> = slots_all.iter().enumerate().filter_map(|(i, st)| stack_json(i, st)).collect();
+    let pos = bot.position();
     serde_json::json!({"bot": bot.profile.name, "window": wid, "title": title, "container_slots": clen,
-        "total": slots_all.len(), "slots": slots})
+        "total": slots_all.len(), "slots": slots,
+        "health": bot.health(), "food": bot.hunger().food,
+        "x": (pos.x * 10.0).round() / 10.0, "y": (pos.y * 10.0).round() / 10.0, "z": (pos.z * 10.0).round() / 10.0})
 }
 
 fn ctrl_emit(bot: &Client) {
@@ -1278,6 +1282,13 @@ async fn ctrl_cmd(line: &str) {
             eprintln!("ctrl: close window");
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
             ctrl_emit(&bot);
+        }
+        "chat" => {
+            let text = v.get("text").and_then(|s| s.as_str()).unwrap_or("");
+            if !text.is_empty() {
+                bot.chat(text);
+                eprintln!("ctrl: chat {text}");
+            }
         }
         "select" => {
             let slot = v.get("slot").and_then(|s| s.as_u64()).unwrap_or(0).min(8) as u8;

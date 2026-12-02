@@ -7,8 +7,10 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.provider.Settings;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.Log;
@@ -17,6 +19,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -31,9 +34,11 @@ import java.util.Map;
 public class MainActivity extends Activity {
     static final String TAG = "AFKRUST";
     EditText host, count, prefix, env, macros;
-    TextView status, log, invTitle;
-    Button updateBtn, closeWin;
+    TextView status, log, invTitle, invStatus, msaBanner;
+    Button updateBtn, closeWin, msaOpen;
     GridLayout invGrid;
+    EditText chatIn;
+    String msaUrl = "";
     SharedPreferences sp;
     Handler h = new Handler(Looper.getMainLooper());
     String updateApi = Updater.DEFAULT_API;
@@ -86,6 +91,58 @@ public class MainActivity extends Activity {
         invGrid = new GridLayout(this);
         invGrid.setColumnCount(9);
         root.addView(invGrid);
+        invStatus = new TextView(this);
+        invStatus.setTextSize(12);
+        root.addView(invStatus);
+
+        // Hotbar: select slot 1-9 and right-click ("use") the held item (compass menus).
+        HorizontalScrollView hbScroll = new HorizontalScrollView(this);
+        LinearLayout hb = new LinearLayout(this);
+        hb.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < 9; i++) {
+            final int slot = i;
+            Button b = new Button(this);
+            b.setText(String.valueOf(i + 1));
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setOnClickListener(v -> BotService.sendCommand("{"cmd":"select","slot":" + slot + "}"));
+            hb.addView(b);
+        }
+        Button use = new Button(this);
+        use.setText("Use item");
+        use.setOnClickListener(v -> BotService.sendCommand("{"cmd":"use"}"));
+        hb.addView(use);
+        hbScroll.addView(hb);
+        root.addView(hbScroll);
+
+        // Chat / command input.
+        LinearLayout chatRow = new LinearLayout(this);
+        chatRow.setOrientation(LinearLayout.HORIZONTAL);
+        chatIn = new EditText(this);
+        chatIn.setHint("Chat or /command");
+        chatIn.setSingleLine(true);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        chatIn.setLayoutParams(clp);
+        chatRow.addView(chatIn);
+        Button send = new Button(this);
+        send.setText("Send");
+        send.setOnClickListener(v -> sendChat());
+        chatRow.addView(send);
+        root.addView(chatRow);
+
+        // Microsoft device-code login banner (appears while MSA_EMAIL login waits for linking).
+        msaBanner = new TextView(this);
+        msaBanner.setTextIsSelectable(true);
+        msaBanner.setTextSize(15);
+        msaBanner.setVisibility(View.GONE);
+        root.addView(msaBanner);
+        msaOpen = new Button(this);
+        msaOpen.setText("Open Microsoft login");
+        msaOpen.setVisibility(View.GONE);
+        msaOpen.setOnClickListener(v -> {
+            if (!msaUrl.isEmpty()) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(msaUrl)));
+        });
+        root.addView(msaOpen);
 
         host = field(root, "Server (host or host:port)", "host", "127.0.0.1", false);
         count = field(root, "Number of bots", "count", "1", false);
@@ -104,6 +161,17 @@ public class MainActivity extends Activity {
         chk.setText("Check for update");
         chk.setOnClickListener(v -> checkUpdate(false));
         root.addView(chk);
+        Button bat = new Button(this);
+        bat.setText("Keep running in background (battery)");
+        bat.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            }
+        });
+        root.addView(bat);
         updateBtn = new Button(this);
         updateBtn.setVisibility(View.GONE);
         updateBtn.setOnClickListener(v -> installPending());
@@ -161,6 +229,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             status.setText(BotService.running ? "Status: running" : "Status: stopped");
             log.setText(BotService.snapshot());
+            scanMsa();
             String s = BotService.stateJson;
             if (!s.equals(lastState)) {
                 lastState = s;
@@ -188,6 +257,9 @@ public class MainActivity extends Activity {
             invTitle.setText((open ? "Server menu open: " : "Inventory: ") + (title.isEmpty() ? (open ? "(untitled)" : "player") : title));
             invTitle.setBackgroundColor(open ? Color.rgb(30, 80, 30) : Color.TRANSPARENT);
             closeWin.setVisibility(open ? View.VISIBLE : View.GONE);
+            invStatus.setText(o.optString("bot", "") + "  hp " + o.optDouble("health", 0)
+                    + "  food " + o.optInt("food", 0)
+                    + "  @ " + o.optDouble("x", 0) + " " + o.optDouble("y", 0) + " " + o.optDouble("z", 0));
             JSONArray arr = o.optJSONArray("slots");
             if (arr != null) {
                 for (int k = 0; k < arr.length(); k++) {
@@ -276,6 +348,39 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Slot " + slot).setMessage(sb.toString()).show();
     }
 
+    void sendChat() {
+        String t = chatIn.getText().toString().trim();
+        if (t.isEmpty()) return;
+        try {
+            JSONObject c = new JSONObject();
+            c.put("cmd", "chat");
+            c.put("text", t);
+            BotService.sendCommand(c.toString());
+            chatIn.setText("");
+        } catch (Exception ignored) { }
+    }
+
+    /** Surface the MSA device-code line from the raw log as a selectable banner + open button. */
+    void scanMsa() {
+        String snap = BotService.snapshot();
+        int i = snap.lastIndexOf("enter the code");
+        if (i < 0) return;
+        int from = Math.max(0, snap.lastIndexOf('\n', i) + 1);
+        int to = snap.indexOf('\n', i);
+        String line = to > from ? snap.substring(from, to) : snap.substring(from);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(https?://\\S+)").matcher(line);
+        String url = m.find() ? m.group(1) : "";
+        java.util.regex.Matcher mc = java.util.regex.Pattern.compile("code[:\\s]+([A-Z0-9-]{4,})", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(line);
+        String code = mc.find() ? mc.group(1) : "";
+        if (code.isEmpty()) return;
+        if (!line.equals(msaBanner.getText().toString())) {
+            msaUrl = url;
+            msaBanner.setText("Microsoft login: " + line + "\n(tap and hold to copy the code)");
+            msaBanner.setVisibility(View.VISIBLE);
+            if (!url.isEmpty()) msaOpen.setVisibility(View.VISIBLE);
+        }
+    }
+
     void start() {
         int n = 1;
         try { n = Integer.parseInt(count.getText().toString().trim()); } catch (Exception ignored) { }
@@ -308,6 +413,8 @@ public class MainActivity extends Activity {
                     });
                     if (download) {
                         File f = Updater.download(this, inf.url);
+                        boolean hashOk = Updater.verify(f, inf);
+                        Log.i(TAG, hashOk ? "UPDATE-SHA256-OK" : "UPDATE-SHA256-MISMATCH");
                         PackageInfo pi = getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
                         Log.i(TAG, "UPDATE-DOWNLOADED bytes=" + f.length() + " pkg=" + (pi == null ? "none" : pi.packageName)
                                 + " apkVersionCode=" + (pi == null ? -1 : pi.versionCode));
@@ -325,6 +432,11 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 final File f = Updater.download(this, inf.url);
+                if (!Updater.verify(f, inf)) {
+                    Log.e(TAG, "UPDATE-SHA256-MISMATCH: refusing to install");
+                    return;
+                }
+                Log.i(TAG, "UPDATE-SHA256-OK");
                 runOnUiThread(() -> Updater.install(this, f));
             } catch (Exception e) {
                 Log.e(TAG, "update download failed: " + e);

@@ -25,6 +25,7 @@ public class Updater {
         public int code;
         public String tag;
         public String url;
+        public String shaUrl;
     }
 
     /** Pure version rule so it can be unit-checked: a release is newer when its code is higher than ours. */
@@ -58,9 +59,12 @@ public class Updater {
             try { code = Integer.parseInt(tag.substring(6)); } catch (Exception e) { continue; }
             JSONArray assets = r.optJSONArray("assets");
             String url = null;
+            String sha = null;
             for (int j = 0; assets != null && j < assets.length(); j++) {
                 JSONObject a = assets.getJSONObject(j);
-                if (a.optString("name").endsWith(".apk")) { url = a.optString("browser_download_url"); break; }
+                String an = a.optString("name");
+                if (an.endsWith(".apk")) url = a.optString("browser_download_url");
+                if (an.endsWith(".apk.sha256")) sha = a.optString("browser_download_url");
             }
             if (url == null) continue;
             if (best == null || code > best.code) {
@@ -68,6 +72,7 @@ public class Updater {
                 best.code = code;
                 best.tag = tag;
                 best.url = url;
+                best.shaUrl = sha;
             }
         }
         return best;
@@ -84,6 +89,40 @@ public class Updater {
             while ((n = in.read(b)) > 0) out.write(b, 0, n);
         }
         return f;
+    }
+
+    /** Fetch "<sha256>  name" text for the release's .sha256 asset; null when the release has none. */
+    public static String fetchSha(String shaUrl) throws Exception {
+        if (shaUrl == null) return null;
+        HttpURLConnection c = open(shaUrl);
+        StringBuilder sb = new StringBuilder();
+        try (InputStream in = c.getInputStream()) {
+            byte[] b = new byte[1024];
+            int n;
+            while ((n = in.read(b)) > 0) sb.append(new String(b, 0, n, "UTF-8"));
+        }
+        String t = sb.toString().trim();
+        return t.isEmpty() ? null : t.split("\\s+")[0].toLowerCase();
+    }
+
+    /** Hex SHA-256 of a file. */
+    public static String sha256(File f) throws Exception {
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[65536];
+            int n;
+            while ((n = in.read(b)) > 0) md.update(b, 0, n);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (byte x : md.digest()) sb.append(String.format("%02x", x));
+        return sb.toString();
+    }
+
+    /** true when the release carries no hash asset (nothing to check) or the file matches it. */
+    public static boolean verify(File apk, Info inf) throws Exception {
+        String want = fetchSha(inf.shaUrl);
+        if (want == null) return true;
+        return want.equals(sha256(apk));
     }
 
     /** Opens the system installer for the downloaded APK (one tap; the first time Android asks to allow installs from this app). */

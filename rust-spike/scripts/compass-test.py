@@ -202,7 +202,8 @@ def g_control_channel():
     time.sleep(3)
     send({"cmd": "close"})
     closed = wait_state(lambda s: s.get("window") == 0, 10)
-    time.sleep(1)
+    send({"cmd": "chat", "text": "ctrl-hello"})
+    time.sleep(3)
     p.terminate()
     try:
         p.wait(timeout=5)
@@ -217,7 +218,8 @@ def g_control_channel():
             "right_click": bool(prac) and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=RIGHT" % (prac["i"] if prac else -1), seg)) == 1,
             "shift_click": bool(surv) and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=SHIFT_LEFT" % (surv["i"] if surv else -1), seg)) == 1,
             "swap_click": bool(kit) and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=NUMBER_KEY hotbar=3" % (kit["i"] if kit else -1), seg)) == 1,
-            "close_works": len(re.findall(r"CMP-CLOSED Cmp0", seg)) >= 1 and bool(closed and closed.get("window") == 0)}
+            "close_works": len(re.findall(r"CMP-CLOSED Cmp0", seg)) >= 1 and bool(closed and closed.get("window") == 0),
+            "chat_sent": len(re.findall(r"<Cmp0> ctrl-hello", seg)) == 1}
 
 
 for n, f in [("F11d-openMenuAndClick", a_all_in_one), ("F11d-select-useItem-waitWindow-guiClick-lore", b_steps),

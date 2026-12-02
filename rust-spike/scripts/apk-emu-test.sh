@@ -12,8 +12,9 @@ adb install -r "$APK" | tee apk-out/install.txt
 adb shell pm grant gg.afk.rust android.permission.POST_NOTIFICATIONS || true
 
 mkdir -p fake && cp "$APK" fake/app.apk
+(cd fake && sha256sum app.apk | awk '{print $1"  afk-rust.apk"}' > app.apk.sha256)
 cat > fake/releases.json <<J
-[{"tag_name":"rust-v$((CUR+1000))","draft":false,"prerelease":false,"assets":[{"name":"afk-rust.apk","browser_download_url":"http://10.0.2.2:8099/app.apk"}]},
+[{"tag_name":"rust-v$((CUR+1000))","draft":false,"prerelease":false,"assets":[{"name":"afk-rust.apk","browser_download_url":"http://10.0.2.2:8099/app.apk"},{"name":"afk-rust.apk.sha256","browser_download_url":"http://10.0.2.2:8099/app.apk.sha256"}]},
  {"tag_name":"android-debug-zzz","draft":false,"prerelease":false,"assets":[{"name":"x.apk","browser_download_url":"http://10.0.2.2:8099/app.apk"}]}]
 J
 cat > fake/old.json <<J
@@ -76,7 +77,8 @@ newer=$(has "UPDATE-CHECK latest=$((CUR+1000)) current=$CUR newer=true")
 dl=$(grep -E "UPDATE-DOWNLOADED bytes=[0-9]{6,} pkg=gg.afk.rust apkVersionCode=$CUR" apk-out/logcat.txt >/dev/null && echo true || echo false)
 notnewer=$(has "UPDATE-CHECK latest=$CUR current=$CUR newer=false")
 stopped=$(has "stop requested")
+shaok=$(has "UPDATE-SHA256-OK")
 ok=true
-for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick; do [ "$v" = true ] || ok=false; done
-echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"ok\":$ok}" | tee apk-out/result.jsonl
+for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok; do [ "$v" = true ] || ok=false; done
+echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"ok\":$ok}" | tee apk-out/result.jsonl
 [ "$ok" = true ]

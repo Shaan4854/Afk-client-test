@@ -4,10 +4,14 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.util.Log;
 
 import java.io.BufferedReader;
@@ -29,6 +33,8 @@ public class BotService extends Service {
     static volatile String stateJson = "";
     private static volatile OutputStream childIn;
     private Process proc;
+    private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
 
     static void log(String line) {
         Log.i(TAG, line);
@@ -70,31 +76,83 @@ public class BotService extends Service {
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setOngoing(true)
                 .build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
+    }
+
+    private void lockCpu() {
+        try {
+            if (wakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "afkrust:bots");
+                wakeLock.setReferenceCounted(false);
+            }
+            if (!wakeLock.isHeld()) wakeLock.acquire();
+        } catch (Exception e) {
+            log("wakelock failed: " + e);
+        }
+        try {
+            if (wifiLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "afkrust:bots");
+                wifiLock.setReferenceCounted(false);
+            }
+            if (!wifiLock.isHeld()) wifiLock.acquire();
+        } catch (Exception e) {
+            log("wifilock failed: " + e);
+        }
+    }
+
+    private void unlockCpu() {
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        } catch (Exception ignored) { }
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        } catch (Exception ignored) { }
     }
 
     @Override public int onStartCommand(Intent in, int flags, int startId) {
         if (in != null && STOP.equals(in.getAction())) {
+            getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("was_running", false).apply();
             stopBots();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
         goForeground();
-        if (in == null || running) return START_NOT_STICKY;
-        final String host = in.getStringExtra("host") == null ? "127.0.0.1" : in.getStringExtra("host");
-        final int count = Math.max(1, in.getIntExtra("count", 1));
-        final String prefix = in.getStringExtra("prefix");
-        final String env = in.getStringExtra("env");
-        final String macros = in.getStringExtra("macros");
+        if (running) return START_STICKY;
+        final String host;
+        final int count;
+        final String prefix;
+        final String env;
+        final String macros;
+        if (in == null) {
+            // Restarted by the system after a kill (START_STICKY): resume from the last config.
+            SharedPreferences sp = getSharedPreferences("cfg", MODE_PRIVATE);
+            if (!sp.getBoolean("was_running", false)) return START_STICKY;
+            host = sp.getString("host", "127.0.0.1");
+            count = Math.max(1, Integer.parseInt(sp.getString("count", "1")));
+            prefix = sp.getString("prefix", "rs");
+            env = sp.getString("env", "");
+            macros = sp.getString("macros", "");
+            log("restarting bots after service restart");
+        } else {
+            host = in.getStringExtra("host") == null ? "127.0.0.1" : in.getStringExtra("host");
+            count = Math.max(1, in.getIntExtra("count", 1));
+            prefix = in.getStringExtra("prefix");
+            env = in.getStringExtra("env");
+            macros = in.getStringExtra("macros");
+        }
         new Thread(() -> runBots(host, count, prefix, env, macros), "bots").start();
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     private void runBots(String host, int count, String prefix, String env, String macros) {
         running = true;
         stateJson = "";
+        getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("was_running", true).apply();
+        lockCpu();
         try {
             String bin = getApplicationInfo().nativeLibraryDir + "/libazalea_spike.so";
             ProcessBuilder pb = new ProcessBuilder(bin, String.valueOf(count), host);
@@ -135,6 +193,8 @@ public class BotService extends Service {
         } finally {
             childIn = null;
             running = false;
+            unlockCpu();
+            getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("was_running", false).apply();
             stopForeground(true);
             stopSelf();
         }
@@ -149,6 +209,7 @@ public class BotService extends Service {
 
     @Override public void onDestroy() {
         stopBots();
+        unlockCpu();
         super.onDestroy();
     }
 }
