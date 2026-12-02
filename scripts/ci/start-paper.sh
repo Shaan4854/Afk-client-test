@@ -21,6 +21,7 @@ gamemode=survival
 level-type=minecraft\:normal
 enable-command-block=false
 P
+[ -n "$RP_URL" ] && printf 'resource-pack=%s\nresource-pack-sha1=%s\nrequire-resource-pack=true\nresource-pack-prompt=Use our resource pack\n' "$RP_URL" "$RP_SHA1" >> server.properties
 rm -f in.fifo; mkfifo in.fifo
 setsid nohup bash -c 'tail -f in.fifo | java -Xmx1G -jar paper.jar --nogui > log.txt 2>&1' >/dev/null 2>&1 &
 for i in $(seq 120); do grep -q "Done (" log.txt 2>/dev/null && { echo "Paper $V is up"; exit 0; }; sleep 2; done

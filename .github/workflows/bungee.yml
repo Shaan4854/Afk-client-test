@@ -15,7 +15,13 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
-      - name: Local Paper 1.21.4
+      - name: Local pack host (forced resource pack like the real network, offered in the config phase)
+        run: |
+          mkdir -p /tmp/rp && cd /tmp/rp && printf '{"pack":{"pack_format":46,"description":"t"}}' > pack.mcmeta && zip -q pack.zip pack.mcmeta
+          echo "RP_SHA1=$(sha1sum pack.zip | cut -d' ' -f1)" >> $GITHUB_ENV
+          setsid nohup python3 -m http.server 8099 --bind 127.0.0.1 > /tmp/rp/log 2>&1 < /dev/null &
+      - name: Local Paper 1.21.4 (forced pack)
+        env: { RP_URL: 'http://127.0.0.1:8099/pack.zip' }
         run: scripts/ci/start-paper.sh
       - name: Local BungeeCord in front of it
         run: scripts/ci/start-bungee.sh
