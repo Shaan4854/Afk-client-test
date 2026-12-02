@@ -28,17 +28,17 @@ const windowTitle = (win) => {
 };
 // Lore lines (menus like server selectors put their description here). 1.20.5+ keeps them in the lore component, older versions in nbt display.Lore.
 const comp = (j) => { if (typeof j === 'string') { try { const p = JSON.parse(j); if (p && typeof p === 'object') return comp(p); } catch {} return j; } if (Array.isArray(j)) return j.map(comp).join(''); if (!j || typeof j !== 'object') return ''; return (typeof j.text === 'string' ? j.text : '') + (j.extra ? j.extra.map(comp).join('') : ''); };
+const simp = (d) => { const nbt = require('prismarine-nbt'); return d && typeof d === 'object' && d.type !== undefined && 'value' in d ? nbt.simplify(d) : d; };
 const loreOf = (it) => {
   try {
-    const nbt = require('prismarine-nbt'); let list = null;
-    const c = (it.components || []).find((x) => x.type === 'lore');
-    if (c) list = nbt.simplify(c.data);
-    else if (it.nbt) { const d = nbt.simplify(it.nbt); list = d && d.display && d.display.Lore; }
+    let list = it.customLore; list = simp(list);
     if (!Array.isArray(list)) return undefined;
     const out = list.map(comp).filter((s) => s !== ''); return out.length ? out.slice(0, 12) : undefined;
   } catch { return undefined; }
 };
-const item = (it) => it && { slot: it.slot, name: it.name, label: it.displayName, count: it.count, lore: loreOf(it) };
+// A server menu names its items with the custom_name component (1.20.5+) or display.Name; prismarine's displayName only knows the base item.
+const labelOf = (it) => { try { const n = it.customName; if (n) { const s = comp(simp(n)); if (s) return s; } } catch {} return it.displayName; };
+const item = (it) => it && { slot: it.slot, name: it.name, label: labelOf(it), count: it.count, lore: loreOf(it) };
 const slots = (arr) => arr.map(item).filter(Boolean);
 let win = null, villager = null;
 
@@ -182,4 +182,4 @@ async function rpc(op, a = {}) {
     default: throw new Error('unknown op');
   }
 }
-module.exports = { rpc, attach, snapshot };
+module.exports = { rpc, attach, snapshot, _item: item };
