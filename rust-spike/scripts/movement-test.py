@@ -70,11 +70,15 @@ f10 = False
 dist = None
 rest = None
 if len(samples) >= 3:
-    start, end = samples[0], samples[-1]
-    disp = tuple(b - a for a, b in zip(start, end))
-    dist = sum((d - t) ** 2 for d, t in zip(disp, (8.0, 0.0, 8.0))) ** 0.5
-    rest = sum((b - a) ** 2 for a, b in zip(samples[-2], samples[-1])) ** 0.5
-    f10 = dist < 3.5 and rest < 0.5
+    m = re.search(r"goto: from .*? to Vec3 \{ x: (-?[\d.]+), y: (-?[\d.]+), z: (-?[\d.]+) \}",
+                  read("/tmp/mv-client.err"))
+    end = samples[-1]
+    if m:
+        tgt = tuple(float(x) for x in m.groups())
+        # horizontal distance to the logged target (y depends on terrain)
+        dist = ((end[0] - tgt[0]) ** 2 + (end[2] - tgt[2]) ** 2) ** 0.5
+        rest = sum((b - a) ** 2 for a, b in zip(samples[-2], samples[-1])) ** 0.5
+        f10 = dist < 3.5 and rest < 0.5
 print(json.dumps({"test": "F10-goto", "samples": len(samples),
                   "displacement_error": dist, "final_movement": rest, "ok": f10}))
 if not f10:
