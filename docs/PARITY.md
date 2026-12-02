@@ -71,6 +71,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |
 | Move / look / goto pathfinding | PASS | PASS | F10: GOTO_REL via azalea pathfinder; CI: arrives within 6 blocks horizontally of the target and stays; flaky in CI, see the inventory row (nearest reachable point if the target is on unreachable terrain; errors seen 0.05-3.5) |
 | 3D viewer / minimap / tracers / schematic | PASS | N/A | Node-only rows |
+| 'Capture' | not a Node feature name | n/a | Node's FEATURES.md has no feature called capture. Closest: captcha park (both PASS), POV screenshots + schematic export (Node only, MISSING in Rust), chat history capture (both PASS). Waiting for the owner to confirm what he means. Also missing in Rust vs Node: auto-eat, look-around toggle, waypoints, WASD/mouse drive, community macro sharing, spawner-farm macros, dashboard. Docs: rust-spike/docs/{context,feature,rule}.md |
 
 ## Measured numbers so far
 

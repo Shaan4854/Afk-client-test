@@ -1,0 +1,17 @@
+# AFK client, Rust track: features
+
+Status per feature: see `docs/PARITY.md` for run ids. Summary (PASS = proven in CI on our own server):
+
+PASS: offline auth, auto-reconnect with backoff, anti-AFK, join command, scheduled online windows, Sonar antibot checks, map captcha park, SOCKS5 proxy per process, Discord webhook alerts (local receiver), stop conditions (hit / player near), inventory (equip, drop, 2x2 craft, chests, villager trading), auto GUI join, spam timer, chat history files, autoclicker 1-20 cps, move / look / goto pathfinding, BungeeCord server switch, macros (triggers join / timer / chat / death; chat, wait, waitChat, set, if, repeat, jump, runMacro, look, goto, sneak (packet only), click, gui, forEachPlayer, forEachItem, logout, reconnect; conditions has_item, player_near, inventory_full, health_below, food_below), simple menu macros for compass servers (select, useItem, waitWindow, guiClick by name/lore, openMenuAndClick, click-left auto-aim).
+
+IMPLEMENTED, not fully proven: Microsoft device-code login (printed prompt tested, real login needs the owner).
+
+PARTIAL: multi-bot manager (one process, CLI only), logs/chat view (stderr and chat files, no UI).
+
+TODO: physics toggle.
+
+Missing in Rust but present in Node (N/A or not planned): web dashboard, 3D viewer / minimap / tracers / waypoints, WASD drive and mouse pad, schematic export, community macro sharing, official spawner-farm macros, auto-eat, look-around toggle, HTTP CONNECT proxy, per-bot saved-message dropdown UI.
+
+"Capture": Node's FEATURES.md has no feature named "capture". The nearest things are captcha handling (Rust: park only, same as Node by rule), screenshots of the bot POV and schematic export (Node only, missing in Rust), and chat capture (Rust: chat history files, PASS). If Shaan meant something else, he should say which.
+
+Android app (Rust): foreground service running the binary, fields for server / bots / prefix / options / macros, live log, updater from GitHub Releases, signed release APK. Status in PARITY.
