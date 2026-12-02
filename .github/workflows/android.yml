@@ -96,7 +96,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Run the app in an emulator, measure 1 / 3 / 5 bots
-        timeout-minutes: 25
+        timeout-minutes: 12
+        continue-on-error: true  # the emulator action can hang on teardown after the script finished; the next step judges the evidence files
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -114,3 +115,9 @@ jobs:
             android-out/
             android-out-trace.log
           if-no-files-found: warn
+      - name: Judge the emulator evidence (1/3/5 bots connected, updater downloaded the mock release)
+        run: |
+          cat android-out/metrics.md
+          grep -q '^| 1 | 1 |' android-out/metrics.md && grep -q '^| 3 | 3 |' android-out/metrics.md && grep -q '^| 5 | 5 |' android-out/metrics.md
+          grep -Eq 'downloaded bytes: [0-9]{7,}' android-out/metrics.md
+          grep -q 'latest=999999' android-out/update-logcat.txt
