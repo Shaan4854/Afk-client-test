@@ -196,12 +196,14 @@ async fn autoclick_loop(mut bot: Client, cps: u64) {
             return;
         }
         if bot.has_attack_cooldown() {
+            eprintln!("autoclick: attack cooldown active, skipping");
             continue;
         }
         let mut nearest: Option<MinecraftEntityId> = None;
         let mut nearest_distance = f64::INFINITY;
         let bot_position = bot.eye_position();
         let bot_instance_name = bot.component::<InstanceName>();
+        let mut seen_any = 0usize;
         {
             let mut ecs = bot.ecs.lock();
             let mut query = ecs
@@ -211,6 +213,7 @@ async fn autoclick_loop(mut bot: Client, cps: u64) {
                     Without<Dead>,
                 )>();
             for (&entity_id, position, instance_name) in query.iter(&ecs) {
+                seen_any += 1;
                 if instance_name != &bot_instance_name {
                     continue;
                 }
@@ -222,7 +225,10 @@ async fn autoclick_loop(mut bot: Client, cps: u64) {
             }
         }
         if let Some(target) = nearest {
+            eprintln!("autoclick: attacking {target:?} at {nearest_distance:.2} blocks");
             bot.attack(target);
+        } else {
+            eprintln!("autoclick: no monster in range (seen {seen_any} monsters total, eye {bot_position:?})");
         }
     }
 }
@@ -310,7 +316,17 @@ async fn on_spawned(bot: Client) {
     if let Ok(rel) = std::env::var("GOTO_REL") {
         let parts: Vec<f64> = rel.split(',').filter_map(|s| s.trim().parse().ok()).collect();
         if parts.len() == 3 {
-            let p = bot.position() + azalea::Vec3::new(parts[0], parts[1], parts[2]);
+            // position can be Vec3::ZERO right after Login; wait for the real one
+            let mut base = bot.position();
+            for _ in 0..40 {
+                if base != azalea::Vec3::ZERO {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                base = bot.position();
+            }
+            let p = base + azalea::Vec3::new(parts[0], parts[1], parts[2]);
+            eprintln!("goto: from {base:?} to {p:?}");
             bot.goto(azalea::pathfinder::goals::BlockPosGoal(azalea::BlockPos::new(
                 p.x as i32,
                 p.y as i32,

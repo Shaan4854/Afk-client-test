@@ -74,18 +74,20 @@ for name, ok, extra in [
     if not ok:
         failures.append(name)
 
-# Phase B: F5 scheduled window. Window opens ~40 s from now, closes ~100 s.
+# Phase B: F5 scheduled window. Minute-granularity windows can open up to
+# 59 s early relative to the formatted start, so use wide margins:
+# window opens 60-119 s out, closes 180-239 s out.
 now = datetime.datetime.now()
-start = now + datetime.timedelta(seconds=40)
-end = now + datetime.timedelta(seconds=100)
+start = now + datetime.timedelta(seconds=90)
+end = now + datetime.timedelta(seconds=240)
 window = f"{start:%H:%M}-{end:%H:%M}"
 base_joins = read(SERVER_LOG).count("sch0 joined the game")
 p = run_client({"SCHEDULE": window}, prefix="sch", err_path="/tmp/fx-sched.err")
-time.sleep(20)
+time.sleep(30)
 early = read(SERVER_LOG).count("sch0 joined the game") == base_joins  # not yet
-time.sleep(45)  # now inside the window (~65 s in)
+time.sleep(120)  # ~150 s in: inside the window for sure
 mid = read(SERVER_LOG).count("sch0 joined the game") == base_joins + 1
-time.sleep(50)  # window closed (~115 s in)
+time.sleep(120)  # ~270 s in: window closed for sure
 late = "sch0 left the game" in read(SERVER_LOG)
 stop(p)
 f5 = early and mid and late
