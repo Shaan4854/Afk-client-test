@@ -28,7 +28,9 @@ import re
 pos=[l for l in err.splitlines() if l.startswith("pos:")]
 print("client pos samples:", len(pos), "first:", pos[:6], "last:", pos[-3:])
 pk=[l for l in err.splitlines() if l.startswith("pkt:")]
-print("PKTS", len(pk)); print("\n".join(l[:4100] for l in pk if "SectionBlocksUpdate" in l)); print("\n".join(l[:200] for l in pk[:14]))
+print("PKTS", len(pk)); print("\n".join(l[:4100] for l in pk if "SectionBlocksUpdate" in l)); print("\n".join(l[:200] for l in pk if "LevelChunk" not in l and "SectionBlocks" not in l))
+el=[l for l in err.splitlines() if not l.startswith(("pos:","col:","pkt:"))]
+print("OTHER ERR LINES:", len(el)); print("\n".join(l[:240] for l in el[-25:]))
 col=[l for l in err.splitlines() if l.startswith("col:")]
 print("COLS", len(col)); print("\n".join(col[:12]))
 print("sonar xyz debug lines:", [l[-120:] for l in log.splitlines() if "rs0" in l][:12])

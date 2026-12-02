@@ -1108,6 +1108,25 @@ pub fn process_packet_events(ecs: &mut World) {
             }
             ClientboundGamePacket::Animate(p) => {
                 debug!("Got animate packet {p:?}");
+                // Instinct patch: a vanilla 1.21.4 client swings its own arm when
+                // the server animates it, which sends ServerboundSwing back.
+                let own_id = ecs.get::<MinecraftEntityId>(player_entity).map(|i| i.0);
+                if own_id == Some(p.id as i32)
+                    && matches!(
+                        p.action,
+                        azalea_protocol::packets::game::c_animate::AnimationAction::SwingMainHand
+                    )
+                {
+                    let mut system_state: SystemState<EventWriter<SendPacketEvent>> =
+                        SystemState::new(ecs);
+                    let mut send_packet_events = system_state.get_mut(ecs);
+                    send_packet_events.send(SendPacketEvent::new(
+                        player_entity,
+                        azalea_protocol::packets::game::s_swing::ServerboundSwing {
+                            hand: azalea_protocol::packets::game::s_interact::InteractionHand::MainHand,
+                        },
+                    ));
+                }
             }
             ClientboundGamePacket::SectionBlocksUpdate(p) => {
                 debug!("Got section blocks update packet {p:?}");
@@ -1546,7 +1565,20 @@ pub fn process_packet_events(ecs: &mut World) {
             ClientboundGamePacket::StoreCookie(_) => {}
             ClientboundGamePacket::Transfer(_) => {}
             ClientboundGamePacket::MoveMinecartAlongTrack(_) => {}
-            ClientboundGamePacket::SetHeldSlot(_) => {}
+            ClientboundGamePacket::SetHeldSlot(p) => {
+                // Instinct patch: vanilla selects the slot and reports it back
+                // (ServerboundSetCarriedItem). Sonar's protocol check expects that.
+                if p.slot <= 8 {
+                    let mut system_state: SystemState<
+                        EventWriter<crate::inventory::SetSelectedHotbarSlotEvent>,
+                    > = SystemState::new(ecs);
+                    let mut ev = system_state.get_mut(ecs);
+                    ev.send(crate::inventory::SetSelectedHotbarSlotEvent {
+                        entity: player_entity,
+                        slot: p.slot as u8,
+                    });
+                }
+            }
             ClientboundGamePacket::SetPlayerInventory(_) => {}
             ClientboundGamePacket::ProjectilePower(_) => {}
             ClientboundGamePacket::CustomReportDetails(_) => {}
