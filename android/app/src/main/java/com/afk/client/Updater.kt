@@ -33,25 +33,35 @@ object Updater {
     fun check(act: Activity, apiUrl: String = API, quiet: Boolean = true) {
         Thread {
             try {
-                val rel = JSONArray(get(apiUrl)).getJSONObject(0)
-                val assets = rel.getJSONArray("assets")
+                // Pick the first release that carries both assets. The list is sorted by creation date, and other
+                // prereleases (debug builds) can sit above android-latest, so never assume index 0.
+                val list = JSONArray(get(apiUrl))
+                var rel: org.json.JSONObject? = null
                 var apkUrl: String? = null; var verUrl: String? = null
-                for (i in 0 until assets.length()) {
-                    val a = assets.getJSONObject(i)
-                    when (a.getString("name")) {
-                        APK_NAME -> apkUrl = a.getString("browser_download_url")
-                        VER_NAME -> verUrl = a.getString("browser_download_url")
+                for (r in 0 until list.length()) {
+                    val cand = list.getJSONObject(r)
+                    if (cand.optBoolean("draft")) continue
+                    val assets = cand.getJSONArray("assets")
+                    var a1: String? = null; var v1: String? = null
+                    for (i in 0 until assets.length()) {
+                        val a = assets.getJSONObject(i)
+                        when (a.getString("name")) {
+                            APK_NAME -> a1 = a.getString("browser_download_url")
+                            VER_NAME -> v1 = a.getString("browser_download_url")
+                        }
                     }
+                    if (a1 != null && v1 != null) { rel = cand; apkUrl = a1; verUrl = v1; break }
                 }
-                if (apkUrl == null || verUrl == null) { Log.i("update", "no release assets yet"); return@Thread }
-                val code = get(verUrl).trim().toInt()
+                if (rel == null) { Log.i("update", "no release with apk+version assets"); return@Thread }
+                val apk = apkUrl!!; val ver = verUrl!!
+                val code = get(ver).trim().toInt()
                 val mine = act.packageManager.getPackageInfo(act.packageName, 0).longVersionCode
                 Log.i("update", "latest=$code mine=$mine")
                 if (code <= mine) { Log.i("update", "up to date"); return@Thread }
-                val name = rel.optString("name", "v$code")
+                val name = rel!!.optString("name", "v$code")
                 act.runOnUiThread {
                     AlertDialog.Builder(act).setTitle("Update available").setMessage("$name is ready. Download and install now? Android will ask once to confirm.")
-                        .setPositiveButton("Update") { _, _ -> download(act, apkUrl) }
+                        .setPositiveButton("Update") { _, _ -> download(act, apk) }
                         .setNegativeButton("Later", null).show()
                 }
             } catch (e: Exception) {
