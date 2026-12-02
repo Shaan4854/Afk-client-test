@@ -11,6 +11,7 @@ function doAntiAfkAction() {
   const bot = state.getBot();
   if (!bot || !bot.entity) return;
   const roll = Math.random();
+  if (process.env.AFK_ANTIAFK_FAST) require('./logger').log(`[AntiAFK] action roll=${roll.toFixed(2)}`);
   if (roll < 0.40) {
     bot.setControlState('jump', true);
     setTimeout(() => bot.setControlState('jump', false), humanDelay(150, 250));

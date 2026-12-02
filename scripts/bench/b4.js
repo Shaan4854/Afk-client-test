@@ -3,7 +3,7 @@
 // We read Pos and Rotation from the Paper console every 3 s for 150 s and report the largest horizontal move, vertical move and look change.
 process.env.AFK_ANTIAFK_FAST = '1'; // bench only: 3-5 s anti-AFK cycle instead of 25-45 s, so 150 s sees many actions
 const c = require('./common'), fs = require('fs');
-const read = async (what) => { c.cons(`data get entity B4n ${what}`); await c.sleep(1200); const m = [...c.log().matchAll(new RegExp(`B4n has the following entity data: \\[(-?[\\d.]+)d?, (-?[\\d.]+)d?(?:, (-?[\\d.]+)d?)?\\]`, 'g'))].pop(); return m ? m.slice(1).filter(Boolean).map(Number) : null; };
+const read = async (what) => { c.cons(`data get entity B4n ${what}`); await c.sleep(1200); const t = c.log().replace(/\x1b\[[0-9;]*m/g, ''); const want = what === 'Pos' ? 3 : 2; const re = /B4n has the following entity data: \[([^\]]+)\]/g; let m, last = null; while ((m = re.exec(t))) { const v = m[1].split(',').map((x) => parseFloat(x)); if (v.length === want && v.every((x) => !isNaN(x))) last = v; } return last; };
 (async () => {
   const call = await c.api(); const id = await c.addBot(call, 'B4n', { antiAfkEnabled: true });
   await call('POST', `/bots/${id}/toggle`, { key: 'antiAfkEnabled', value: true });
