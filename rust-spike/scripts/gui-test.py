@@ -33,10 +33,12 @@ def count(pat):
 
 
 failures = []
+ok0 = count(r"MENU-OK Menu0")
 e1 = run("name:Survival", "name")
-ok_name = count(r"MENU-OK Menu0") == 1 and "gui: clicked slot 13" in e1
+ok_name = count(r"MENU-OK Menu0") == ok0 + 1 and "gui: clicked slot 13" in e1
+ok1 = count(r"MENU-OK Menu0")
 e2 = run("slot:13", "slot")
-ok_slot = count(r"MENU-OK Menu0") == 2 and "gui: clicked slot 13" in e2
+ok_slot = count(r"MENU-OK Menu0") == ok1 + 1 and "gui: clicked slot 13" in e2
 before = count(r"MENU-CLICK Menu0")
 e3 = run("name:Nonexistent", "none")
 ok_missing = count(r"MENU-CLICK Menu0") == before and "not found" in e3 and count(r"MENU-OPENED Menu0") == 3

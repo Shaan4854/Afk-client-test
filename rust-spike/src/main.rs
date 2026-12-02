@@ -24,7 +24,7 @@
 //   CHAT_LOG_DIR   directory for per-bot chat history files (F8, 5000 lines max)
 //   GOTO_REL=dx,dy,dz  pathfind to spawn-position + offset after joining (F10)
 //   GUI_STEPS="name:Survival;slot:13"  auto GUI join (F12): per step wait for a menu, click the
-//                  slot, or the first slot whose item debug text contains the name
+//                  slot, or the first slot whose custom name/item kind contains the name
 //   MACRO_FILE=path  JSON array of steps run once after spawn (F11): {"chat":"text"},
 //                  {"wait_ms":n}, {"equip":slot}, {"goto_rel":[dx,dy,dz]}, {"repeat":n,"steps":[...]}
 //   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
@@ -194,9 +194,28 @@ async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
     }
 }
 
+/// True when the stack's custom name (display name) or its item kind name
+/// contains `name`, case-insensitive. The custom name is the CustomName data
+/// component (azalea-inventory components.rs), FormattedText implements Display.
+fn item_matches_name(stack: &azalea::inventory::ItemStack, name: &str) -> bool {
+    let azalea::inventory::ItemStack::Present(item) = stack else {
+        return false;
+    };
+    let want = name.to_lowercase();
+    if let Some(cn) = item
+        .components
+        .get::<azalea::inventory::components::CustomName>()
+    {
+        if cn.name.to_string().to_lowercase().contains(&want) {
+            return true;
+        }
+    }
+    format!("{:?}", item.kind).to_lowercase().contains(&want)
+}
+
 /// Auto GUI join (F12): for each step wait up to 20 s for a server menu to
 /// open, then click by slot ("slot:13") or by item name ("name:Survival",
-/// matched against the item's debug text, which includes its custom name).
+/// matched against the item's custom name or item kind, case-insensitive).
 async fn gui_join(bot: Client, spec: String) {
     for step in spec.split(';').map(|s| s.trim()).filter(|s| !s.is_empty()) {
         let mut handle = None;
@@ -218,10 +237,7 @@ async fn gui_join(bot: Client, spec: String) {
         } else if let Some(name) = step.strip_prefix("name:") {
             contents
                 .iter()
-                .position(|s| {
-                    matches!(s, azalea::inventory::ItemStack::Present(_))
-                        && format!("{s:?}").contains(name.trim())
-                })
+                .position(|s| item_matches_name(s, name.trim()))
                 .map(|i| i as u16)
         } else {
             None
