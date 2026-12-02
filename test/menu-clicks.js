@@ -4,6 +4,7 @@
 // and left / right / shift / number-key clicks (and the drop key in the player inventory) reach the server as those exact click types.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 process.env.AFK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'afkm-'));
+process.env.AFK_ITEMDEBUG = '1';
 const sessions = require('../src/manager/sessions'), { start } = require('../src/manager/server'), { ADMIN_TOKEN } = require('../src/manager/crypto');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FIFO = process.env.MC_FIFO || '/tmp/mc/in.fifo', LOG = '/tmp/mc/log.txt';

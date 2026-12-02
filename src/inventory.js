@@ -38,7 +38,7 @@ const loreOf = (it) => {
 };
 // A server menu names its items with the custom_name component (1.20.5+) or display.Name; prismarine's displayName only knows the base item.
 const labelOf = (it) => { try { const n = it.customName; if (n) { const s = comp(simp(n)); if (s) return s; } } catch {} return it.displayName; };
-const item = (it) => it && { slot: it.slot, name: it.name, label: labelOf(it), count: it.count, lore: loreOf(it) };
+const item = (it) => it && { slot: it.slot, name: it.name, label: labelOf(it), count: it.count, lore: loreOf(it), ...(process.env.AFK_ITEMDEBUG ? { raw: (() => { try { return JSON.stringify({ l: it.customLore, c: (it.components || []).map((x) => x.type) }).slice(0, 600); } catch (e) { return String(e); } })() } : {}) };
 const slots = (arr) => arr.map(item).filter(Boolean);
 let win = null, villager = null;
 
