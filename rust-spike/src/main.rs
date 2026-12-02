@@ -27,6 +27,7 @@
 //                  slot, or the first slot whose custom name/item kind contains the name
 //   MACRO_FILE=path  JSON array of steps run once after spawn (F11): {"chat":"text"},
 //                  {"wait_ms":n}, {"equip":slot}, {"goto_rel":[dx,dy,dz]}, {"repeat":n,"steps":[...]}
+//   MSA_EMAIL=email  Microsoft account sign-in (device code, cached); one bot, online-mode servers
 //   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
 //   INV_EQUIP=0..8  select that hotbar slot (F6 equip)
 //   INV_DROP_SLOT=n throw the whole stack in player-menu slot n (36 = hotbar 0) (F6 drop)
@@ -563,9 +564,28 @@ async fn main() {
     let n: usize = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
     let host = std::env::args().nth(2).unwrap_or_else(|| "127.0.0.1".into());
     let prefix = std::env::var("BOT_PREFIX").unwrap_or_else(|_| "rs".into());
-    let accounts: Vec<Account> = (0..n)
-        .map(|i| Account::offline(&format!("{prefix}{i}")))
-        .collect();
+    // MSA_EMAIL=<email>: sign in with a Microsoft account via azalea-auth's
+    // device-code flow (prints "Go to <url> and enter the code <code>" on
+    // stdout, then waits for the user to link on another device). The email is
+    // only the cache key; the refresh token is cached in <home>/.minecraft/
+    // azalea-auth.json so later runs sign in silently. One account only.
+    let accounts: Vec<Account> = if let Ok(email) = std::env::var("MSA_EMAIL") {
+        eprintln!("msa: signing in with a Microsoft account (cache key {email})");
+        match Account::microsoft(&email).await {
+            Ok(a) => {
+                eprintln!("msa: signed in as {}", a.username);
+                vec![a]
+            }
+            Err(e) => {
+                eprintln!("msa: sign-in failed: {e}");
+                return;
+            }
+        }
+    } else {
+        (0..n)
+            .map(|i| Account::offline(&format!("{prefix}{i}")))
+            .collect()
+    };
     OWN_NAMES
         .set(accounts.iter().map(|a| a.username.clone()).collect())
         .ok();

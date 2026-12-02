@@ -208,3 +208,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: gui-out, path: "gui.jsonl\n/tmp/gui-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
+  msa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -20
+      - name: MSA device-code prompt (no real login, code is never entered)
+        run: set -o pipefail; python3 rust-spike/scripts/msa-test.py rust-spike/target/release/azalea-spike | tee msa.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: msa-out, path: "msa.jsonl", if-no-files-found: warn }
