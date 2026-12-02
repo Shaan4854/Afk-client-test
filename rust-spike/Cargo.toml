@@ -22,3 +22,4 @@ strip = "symbols"
 [patch.crates-io]
 azalea-protocol = { path = "vendor/azalea-protocol" }
 azalea-client = { path = "vendor/azalea-client" }
+azalea-physics = { path = "vendor/azalea-physics" }

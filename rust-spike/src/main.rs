@@ -41,6 +41,8 @@
 //                  {"cmd":"state"}, {"cmd":"click","slot":N,"button":"left|right|shift|shift_right|drop|drop_all|swap","hotbar":0-8},
 //                  {"cmd":"close"}, {"cmd":"select","slot":0-8}, {"cmd":"use","item":"compass"}; state lines on stdout "@@STATE {json}"
 //                  (window title, every slot with name/count/lore, for the open window or the player inventory)
+//   PHYSICS=0      disable client physics (gravity/knockback/collision) for the bots; position
+//                  packets still go out. Vendored azalea-physics NoPhysics marker.
 //   AUTOEAT=1      eat a hotbar food item when food is below AUTOEAT_BELOW (default 14), 2 s check
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
@@ -1542,6 +1544,13 @@ async fn on_spawned(bot: Client) {
     if std::env::var("CONTROL").ok().as_deref() == Some("1") {
         ctrl_register(&bot);
         tokio::spawn(ctrl_state_loop(bot.clone()));
+    }
+    if std::env::var("PHYSICS").ok().as_deref() == Some("0") {
+        bot.ecs
+            .lock()
+            .entity_mut(bot.entity)
+            .insert(azalea::physics::NoPhysics);
+        eprintln!("physics: disabled (PHYSICS=0)");
     }
     if std::env::var("AUTOEAT").ok().as_deref() == Some("1") {
         tokio::spawn(autoeat_loop(bot.clone()));
