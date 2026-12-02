@@ -85,7 +85,7 @@ console("kill @e[type=zombie]")
 time.sleep(1)
 p = run_client({"AUTOCLICK_CPS": "5"})
 time.sleep(10)
-console("execute at rs0 run summon zombie ~1 ~ ~ {NoAI:1b,Tags:["rs9"]}")
+console("execute at rs0 run summon zombie ~1 ~ ~ {NoAI:1b,Tags:[rs9]}")
 deadline = time.time() + 45
 f9 = False
 while time.time() < deadline:
