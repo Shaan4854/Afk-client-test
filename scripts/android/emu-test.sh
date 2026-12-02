@@ -53,6 +53,8 @@ cat > /tmp/mockupd/releases.json <<MOCK
 [{"tag_name":"android-latest","name":"mock update","assets":[{"name":"AFK-Client-release.apk","browser_download_url":"http://10.0.2.2:8899/AFK-Client-release.apk"},{"name":"version.txt","browser_download_url":"http://10.0.2.2:8899/version.txt"}]}]
 MOCK
 (cd /tmp/mockupd && python3 -m http.server 8899 >/dev/null 2>&1 &)
+# Cold start: an already running app ignores a new launch intent, so the updater check would never run.
+adb shell am force-stop $PKG; sleep 3
 adb logcat -c
 adb shell am start -n $PKG/.MainActivity --es updateUrl "http://10.0.2.2:8899/releases.json" >/dev/null
 sleep 8
