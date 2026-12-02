@@ -34,6 +34,7 @@ jobs:
           path: |
             bungee.log
             bungee-full.log
+            /tmp/pkttrace.log
       - name: Proxy and Paper log tails
         if: always()
         run: tail -40 /tmp/bc/log.txt; tail -20 /tmp/mc/log.txt; tail -20 /tmp/mc2/log.txt
