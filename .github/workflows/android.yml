@@ -21,6 +21,20 @@ jobs:
         run: scripts/ci/start-paper.sh
       - name: Android entry on Node 18 (sql.js, bots in worker threads)
         run: node test/android-node18.js
+  app-ui:
+    # Controller app UI checks that need no Minecraft server (captcha image for a human, Settings tab).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - name: App captcha panel + Settings tab
+        run: mkdir -p ci-shots && SHOT_DIR=ci-shots node test/app-captcha.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: app-ui-shots, path: ci-shots }
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
