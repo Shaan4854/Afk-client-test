@@ -32,6 +32,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   const vis = (sel) => ev(`(()=>{const e=document.querySelector('${sel}');if(!e)return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom<=innerHeight+1})()`);
   const shot = async (name, sels) => { if (!process.env.SHOT_DIR) return; await ev(`${JSON.stringify(sels)}.forEach(s=>{const e=document.querySelector(s);if(e)e.style.outline='4px solid red'})`); fs.writeFileSync(path.join(process.env.SHOT_DIR, name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); await ev(`${JSON.stringify(sels)}.forEach(s=>{const e=document.querySelector(s);if(e)e.style.outline=''})`); };
   const tab = async (t) => { await ev(`document.querySelector('[data-t=${t}]').click()`); await sleep(500); };
+  assert(!(await vis('#ctl')), 'fresh load on Console must not show the d-pad bar'); console.log('[PASS] fresh load: no d-pad bar on Console');
   await tab('inv'); assert(await vis('#ctl'), 'controls bar not visible on Inventory');
   console.log('[PASS] Inventory tab shows the movement/action controls bar'); await shot('layout-inventory.png', ['#ctl']);
   await tab('map'); assert(!(await vis('#ctl')) && !(await ev(`!!document.getElementById('mapdpad')`)), 'Map must have no d-pad');

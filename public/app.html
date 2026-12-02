@@ -277,4 +277,5 @@ function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.
 function loadThemes(){fetch('/themes/index.json').then(r=>r.json()).then(list=>{const cur=localStorage.getItem('afk-theme')||'';const s=$('themesel');s.innerHTML='<option value="">Classic dark (default)</option>'+list.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');s.value=cur}).catch(()=>{$('themesel').innerHTML='<option value="">Classic dark (default)</option>'})}
 $('themesel').onchange=e=>{const id=e.target.value;if(id&&!/^[\w-]+$/.test(id))return;id?localStorage.setItem('afk-theme',id):localStorage.removeItem('afk-theme');applyTheme(id)};
 connect();loadThemes();
+placeCtl();
 </script></body></html>
