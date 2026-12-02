@@ -6,6 +6,8 @@
 //   CAPTCHA_PARK=1 verification mode (B5): never chat (a chat line could be
 //                  read as a captcha answer), log a park line when a captcha
 //                  prompt arrives, and never auto-reconnect after the kick
+//   PROXY=ip:port  route every bot's server connection through this SOCKS5
+//                  proxy (F1). Reconnects keep the proxy (JoinOpts persists).
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
 
@@ -25,13 +27,23 @@ async fn main() {
         .set_handler(handle)
         .set_swarm_handler(swarm_handle)
         .join_delay(std::time::Duration::from_millis(300))
-        .start(host.as_str())
+        .start_with_opts(host.as_str(), join_opts_from_env())
         .await;
     eprintln!("swarm ended: {:?}", r.err());
 }
 
 fn park_mode() -> bool {
     std::env::var("CAPTCHA_PARK").ok().as_deref() == Some("1")
+}
+
+fn join_opts_from_env() -> azalea::JoinOpts {
+    let mut opts = azalea::JoinOpts::new();
+    if let Ok(p) = std::env::var("PROXY") {
+        let addr: std::net::SocketAddr = p.parse().expect("PROXY must be ip:port");
+        opts = opts.server_proxy(azalea::protocol::connect::Proxy::new(addr, None));
+        eprintln!("proxy: routing server connections through socks5://{addr}");
+    }
+    opts
 }
 
 async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
