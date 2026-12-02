@@ -181,11 +181,20 @@ pub fn process_packet_events(ecs: &mut World) {
                 let mut query = system_state.get_mut(ecs);
                 let raw_conn = query.get_mut(player_entity).unwrap();
 
-                // always accept resource pack
+                // always accept resource packs and report them as loaded (vanilla sends
+                // Accepted -> (downloads) -> SuccessfullyLoaded; we skip the download but must
+                // still send the terminal status or a require-resource-pack server holds us
+                // in the config phase forever / kicks us)
                 raw_conn
                     .write_packet(ServerboundResourcePack {
                         id: p.id,
                         action: config::s_resource_pack::Action::Accepted,
+                    })
+                    .unwrap();
+                raw_conn
+                    .write_packet(ServerboundResourcePack {
+                        id: p.id,
+                        action: config::s_resource_pack::Action::SuccessfullyLoaded,
                     })
                     .unwrap();
             }
