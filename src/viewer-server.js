@@ -2,10 +2,15 @@
 // Our own version of prismarine-viewer's mineflayer server (same protocol, same web page) so the 3D view can also fly a free camera.
 // Differences: binds to 127.0.0.1 only, exposes draw primitives, and has bot.viewer.freecam.
 // Limit: the camera can only see chunks the bot's own connection has loaded (the server never sends more).
-const EventEmitter = require('events');
+const EventEmitter = require('events'), fs = require('fs'), path = require('path');
 const { WorldView } = require('prismarine-viewer/viewer'), { setupRoutes } = require('prismarine-viewer/lib/common');
 module.exports = (bot, { viewDistance = 6, firstPerson = false, port }) => {
   const express = require('express'), app = express(), http = require('http').createServer(app), io = require('socket.io')(http, { path: '/socket.io' });
+  // Same page as prismarine-viewer, plus a small FPS counter (top-left) measured with requestAnimationFrame in the browser.
+  const fpsHtml = fs.readFileSync(path.join(path.dirname(require.resolve('prismarine-viewer/package.json')), 'public/index.html'), 'utf8').replace('</body>',
+    '<div id="afk-fps" style="position:fixed;top:6px;left:6px;padding:2px 8px;background:rgba(0,0,0,.6);color:#7f7;font:13px monospace;z-index:9;pointer-events:none">FPS --</div>' +
+    '<script>(function(){var n=0,t=performance.now(),el=document.getElementById("afk-fps");function f(now){n++;if(now-t>=500){el.textContent="FPS "+Math.round(n*1000/(now-t));n=0;t=now}requestAnimationFrame(f)}requestAnimationFrame(f)})()</script></body>');
+  app.get(['/', '/index.html'], (req, res) => res.type('html').send(fpsHtml));
   setupRoutes(app, '');
   const sockets = [], primitives = {}, views = new Map(); let cam = null;
   bot.viewer = new EventEmitter();

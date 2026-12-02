@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(bot.viewer.on, true);
   await call('POST', `/bots/${bot.id}/start`); const ses = sessions.get(bot.id);
   for (let i = 0; i < 40 && !ses.status.viewerPort; i++) await sleep(500); assert(ses.status.viewerPort, 'viewer did not start: ' + (ses.status.viewerError || ''));
-  const r = await fetch(`http://127.0.0.1:${ses.status.viewerPort}/`); assert.equal(r.status, 200); assert(/html/i.test(await r.text()));
+  const r = await fetch(`http://127.0.0.1:${ses.status.viewerPort}/`); assert.equal(r.status, 200); const pageHtml = await r.text(); assert(/html/i.test(pageHtml)); assert(pageHtml.includes('id="afk-fps"') && pageHtml.includes('index.js'), 'FPS counter missing from the 3D page');
   const nonLoop = Object.values(os.networkInterfaces()).flat().find((i) => i && !i.internal && i.family === 'IPv4');
   if (nonLoop) { let reached = true; try { await fetch(`http://${nonLoop.address}:${ses.status.viewerPort}/`, { signal: AbortSignal.timeout(2000) }); } catch { reached = false; } assert(!reached, 'viewer reachable from the network'); }
   console.log('[PASS] 3D viewer page served on 127.0.0.1:' + ses.status.viewerPort + ' (loopback only)');
