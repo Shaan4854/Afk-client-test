@@ -1,0 +1,53 @@
+'use strict';
+// Needs plain offline Paper on 127.0.0.1:25565 with the AfkTestKit plugin and console fifo MC_FIFO.
+// Proves the server-menu path end to end: the compass right-click opens the selector, the app API returns title + slots with lore,
+// and left / right / shift / number-key clicks (and the drop key in the player inventory) reach the server as those exact click types.
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+process.env.AFK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'afkm-'));
+const sessions = require('../src/manager/sessions'), { start } = require('../src/manager/server'), { ADMIN_TOKEN } = require('../src/manager/crypto');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const FIFO = process.env.MC_FIFO || '/tmp/mc/in.fifo', LOG = '/tmp/mc/log.txt';
+const con = async (c) => { fs.writeFileSync(FIFO, c + '\n', { flag: 'a' }); await sleep(600); };
+const log = () => { try { return fs.readFileSync(LOG, 'utf8'); } catch { return ''; } };
+const until = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(250); } return false; };
+(async () => {
+  const s = await start(0), base = `http://127.0.0.1:${s.port}`;
+  const call = async (m, p, b) => { const r = await fetch(base + '/api' + p, { method: m, headers: { 'content-type': 'application/json', 'x-admin-token': ADMIN_TOKEN }, body: b ? JSON.stringify(b) : undefined }); let body = null; try { body = await r.json(); } catch {} return { status: r.status, body }; };
+  const name = 'MenuI' + (Date.now() % 1000);
+  const bot = (await call('POST', '/bots', { name: 'M', host: '127.0.0.1', port: 25565, username: name, version: process.env.MC_VERSION || '1.21.4' })).body;
+  await call('POST', `/bots/${bot.id}/start`); const ses = sessions.get(bot.id);
+  for (let i = 0; i < 60 && !ses.status.connected; i++) await sleep(500); assert(ses.status.connected, 'no join');
+  const inv = (op, b) => call('POST', `/bots/${bot.id}/inv/${op}`, b);
+  assert(await until(() => new RegExp('MENU-OPENED ' + name).test(log()), 15000), 'server never opened the menu');
+  await sleep(800);
+  let w = (await inv('window')).body;
+  assert.equal(w.title, 'Server Selector', 'title: ' + JSON.stringify(w));
+  const sv = w.slots.find((x) => x.slot === 13), cr = w.slots.find((x) => x.slot === 11);
+  assert(sv && sv.label === 'Survival' && cr && cr.label === 'Creative', 'slots: ' + JSON.stringify(w.slots));
+  assert(sv.lore && sv.lore.includes('Click to join Survival') && sv.lore.includes('Right-click for info'), 'lore missing: ' + JSON.stringify(sv));
+  console.log('[PASS] server-opened menu is readable: title "Server Selector", items Survival/Creative with their lore lines');
+  const seen = (re) => new RegExp('MENU-CLICK ' + name + ' slot=11 item=Creative click=' + re).test(log());
+  await inv('click', { slot: 11, button: 1 }); assert(await until(() => seen('RIGHT ')), 'right-click did not arrive as RIGHT');
+  await inv('click', { slot: 11, button: 0 }); assert(await until(() => seen('LEFT ')), 'left-click did not arrive as LEFT');
+  await inv('click', { slot: 11, button: 0, mode: 1 }); assert(await until(() => seen('SHIFT_LEFT')), 'shift-click did not arrive as SHIFT_LEFT');
+  await inv('click', { slot: 11, button: 3, mode: 2 }); assert(await until(() => new RegExp('MENU-CLICK ' + name + ' slot=11 item=Creative click=NUMBER_KEY hotbar=3').test(log())), 'number key did not arrive as NUMBER_KEY hotbar=3');
+  console.log('[PASS] menu clicks reach the server as the real types: RIGHT, LEFT, SHIFT_LEFT, NUMBER_KEY (hotbar 3)');
+  await inv('closeWindow'); await sleep(600);
+  await con('gamemode survival ' + name); await con('clear ' + name); await con('give ' + name + ' compass 1'); await sleep(800);
+  const before = (log().match(new RegExp('MENU-OPENED ' + name, 'g')) || []).length;
+  let r = (await inv('inventory')).body; const cp = r.items.find((x) => x.name === 'compass'); assert(cp, 'no compass');
+  await inv('equip', { slot: cp.slot, dest: 'hand' }); await sleep(500);
+  assert.equal((await inv('useItem')).status, 200);
+  assert(await until(() => (log().match(new RegExp('MENU-OPENED ' + name, 'g')) || []).length > before), 'compass right-click did not open the menu');
+  await sleep(800); w = (await inv('window')).body; assert.equal(w.title, 'Server Selector');
+  console.log('[PASS] right-click on the compass opens the selector and the app API shows it');
+  await inv('click', { slot: 13, button: 0 }); assert(await until(() => new RegExp('MENU-OK ' + name).test(log())), 'selecting Survival did not register');
+  await sleep(800); assert.equal((await inv('window')).status >= 400, true, 'window still open after the server closed it');
+  console.log('[PASS] clicking Survival: server accepted it and closed the menu, the app sees no window');
+  await con('give ' + name + ' diamond 3'); await sleep(800);
+  r = (await inv('inventory')).body; const d = r.items.find((x) => x.name === 'diamond'); assert(d && d.count === 3);
+  r = await inv('click', { slot: d.slot, button: 1, mode: 4 }); assert.equal(r.status, 200, JSON.stringify(r.body)); await sleep(800);
+  assert(!(await inv('inventory')).body.items.some((x) => x.name === 'diamond'), 'drop-key (whole stack) did not drop the diamonds');
+  console.log('[PASS] player inventory (no window): drop-key click dropped the whole diamond stack');
+  await sessions.stopAllAndWait(); process.exit(0);
+})().catch((e) => { console.log('[FAIL]', e.message); process.exit(1); });

@@ -26,7 +26,19 @@ const windowTitle = (win) => {
   if (TITLE_BY_TYPE[win.type]) return TITLE_BY_TYPE[win.type];
   return String(win.type || 'window').split(':').pop().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 };
-const item = (it) => it && { slot: it.slot, name: it.name, label: it.displayName, count: it.count };
+// Lore lines (menus like server selectors put their description here). 1.20.5+ keeps them in the lore component, older versions in nbt display.Lore.
+const comp = (j) => { if (typeof j === 'string') { try { const p = JSON.parse(j); if (p && typeof p === 'object') return comp(p); } catch {} return j; } if (Array.isArray(j)) return j.map(comp).join(''); if (!j || typeof j !== 'object') return ''; return (typeof j.text === 'string' ? j.text : '') + (j.extra ? j.extra.map(comp).join('') : ''); };
+const loreOf = (it) => {
+  try {
+    const nbt = require('prismarine-nbt'); let list = null;
+    const c = (it.components || []).find((x) => x.type === 'lore');
+    if (c) list = nbt.simplify(c.data);
+    else if (it.nbt) { const d = nbt.simplify(it.nbt); list = d && d.display && d.display.Lore; }
+    if (!Array.isArray(list)) return undefined;
+    const out = list.map(comp).filter((s) => s !== ''); return out.length ? out.slice(0, 12) : undefined;
+  } catch { return undefined; }
+};
+const item = (it) => it && { slot: it.slot, name: it.name, label: it.displayName, count: it.count, lore: loreOf(it) };
 const slots = (arr) => arr.map(item).filter(Boolean);
 let win = null, villager = null;
 
@@ -85,9 +97,10 @@ async function rpc(op, a = {}) {
     }
     case 'window': { if (!win) throw new Error('no window open'); return { title: windowTitle(win), slots: slots(win.slots), inventoryStart: win.inventoryStart, type: win.type }; }
     case 'click': {
-      if (!win) throw new Error('no window open');
-      const mode = [0, 1].includes(a.mode) ? a.mode : 0, button = [0, 1].includes(a.button) ? a.button : 0;
-      await bot.clickWindow(num(a.slot, 'slot'), button, mode); return { ok: true, slots: slots(win.slots) };
+      // Works in an opened window (chest, server menu) and, with none open, in your own inventory. mode 0 = click (button 0 left, 1 right), 1 = shift-click, 2 = number-key swap (button = hotbar 0-8), 4 = drop key (button 0 = one, 1 = whole stack).
+      const w = win || bot.inventory, mode = [0, 1, 2, 4].includes(a.mode) ? a.mode : 0;
+      const button = mode === 2 ? (Number.isInteger(a.button) && a.button >= 0 && a.button <= 8 ? a.button : 0) : ([0, 1].includes(a.button) ? a.button : 0);
+      await bot.clickWindow(num(a.slot, 'slot'), button, mode); return { ok: true, slots: slots(w.slots) };
     }
     case 'closeWindow': { syncFrom(villager || win, bot); if (win) { try { bot.closeWindow(win); } catch {} win = null; } villager = null; return { ok: true }; }
     case 'openVillager': {

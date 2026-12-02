@@ -9,6 +9,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.block.Action;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -20,7 +22,7 @@ public class AfkTestKit extends JavaPlugin implements Listener {
 
   @Override public void onEnable() { Bukkit.getPluginManager().registerEvents(this, this); }
 
-  private ItemStack named(Material m, String name) { ItemStack i = new ItemStack(m); ItemMeta meta = i.getItemMeta(); meta.setDisplayName(name); i.setItemMeta(meta); return i; }
+  private ItemStack named(Material m, String name) { ItemStack i = new ItemStack(m); ItemMeta meta = i.getItemMeta(); meta.setDisplayName(name); meta.setLore(java.util.List.of("Click to join " + name, "Right-click for info")); i.setItemMeta(meta); return i; }
 
   private void open(Player p) {
     Inventory inv = Bukkit.createInventory(null, 27, TITLE);
@@ -35,12 +37,20 @@ public class AfkTestKit extends JavaPlugin implements Listener {
     Bukkit.getScheduler().runTaskLater(this, () -> open(e.getPlayer()), 30L);
   }
 
+  /** Right-clicking the compass opens the selector, like a real server's compass menu. */
+  @EventHandler public void onUse(PlayerInteractEvent e) {
+    if (!e.getPlayer().getName().startsWith("Menu")) return;
+    if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+    if (e.getItem() == null || e.getItem().getType() != Material.COMPASS) return;
+    open(e.getPlayer());
+  }
+
   @EventHandler public void onClick(InventoryClickEvent e) {
     if (!TITLE.equals(e.getView().getTitle())) return;
     e.setCancelled(true);
     ItemStack it = e.getCurrentItem();
     String n = it == null ? "empty" : (it.hasItemMeta() ? it.getItemMeta().getDisplayName() : it.getType().name());
-    getLogger().info("MENU-CLICK " + e.getWhoClicked().getName() + " slot=" + e.getRawSlot() + " item=" + n);
+    getLogger().info("MENU-CLICK " + e.getWhoClicked().getName() + " slot=" + e.getRawSlot() + " item=" + n + " click=" + e.getClick() + " hotbar=" + e.getHotbarButton());
     if (e.getRawSlot() == 13) { e.getWhoClicked().closeInventory(); getLogger().info("MENU-OK " + e.getWhoClicked().getName() + " survival"); }
   }
 
