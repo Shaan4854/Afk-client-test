@@ -48,7 +48,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Feature | Node | Rust | Notes |
 | --- | --- | --- | --- |
 | Offline auth | PASS | PASS | azalea `Account::offline` |
-| Microsoft device-code login | PASS | RESEARCHED | docs/MSA-RESEARCH.md: azalea-auth device-code + cache file; CI asserts printed-code format; the one-time link needs the owner's phone, outside CI |
+| Microsoft device-code login | PASS | IMPLEMENTED (CI-tested printed prompt only; run 46888481332). Real link + cached silent re-login untested, needs owner phone | docs/MSA-RESEARCH.md: azalea-auth device-code + cache file; CI asserts printed-code format; the one-time link needs the owner's phone, outside CI |
 | Multi-bot manager + web dashboard | PASS | PARTIAL | Rust swarm runs in ONE process (that is the point); dashboard N/A short-term, CLI first |
 | Auto-reconnect with backoff | PASS | PASS | B3; azalea SwarmEvent::Disconnect + add_and_retry_forever_with_opts |
 | Anti-AFK, physics toggle | PASS | PASS (anti-AFK) | B4; physics toggle TODO |
