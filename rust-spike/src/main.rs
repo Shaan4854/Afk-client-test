@@ -37,6 +37,7 @@
 //   INV_CRAFT=1     2x2 craft: move the hotbar-0 stack into crafting slot 1, shift-click the output (F6 craft)
 //   VILLAGER_TRADE=n  open the nearest villager within 5 blocks, pick trade n, shift-click the result (F6 trading)
 //   CHEST_TAKE=1    open the nearest chest within 5 blocks and shift-click every stack out (F6 chest)
+//   AUTOEAT=1      eat a hotbar food item when food is below AUTOEAT_BELOW (default 14), 2 s check
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
 use azalea::ecs::query::{With, Without};
@@ -1150,6 +1151,57 @@ async fn inv_actions(mut bot: Client) {
 
 /// Autoclicker (F9): attack the nearest live monster within 4 blocks.
 /// Same query pattern as azalea's own killaura example (0.11.0).
+const FOODS: &[&str] = &[
+    "golden_carrot", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_salmon", "cooked_chicken",
+    "cooked_cod", "bread", "baked_potato", "pumpkin_pie", "carrot", "apple", "melon_slice", "cookie",
+    "beetroot", "sweet_berries", "dried_kelp", "beef", "porkchop", "mutton", "chicken", "cod", "salmon", "potato",
+];
+
+/// Best food in the hotbar (menu slots 36..=44): (hotbar index, item name).
+fn pick_food(bot: &Client) -> Option<(u8, String)> {
+    let inv = bot.component::<azalea::inventory::Inventory>();
+    let slots = inv.inventory_menu.slots();
+    for name in FOODS {
+        for i in 36..=44usize {
+            if let Some(azalea::inventory::ItemStack::Present(d)) = slots.get(i) {
+                if item_snake(&d.kind) == *name {
+                    return Some(((i - 36) as u8, name.to_string()));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Auto-eat (Node parity): when food is low, select a hotbar food item and use it.
+async fn autoeat_loop(mut bot: Client) {
+    use azalea::protocol::packets::game::s_interact::InteractionHand;
+    let below: u32 = std::env::var("AUTOEAT_BELOW").ok().and_then(|v| v.parse().ok()).unwrap_or(14);
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        if is_stopped(&bot.profile.name) || sched_is_off(&bot.profile.name) {
+            return;
+        }
+        let food = bot.hunger().food as u32;
+        if food >= below {
+            continue;
+        }
+        let Some((slot, name)) = pick_food(&bot) else { continue };
+        let entity = bot.entity;
+        bot.ecs.lock().send_event(azalea::inventory::SetSelectedHotbarSlotEvent { entity, slot });
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        let look = bot.component::<azalea::entity::LookDirection>();
+        let _ = bot.write_packet(azalea::protocol::packets::game::s_use_item::ServerboundUseItem {
+            hand: InteractionHand::MainHand,
+            sequence: 1,
+            yaw: look.y_rot,
+            pitch: look.x_rot,
+        });
+        eprintln!("autoeat: eating {name} from hotbar {slot} (food {food})");
+        tokio::time::sleep(std::time::Duration::from_millis(2200)).await;
+    }
+}
+
 async fn autoclick_loop(mut bot: Client, cps: u64) {
     let delay = std::time::Duration::from_millis(1000 / cps.clamp(1, 20));
     loop {
@@ -1337,6 +1389,9 @@ async fn on_spawned(bot: Client) {
         || std::env::var("VILLAGER_TRADE").is_ok()
     {
         tokio::spawn(inv_actions(bot.clone()));
+    }
+    if std::env::var("AUTOEAT").ok().as_deref() == Some("1") {
+        tokio::spawn(autoeat_loop(bot.clone()));
     }
     if let Ok(cps) = std::env::var("AUTOCLICK_CPS") {
         let cps: u64 = cps.parse().unwrap_or(5);

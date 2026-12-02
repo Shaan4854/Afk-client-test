@@ -24,11 +24,11 @@ def count(pat, since=0):
     return len(re.findall(pat, read(LOG)[since:]))
 
 
-def run_macro(steps, tag, prefix="Cmp", wait=20, extra=None):
+def run_macro(steps, tag, prefix="Cmp", wait=20, extra=None, env_extra=None):
     path = f"/tmp/cmp-{tag}.json"
     json.dump([{"name": tag, "trigger": {"type": "join"}, "steps": steps}], open(path, "w"))
     err = f"/tmp/cmp-{tag}.err"
-    env = dict(os.environ, BOT_PREFIX=prefix, MACROS_FILE=path)
+    env = dict(os.environ, BOT_PREFIX=prefix, MACROS_FILE=path, **(env_extra or {}))
     base = len(read(LOG))
     p = subprocess.Popen([BINARY, "1", "127.0.0.1"], env=env, stdout=subprocess.DEVNULL, stderr=open(err, "w"))
     if extra:
@@ -126,9 +126,24 @@ def e_autoaim():
             "zombie_damaged": len(hs) >= 2 and float(hs[-1]) < float(hs[0])}
 
 
+def f_autoeat():
+    def drain():
+        time.sleep(7)
+        console("item replace entity rs0 hotbar.2 with bread 5")
+        console("effect give rs0 minecraft:hunger 20 255 true")
+    base, err = run_macro([{"type": "wait", "sec": 1}], "f", prefix="rs", wait=26, extra=drain, env_extra={"AUTOEAT": "1"})
+    console("clear rs0 minecraft:bread 0")
+    time.sleep(2)
+    m = re.findall(r"(\d+) matching item", read(LOG)[base:])
+    left = int(m[-1]) if m else None
+    return {"autoeat_logged": "autoeat: eating bread" in err, "bread_left": left if left is not None else -1,
+            "bread_consumed": left is not None and left < 5}
+
+
 for n, f in [("F11d-openMenuAndClick", a_all_in_one), ("F11d-select-useItem-waitWindow-guiClick-lore", b_steps),
              ("F11d-useItem-by-name-guiClick-by-lore", c_useitem_by_name_and_option_by_lore),
-             ("F11d-negative-cases", d_negative), ("F11d-left-click-auto-aim", e_autoaim)]:
+             ("F11d-negative-cases", d_negative), ("F11d-left-click-auto-aim", e_autoaim),
+             ("F13-autoeat", f_autoeat)]:
     scen(n, f)
 print(json.dumps({"test": "summary", "rows": [{"row": n, "ok": o, "flaky_first_try_failed": f} for n, o, f in results]}), flush=True)
 sys.exit(0 if all(o for _, o, _ in results) else 1)
