@@ -101,12 +101,12 @@ public class MainActivity extends Activity {
         hb.setOrientation(LinearLayout.HORIZONTAL);
         for (int i = 0; i < 9; i++) {
             final int slot = i;
-            Button b = new Button(this);
-            b.setText(String.valueOf(i + 1));
-            b.setMinWidth(0);
-            b.setMinimumWidth(0);
-            b.setOnClickListener(v -> BotService.sendCommand("{\"cmd\":\"select\",\"slot\":" + slot + "}"));
-            hb.addView(b);
+            Button hbtn = new Button(this);
+            hbtn.setText(String.valueOf(i + 1));
+            hbtn.setMinWidth(0);
+            hbtn.setMinimumWidth(0);
+            hbtn.setOnClickListener(v -> BotService.sendCommand("{\"cmd\":\"select\",\"slot\":" + slot + "}"));
+            hb.addView(hbtn);
         }
         Button use = new Button(this);
         use.setText("Use item");
