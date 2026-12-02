@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.block.Action;
@@ -68,6 +69,10 @@ public class AfkTestKit extends JavaPlugin implements Listener {
     Bukkit.getScheduler().runTaskLater(this, () -> open(e.getPlayer()), 30L);
   }
 
+  @EventHandler public void onClose(InventoryCloseEvent e) {
+    if (CMP_TITLE.equals(e.getView().getTitle())) getLogger().info("CMP-CLOSED " + e.getPlayer().getName());
+  }
+
   @EventHandler public void onClick(InventoryClickEvent e) {
     if (CMP_TITLE.equals(e.getView().getTitle())) {
       e.setCancelled(true);
@@ -75,7 +80,7 @@ public class AfkTestKit extends JavaPlugin implements Listener {
       if (c == null || !c.hasItemMeta()) return;
       String n = c.getItemMeta().getDisplayName();
       String lore = c.getItemMeta().hasLore() ? c.getItemMeta().getLore().get(0) : "";
-      getLogger().info("CMP-CLICK " + e.getWhoClicked().getName() + " slot=" + e.getRawSlot() + " item=" + n + " lore=" + lore);
+      getLogger().info("CMP-CLICK " + e.getWhoClicked().getName() + " slot=" + e.getRawSlot() + " item=" + n + " lore=" + lore + " type=" + e.getClick() + " hotbar=" + e.getHotbarButton());
       if (n.equals("Lifesteal")) getLogger().info("CMP-OK " + e.getWhoClicked().getName() + " lifesteal");
       if (n.equals("Kit")) getLogger().info("CMP-KIT " + e.getWhoClicked().getName() + " " + lore);
       return;

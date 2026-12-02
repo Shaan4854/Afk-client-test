@@ -334,7 +334,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: rust-apk, path: apk-in }
       - name: Local Paper for the emulator (own server in the runner)
-        run: SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
+        run: |
+          SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
+          bash rust-spike/scripts/build-plugin.sh
+          SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

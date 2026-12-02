@@ -15,6 +15,7 @@ Known limits (honest):
 - Proxy: SOCKS5 only (azalea 0.11.0 has no HTTP CONNECT).
 - Real Discord delivery is untested (local receiver only).
 - Menu macros were tested against a fake plugin menu, not a real server.
+- F14 window clicks (left/right/shift/swap/close) and the app's menu rendering were tested against the same fake compass plugin and a local chest-free Paper; a real server menu (BlockFun etc.) is untested and the window title comes from the OpenScreen packet as plain text (no colors).
 - No dashboard, no 3D view: the Rust client is CLI plus the Android app.
 - Android: one-tap install of an update uses the system installer; CI proves check, download and APK validity, not the final tap. Android 15 limits `dataSync` foreground services to about 6 hours.
 - Benchmarks are idle bots on an x86_64 runner, not a phone.

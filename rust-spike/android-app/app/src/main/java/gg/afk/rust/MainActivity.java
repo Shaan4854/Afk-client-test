@@ -1,33 +1,45 @@
 package gg.afk.rust;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     static final String TAG = "AFKRUST";
     EditText host, count, prefix, env, macros;
-    TextView status, log;
-    Button updateBtn;
+    TextView status, log, invTitle;
+    Button updateBtn, closeWin;
+    GridLayout invGrid;
     SharedPreferences sp;
     Handler h = new Handler(Looper.getMainLooper());
     String updateApi = Updater.DEFAULT_API;
     Updater.Info pending;
+    String lastState = "";
+    final Map<Integer, JSONObject> slotItems = new HashMap<>();
 
     EditText field(LinearLayout root, String label, String key, String def, boolean multi) {
         TextView t = new TextView(this);
@@ -58,6 +70,23 @@ public class MainActivity extends Activity {
         title.setText("AFK Client (Rust)  v" + BuildConfig.VERSION_NAME);
         title.setTextSize(20);
         root.addView(title);
+
+        // Inventory / server-menu panel. Shows the open window (or player inventory)
+        // pushed by the binary; tap = left click, long-press = more click types.
+        invTitle = new TextView(this);
+        invTitle.setText("Inventory: (no window open)");
+        invTitle.setTextSize(16);
+        invTitle.setPadding(0, 24, 0, 8);
+        root.addView(invTitle);
+        closeWin = new Button(this);
+        closeWin.setText("Close window");
+        closeWin.setVisibility(View.GONE);
+        closeWin.setOnClickListener(v -> BotService.sendCommand("{\"cmd\":\"close\"}"));
+        root.addView(closeWin);
+        invGrid = new GridLayout(this);
+        invGrid.setColumnCount(9);
+        root.addView(invGrid);
+
         host = field(root, "Server (host or host:port)", "host", "127.0.0.1", false);
         count = field(root, "Number of bots", "count", "1", false);
         prefix = field(root, "Bot name prefix", "prefix", "rs", false);
@@ -97,11 +126,29 @@ public class MainActivity extends Activity {
         if (i != null && i.hasExtra("update_api")) checkUpdate(i.getBooleanExtra("update_download", false));
     }
 
-    /** Test hooks (adb): autostart, stop, update_api, update_download. */
+    /** Test hooks (adb): autostart, stop, update_api, update_download, use_item, click_slot(+click_button,click_hotbar). */
     void handleIntent(Intent in) {
         if (in == null) return;
         if (in.hasExtra("update_api")) updateApi = in.getStringExtra("update_api");
         if (in.getBooleanExtra("stop", false)) stopBots();
+        if (in.hasExtra("use_item")) {
+            try {
+                JSONObject c = new JSONObject();
+                c.put("cmd", "use");
+                c.put("item", in.getStringExtra("use_item"));
+                BotService.sendCommand(c.toString());
+            } catch (Exception ignored) { }
+        }
+        if (in.hasExtra("click_slot")) {
+            try {
+                JSONObject c = new JSONObject();
+                c.put("cmd", "click");
+                c.put("slot", in.getIntExtra("click_slot", 0));
+                c.put("button", in.getStringExtra("click_button") == null ? "left" : in.getStringExtra("click_button"));
+                c.put("hotbar", in.getIntExtra("click_hotbar", 0));
+                BotService.sendCommand(c.toString());
+            } catch (Exception ignored) { }
+        }
         if (in.getBooleanExtra("autostart", false)) {
             if (in.hasExtra("host")) host.setText(in.getStringExtra("host"));
             if (in.hasExtra("count")) count.setText(String.valueOf(in.getIntExtra("count", 1)));
@@ -114,9 +161,120 @@ public class MainActivity extends Activity {
         @Override public void run() {
             status.setText(BotService.running ? "Status: running" : "Status: stopped");
             log.setText(BotService.snapshot());
+            String s = BotService.stateJson;
+            if (!s.equals(lastState)) {
+                lastState = s;
+                renderInv(s);
+            }
             h.postDelayed(this, 1000);
         }
     };
+
+    void renderInv(String s) {
+        invGrid.removeAllViews();
+        slotItems.clear();
+        if (s.isEmpty()) {
+            invTitle.setText("Inventory: (no window open)");
+            closeWin.setVisibility(View.GONE);
+            return;
+        }
+        try {
+            JSONObject o = new JSONObject(s);
+            int window = o.optInt("window", 0);
+            String title = o.optString("title", "Inventory");
+            int total = o.optInt("total", 0);
+            int containerSlots = o.optInt("container_slots", 0);
+            boolean open = window != 0;
+            invTitle.setText((open ? "Server menu open: " : "Inventory: ") + (title.isEmpty() ? (open ? "(untitled)" : "player") : title));
+            invTitle.setBackgroundColor(open ? Color.rgb(30, 80, 30) : Color.TRANSPARENT);
+            closeWin.setVisibility(open ? View.VISIBLE : View.GONE);
+            JSONArray arr = o.optJSONArray("slots");
+            if (arr != null) {
+                for (int k = 0; k < arr.length(); k++) {
+                    JSONObject it = arr.getJSONObject(k);
+                    slotItems.put(it.getInt("i"), it);
+                }
+            }
+            int cell = Math.max(72, getResources().getDisplayMetrics().widthPixels / 9 - 8);
+            for (int i = 0; i < total; i++) {
+                JSONObject it = slotItems.get(i);
+                TextView tv = new TextView(this);
+                GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+                lp.width = cell;
+                lp.height = cell;
+                lp.setMargins(2, 2, 2, 2);
+                tv.setLayoutParams(lp);
+                tv.setGravity(Gravity.CENTER);
+                tv.setTextSize(9);
+                tv.setMaxLines(2);
+                tv.setBackgroundColor(i < containerSlots ? Color.rgb(60, 60, 90) : Color.rgb(45, 45, 45));
+                final int slot = i;
+                if (it != null) {
+                    String nm = it.optString("name", it.optString("item", ""));
+                    if (nm.length() > 8) nm = nm.substring(0, 8);
+                    int cnt = it.optInt("count", 1);
+                    tv.setText(nm + (cnt > 1 ? "\n" + cnt : ""));
+                    tv.setTextColor(Color.WHITE);
+                } else {
+                    tv.setText("\u00b7");
+                    tv.setTextColor(Color.GRAY);
+                }
+                tv.setOnClickListener(v -> clickSlot(slot, "left", 0));
+                tv.setOnLongClickListener(v -> { slotMenu(slot); return true; });
+                invGrid.addView(tv);
+            }
+        } catch (Exception e) {
+            invTitle.setText("Inventory: (state parse error)");
+        }
+    }
+
+    void clickSlot(int slot, String button, int hotbar) {
+        try {
+            JSONObject c = new JSONObject();
+            c.put("cmd", "click");
+            c.put("slot", slot);
+            c.put("button", button);
+            c.put("hotbar", hotbar);
+            BotService.sendCommand(c.toString());
+        } catch (Exception ignored) { }
+    }
+
+    void slotMenu(final int slot) {
+        final String[] opts = {"Right click", "Shift-click", "Shift-right-click", "Drop one", "Drop all", "Swap to hotbar...", "Details"};
+        new AlertDialog.Builder(this).setTitle("Slot " + slot).setItems(opts, (d, which) -> {
+            switch (which) {
+                case 0: clickSlot(slot, "right", 0); break;
+                case 1: clickSlot(slot, "shift", 0); break;
+                case 2: clickSlot(slot, "shift_right", 0); break;
+                case 3: clickSlot(slot, "drop", 0); break;
+                case 4: clickSlot(slot, "drop_all", 0); break;
+                case 5: swapMenu(slot); break;
+                case 6: details(slot); break;
+            }
+        }).show();
+    }
+
+    void swapMenu(final int slot) {
+        final String[] hb = {"1", "2", "3", "4", "5", "6", "7", "8", "9"};
+        new AlertDialog.Builder(this).setTitle("Swap slot " + slot + " with hotbar").setItems(hb, (d, which) ->
+                clickSlot(slot, "swap", which)).show();
+    }
+
+    void details(int slot) {
+        JSONObject it = slotItems.get(slot);
+        if (it == null) {
+            new AlertDialog.Builder(this).setTitle("Slot " + slot).setMessage("(empty)").show();
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(it.optString("name", "")).append("\n");
+        sb.append(it.optString("item", "")).append(" x").append(it.optInt("count", 1)).append("\n");
+        JSONArray lore = it.optJSONArray("lore");
+        if (lore != null) {
+            for (int k = 0; k < lore.length(); k++) sb.append(lore.optString(k)).append("\n");
+        }
+        new AlertDialog.Builder(this).setTitle("Slot " + slot).setMessage(sb.toString()).show();
+    }
 
     void start() {
         int n = 1;

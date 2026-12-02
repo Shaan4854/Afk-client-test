@@ -14,6 +14,7 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.Map;
 
@@ -24,6 +25,9 @@ public class BotService extends Service {
     static final String TAG = "AFKRUST";
     static final ArrayDeque<String> LOG = new ArrayDeque<>();
     static volatile boolean running = false;
+    /** Latest window/inventory snapshot JSON pushed by the binary (@@STATE ...). */
+    static volatile String stateJson = "";
+    private static volatile OutputStream childIn;
     private Process proc;
 
     static void log(String line) {
@@ -37,6 +41,21 @@ public class BotService extends Service {
     static String snapshot() {
         synchronized (LOG) {
             return String.join("\n", LOG);
+        }
+    }
+
+    /** Send one JSON control command line to the bots' stdin (CONTROL=1 channel). */
+    public static synchronized void sendCommand(String json) {
+        OutputStream in = childIn;
+        if (in == null) {
+            log("ctrl: not running, dropped: " + json);
+            return;
+        }
+        try {
+            in.write((json + "\n").getBytes("UTF-8"));
+            in.flush();
+        } catch (Exception e) {
+            log("ctrl: send failed: " + e);
         }
     }
 
@@ -75,11 +94,13 @@ public class BotService extends Service {
 
     private void runBots(String host, int count, String prefix, String env, String macros) {
         running = true;
+        stateJson = "";
         try {
             String bin = getApplicationInfo().nativeLibraryDir + "/libazalea_spike.so";
             ProcessBuilder pb = new ProcessBuilder(bin, String.valueOf(count), host);
             Map<String, String> e = pb.environment();
             e.put("HOME", getFilesDir().getAbsolutePath());
+            e.put("CONTROL", "1");
             if (prefix != null && !prefix.trim().isEmpty()) e.put("BOT_PREFIX", prefix.trim());
             if (env != null) {
                 for (String l : env.split("\n")) {
@@ -95,14 +116,24 @@ public class BotService extends Service {
             pb.redirectErrorStream(true);
             log("start: " + count + " bot(s) -> " + host);
             proc = pb.start();
+            childIn = proc.getOutputStream();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
                 String line;
-                while ((line = r.readLine()) != null) log(line);
+                while ((line = r.readLine()) != null) {
+                    if (line.startsWith("@@STATE ")) {
+                        stateJson = line.substring(8);
+                        String s = stateJson.length() > 3000 ? stateJson.substring(0, 3000) : stateJson;
+                        Log.i(TAG, "INVENTORY " + s);
+                    } else {
+                        log(line);
+                    }
+                }
             }
             log("bots exited with code " + proc.waitFor());
         } catch (Exception ex) {
             log("failed to start bots: " + ex);
         } finally {
+            childIn = null;
             running = false;
             stopForeground(true);
             stopSelf();

@@ -37,6 +37,10 @@
 //   INV_CRAFT=1     2x2 craft: move the hotbar-0 stack into crafting slot 1, shift-click the output (F6 craft)
 //   VILLAGER_TRADE=n  open the nearest villager within 5 blocks, pick trade n, shift-click the result (F6 trading)
 //   CHEST_TAKE=1    open the nearest chest within 5 blocks and shift-click every stack out (F6 chest)
+//   CONTROL=1      JSON-lines control channel (used by the Android app): commands on stdin
+//                  {"cmd":"state"}, {"cmd":"click","slot":N,"button":"left|right|shift|shift_right|drop|drop_all|swap","hotbar":0-8},
+//                  {"cmd":"close"}, {"cmd":"select","slot":0-8}, {"cmd":"use","item":"compass"}; state lines on stdout "@@STATE {json}"
+//                  (window title, every slot with name/count/lore, for the open window or the player inventory)
 //   AUTOEAT=1      eat a hotbar food item when food is below AUTOEAT_BELOW (default 14), 2 s check
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
@@ -1151,6 +1155,142 @@ async fn inv_actions(mut bot: Client) {
 
 /// Autoclicker (F9): attack the nearest live monster within 4 blocks.
 /// Same query pattern as azalea's own killaura example (0.11.0).
+static CTRL_BOTS: OnceLock<Mutex<HashMap<String, Client>>> = OnceLock::new();
+static CTRL_STARTED: OnceLock<()> = OnceLock::new();
+static WIN_TITLE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+
+fn stack_json(i: usize, st: &azalea::inventory::ItemStack) -> Option<serde_json::Value> {
+    let azalea::inventory::ItemStack::Present(d) = st else { return None };
+    let item = item_snake(&d.kind);
+    let name = stack_custom_name(st).unwrap_or_else(|| item.clone());
+    let lore: Vec<String> = d
+        .components
+        .get::<azalea::inventory::components::Lore>()
+        .map(|l| l.lines.iter().map(|x| x.to_string()).collect())
+        .unwrap_or_default();
+    Some(serde_json::json!({"i": i, "name": name, "item": item, "count": d.count, "lore": lore}))
+}
+
+/// Window (or the player inventory when none is open) as JSON for the app.
+fn ctrl_snapshot(bot: &Client) -> serde_json::Value {
+    let (wid, menu, clen) = match bot.get_open_container() {
+        Some(h) => (h.id(), h.menu(), h.contents().map(|c| c.len()).unwrap_or(0)),
+        None => (0, Some(bot.component::<azalea::inventory::Inventory>().inventory_menu.clone()), 0),
+    };
+    let title = if wid == 0 {
+        "Inventory".to_string()
+    } else {
+        WIN_TITLE
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .unwrap()
+            .get(&bot.profile.name)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let slots_all = menu.map(|m| m.slots()).unwrap_or_default();
+    let slots: Vec<serde_json::Value> = slots_all.iter().enumerate().filter_map(|(i, st)| stack_json(i, st)).collect();
+    serde_json::json!({"bot": bot.profile.name, "window": wid, "title": title, "container_slots": clen,
+        "total": slots_all.len(), "slots": slots})
+}
+
+fn ctrl_emit(bot: &Client) {
+    println!("@@STATE {}", ctrl_snapshot(bot));
+}
+
+async fn ctrl_state_loop(bot: Client) {
+    let mut last = String::new();
+    loop {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        let s = ctrl_snapshot(&bot).to_string();
+        if s != last {
+            println!("@@STATE {s}");
+            last = s;
+        }
+    }
+}
+
+fn ctrl_register(bot: &Client) {
+    CTRL_BOTS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .insert(bot.profile.name.clone(), bot.clone());
+    CTRL_STARTED.get_or_init(|| {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+                let _ = tx.send(line);
+            }
+        });
+        tokio::spawn(async move {
+            while let Some(line) = rx.recv().await {
+                ctrl_cmd(&line).await;
+            }
+        });
+    });
+}
+
+async fn ctrl_cmd(line: &str) {
+    use azalea::inventory::operations::{ClickOperation, PickupClick, QuickMoveClick, SwapClick, ThrowClick};
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(line.trim()) else { return };
+    let bot = {
+        let reg = CTRL_BOTS.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap();
+        match v.get("bot").and_then(|b| b.as_str()) {
+            Some(n) => reg.get(n).cloned(),
+            None => reg.values().next().cloned(),
+        }
+    };
+    let Some(mut bot) = bot else { return };
+    let cmd = v.get("cmd").and_then(|c| c.as_str()).unwrap_or("");
+    match cmd {
+        "state" => ctrl_emit(&bot),
+        "click" => {
+            let slot = v.get("slot").and_then(|s| s.as_u64()).unwrap_or(0) as u16;
+            let hotbar = v.get("hotbar").and_then(|s| s.as_u64()).unwrap_or(0) as u8;
+            let button = v.get("button").and_then(|s| s.as_str()).unwrap_or("left");
+            let op: ClickOperation = match button {
+                "left" => PickupClick::Left { slot: Some(slot) }.into(),
+                "right" => PickupClick::Right { slot: Some(slot) }.into(),
+                "shift" => QuickMoveClick::Left { slot }.into(),
+                "shift_right" => QuickMoveClick::Right { slot }.into(),
+                "drop" => ThrowClick::Single { slot }.into(),
+                "drop_all" => ThrowClick::All { slot }.into(),
+                "swap" => SwapClick { source_slot: slot, target_slot: hotbar }.into(),
+                _ => return,
+            };
+            if let Some(h) = bot.get_open_container() {
+                h.click(op);
+            } else if let Some(i) = bot.open_inventory() {
+                i.click(op);
+            }
+            eprintln!("ctrl: click {button} slot {slot}");
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            ctrl_emit(&bot);
+        }
+        "close" => {
+            if let Some(h) = bot.get_open_container() {
+                h.close();
+            }
+            eprintln!("ctrl: close window");
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            ctrl_emit(&bot);
+        }
+        "select" => {
+            let slot = v.get("slot").and_then(|s| s.as_u64()).unwrap_or(0).min(8) as u8;
+            let entity = bot.entity;
+            bot.ecs.lock().send_event(azalea::inventory::SetSelectedHotbarSlotEvent { entity, slot });
+            eprintln!("ctrl: select hotbar {slot}");
+        }
+        "use" => {
+            let item = v.get("item").and_then(|s| s.as_str()).map(|s| s.to_string());
+            do_use_item(&mut bot, item.as_deref()).await;
+        }
+        _ => {}
+    }
+}
+
 const FOODS: &[&str] = &[
     "golden_carrot", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_salmon", "cooked_chicken",
     "cooked_cod", "bread", "baked_potato", "pumpkin_pie", "carrot", "apple", "melon_slice", "cookie",
@@ -1390,6 +1530,10 @@ async fn on_spawned(bot: Client) {
     {
         tokio::spawn(inv_actions(bot.clone()));
     }
+    if std::env::var("CONTROL").ok().as_deref() == Some("1") {
+        ctrl_register(&bot);
+        tokio::spawn(ctrl_state_loop(bot.clone()));
+    }
     if std::env::var("AUTOEAT").ok().as_deref() == Some("1") {
         tokio::spawn(autoeat_loop(bot.clone()));
     }
@@ -1486,6 +1630,13 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
             }
         }
         Event::Packet(pkt) => {
+            if let azalea::protocol::packets::game::ClientboundGamePacket::OpenScreen(p) = &*pkt {
+                WIN_TITLE
+                    .get_or_init(|| Mutex::new(HashMap::new()))
+                    .lock()
+                    .unwrap()
+                    .insert(bot.profile.name.clone(), p.title.to_string());
+            }
             if std::env::var("PKT_NAMES").ok().as_deref() == Some("1") {
                 let d = format!("{:?}", pkt);
                 for key in ["Login", "StartConfiguration", "Respawn", "Disconnect", "CustomPayload", "Transfer", "ResourcePack", "Title", "OpenScreen"] {

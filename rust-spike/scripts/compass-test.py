@@ -4,7 +4,7 @@ bots named Cmp*: hotbar 0 = cobblestone selected, hotbar 4 = "Server Compass"; r
 compass opens "Game Menu" with Survival / Lifesteal / Practice / two "Kit" items differing by lore).
 Steps under test: select, useItem, waitWindow, guiClick (name, lore), openMenuAndClick, click left auto-aim.
 Own local Paper only. Usage: compass-test.py <azalea-spike binary>. One JSON line per scenario, first try always printed."""
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, threading, time
 
 BINARY = sys.argv[1]
 FIFO = "/tmp/mc/in.fifo"
@@ -140,10 +140,92 @@ def f_autoeat():
             "bread_consumed": left is not None and left < 5}
 
 
+def g_control_channel():
+    """F14: CONTROL=1 stdin/stdout channel the app uses: @@STATE window pushes, JSON click/close/select/use."""
+    err = "/tmp/cmp-g.err"
+    env = dict(os.environ, BOT_PREFIX="Cmp", CONTROL="1")
+    base = len(read(LOG))
+    p = subprocess.Popen([BINARY, "1", "127.0.0.1"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=open(err, "w"), text=True, bufsize=1)
+    states = []
+
+    def rd():
+        for line in p.stdout:
+            if line.startswith("@@STATE "):
+                try:
+                    states.append(json.loads(line[8:]))
+                except Exception:
+                    pass
+    threading.Thread(target=rd, daemon=True).start()
+
+    def send(c):
+        p.stdin.write(json.dumps(c) + "\n")
+        p.stdin.flush()
+
+    def latest():
+        return states[-1] if states else None
+
+    def wait_state(pred, sec):
+        for _ in range(sec):
+            s = latest()
+            if s and pred(s):
+                return s
+            time.sleep(1)
+        return latest()
+
+    time.sleep(8)
+    send({"cmd": "state"})
+    time.sleep(2)
+    s0 = latest()
+    send({"cmd": "use", "item": "compass"})
+    menu = wait_state(lambda s: s.get("window") != 0, 25)
+    by_name = {}
+    if menu:
+        for it in menu.get("slots", []):
+            by_name.setdefault(it.get("name"), it)
+    lif = by_name.get("Lifesteal")
+    if lif:
+        send({"cmd": "click", "slot": lif["i"], "button": "left"})
+    time.sleep(3)
+    prac = by_name.get("Practice")
+    if prac:
+        send({"cmd": "click", "slot": prac["i"], "button": "right"})
+    time.sleep(3)
+    surv = by_name.get("Survival")
+    if surv:
+        send({"cmd": "click", "slot": surv["i"], "button": "shift"})
+    time.sleep(3)
+    kit = None
+    for it in (menu or {}).get("slots", []):
+        if it.get("name") == "Kit" and any("Mage" in l for l in it.get("lore", [])):
+            kit = it
+    if kit:
+        send({"cmd": "click", "slot": kit["i"], "button": "swap", "hotbar": 3})
+    time.sleep(3)
+    send({"cmd": "close"})
+    closed = wait_state(lambda s: s.get("window") == 0, 10)
+    time.sleep(1)
+    p.terminate()
+    try:
+        p.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        p.kill()
+    seg = read(LOG)[base:]
+    return {"state_cmd_player_inv": bool(s0 and s0.get("window") == 0 and s0.get("total") == 46),
+            "menu_state_pushed": bool(menu and "Game Menu" in menu.get("title", "")),
+            "slots_named_with_counts": bool(surv and lif and prac and lif.get("count", 0) >= 1),
+            "lore_in_state": bool(lif and any("Hardcore" in l for l in lif.get("lore", []))),
+            "left_click": len(re.findall(r"CMP-OK Cmp0 lifesteal", seg)) == 1 and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=LEFT" % (lif["i"] if lif else -1), seg)) == 1,
+            "right_click": bool(prac) and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=RIGHT" % (prac["i"] if prac else -1), seg)) == 1,
+            "shift_click": bool(surv) and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=SHIFT_LEFT" % (surv["i"] if surv else -1), seg)) == 1,
+            "swap_click": bool(kit) and len(re.findall(r"CMP-CLICK Cmp0 slot=%d .*type=NUMBER_KEY hotbar=3" % (kit["i"] if kit else -1), seg)) == 1,
+            "close_works": len(re.findall(r"CMP-CLOSED Cmp0", seg)) >= 1 and bool(closed and closed.get("window") == 0)}
+
+
 for n, f in [("F11d-openMenuAndClick", a_all_in_one), ("F11d-select-useItem-waitWindow-guiClick-lore", b_steps),
              ("F11d-useItem-by-name-guiClick-by-lore", c_useitem_by_name_and_option_by_lore),
              ("F11d-negative-cases", d_negative), ("F11d-left-click-auto-aim", e_autoaim),
-             ("F13-autoeat", f_autoeat)]:
+             ("F13-autoeat", f_autoeat), ("F14-control-channel-window-clicks", g_control_channel)]:
     scen(n, f)
 print(json.dumps({"test": "summary", "rows": [{"row": n, "ok": o, "flaky_first_try_failed": f} for n, o, f in results]}), flush=True)
 sys.exit(0 if all(o for _, o, _ in results) else 1)
