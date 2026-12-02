@@ -29,9 +29,11 @@ jobs:
         run: MC_VERSION=1.21.4 DEBUG=minecraft-protocol node test/bungee-switch.js 2>&1 | tee bungee-full.log | grep -v '^  *minecraft-protocol' > bungee.log; grep -n 'start_configuration\|configuration_acknowledged\|finish_configuration\|teleport\|Kicked\|respawn\|login ' bungee-full.log | head -80 >> bungee.log; tail -5 bungee.log; ! grep -q '^\[FAIL\]' bungee.log
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: bungee-out, path: |
+        with:
+          name: bungee-out
+          path: |
             bungee.log
-            bungee-full.log }
+            bungee-full.log
       - name: Proxy and Paper log tails
         if: always()
         run: tail -40 /tmp/bc/log.txt; tail -20 /tmp/mc/log.txt; tail -20 /tmp/mc2/log.txt
