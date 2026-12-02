@@ -51,8 +51,8 @@ Y
 for i in $(seq 90); do
   grep -q "Done (" lobby/log.txt 2>/dev/null && grep -q "Done (" two/log.txt 2>/dev/null && break; sleep 2
 done
-tail -3 lobby/log.txt two/log.txt
+tail -n 3 lobby/log.txt two/log.txt
 (cd proxy && setsid nohup java -Xmx256M -jar BungeeCord.jar > log.txt 2>&1 < /dev/null &)
 for i in $(seq 40); do grep -q "Listening on" proxy/log.txt 2>/dev/null && break; sleep 1; done
-tail -5 proxy/log.txt
+tail -n 5 proxy/log.txt
 echo "bungee network up"
