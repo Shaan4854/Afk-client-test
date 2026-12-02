@@ -615,13 +615,11 @@ pub fn process_packet_events(ecs: &mut World) {
             ClientboundGamePacket::LevelChunkWithLight(p) => {
                 debug!("Got chunk with light packet {} {}", p.x, p.z);
 
-                let mut system_state: SystemState<EventWriter<chunks::ReceiveChunkEvent>> =
+                let mut system_state: SystemState<Query<&mut InstanceHolder>> =
                     SystemState::new(ecs);
-                let mut receive_chunk_events = system_state.get_mut(ecs);
-                receive_chunk_events.send(chunks::ReceiveChunkEvent {
-                    entity: player_entity,
-                    packet: p.clone(),
-                });
+                let mut query = system_state.get_mut(ecs);
+                let local_player = query.get_mut(player_entity).unwrap();
+                chunks::apply_chunk_packet(&local_player, p);
             }
             ClientboundGamePacket::AddEntity(p) => {
                 debug!("Got add entity packet {p:?}");

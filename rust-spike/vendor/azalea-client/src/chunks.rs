@@ -76,17 +76,21 @@ pub fn handle_receive_chunk_events(
     mut query: Query<&mut InstanceHolder>,
 ) {
     for event in events.read() {
-        let pos = ChunkPos::new(event.packet.x, event.packet.z);
-
         let local_player = query.get_mut(event.entity).unwrap();
+        apply_chunk_packet(&local_player, &event.packet);
+    }
+}
+
+/// Instinct patch: apply a chunk packet immediately (called from the packet
+/// handler) so that BlockUpdate/SectionBlocksUpdate packets that follow in the
+/// same batch find the chunk loaded, like a vanilla client.
+pub fn apply_chunk_packet(local_player: &InstanceHolder, packet: &ClientboundLevelChunkWithLight) {
+    {
+        let pos = ChunkPos::new(packet.x, packet.z);
 
         let mut instance = local_player.instance.write();
         let mut partial_instance = local_player.partial_instance.write();
 
-        // OPTIMIZATION: if we already know about the chunk from the shared world (and
-        // not ourselves), then we don't need to parse it again. This is only used when
-        // we have a shared world, since we check that the chunk isn't currently owned
-        // by this client.
         let shared_chunk = instance.chunks.get(&pos);
         let this_client_has_chunk = partial_instance.chunks.limited_get(&pos).is_some();
 
@@ -96,18 +100,17 @@ pub fn handle_receive_chunk_events(
                 partial_instance
                     .chunks
                     .limited_set(&pos, Some(shared_chunk));
-                continue;
+                return;
             }
         }
 
-        let heightmaps_nbt = &event.packet.chunk_data.heightmaps;
-        // necessary to make the unwrap_or work
+        let heightmaps_nbt = &packet.chunk_data.heightmaps;
         let empty_nbt = BaseNbt::default();
         let heightmaps = heightmaps_nbt.unwrap_or(&empty_nbt).deref();
 
         if let Err(e) = partial_instance.chunks.replace_with_packet_data(
             &pos,
-            &mut Cursor::new(&event.packet.chunk_data.data),
+            &mut Cursor::new(&packet.chunk_data.data),
             heightmaps,
             &mut instance.chunks,
         ) {
