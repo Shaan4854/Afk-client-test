@@ -273,6 +273,7 @@ async function connect() {
   if (process.env.AFK_PKTTRACE === '1') {
     const c = bot._client, w0 = c.write.bind(c);
     c.write = (n, p) => { if (!/^(position|position_look|look|flying|keep_alive|tick_end|arm_animation)$/.test(n)) require('fs').appendFileSync('/tmp/pkttrace.log', `${Date.now()} > ${n} (state ${c.state})\n`); return w0(n, p); };
+    try { c.serializer.on('data', (b) => { if (c.state !== 'play') require('fs').appendFileSync('/tmp/pkttrace.log', `${Date.now()} RAW[${c.state}] ${Buffer.from(b).toString('hex').slice(0, 120)}\n`); }); } catch {}
     c.on('packet', (d, m) => { if (/configuration|respawn|login|teleport|position|finish|reconfig|transfer|disconnect|resource|known_packs|registry|tags|ping/.test(m.name) && !/^(entity_|update_)/.test(m.name)) require('fs').appendFileSync('/tmp/pkttrace.log', `${Date.now()} < ${m.name} (state ${m.state})\n`); });
   }
   if (process.env.AFK_FROUND_WIDTH === '1') bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
