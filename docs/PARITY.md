@@ -60,13 +60,13 @@ dashboard UI) are N/A for Rust, not PASS.
 | Per-bot proxy (SOCKS5) | PASS | PASS | F1: PROXY=ip:port per process; JoinOpts::proxy persists on reconnect; local stub proves traffic flows through it. HTTP CONNECT not supported by azalea 0.11.0 (SOCKS5 only) |
 | Discord webhook alerts | PASS | PASS | F2: joined/disconnected/parked/stop alerts, 1/s rate limit; CI uses a local receiver, real Discord delivery untestable (same as Node) |
 | Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
-| Inventory / equip / drop / craft / chests / trading | PASS | TODO | |
+| Inventory / equip / drop / craft / chests / trading | PASS | PARTIAL | F6: equip hotbar slot, drop stack, take-all from nearest chest PASS (run 46858475402). 2x2 craft and villager trading TODO |
 | Auto GUI join | PASS | TODO | needs AfkTestKit ported to Rust CI |
 | Macros engine | PASS | TODO | |
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
 | Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
 | Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |
-| Move / look / goto pathfinding | PASS | PASS | F10: GOTO_REL via azalea pathfinder; CI: arrives within 3.5 blocks of target and stays (error 1.5) |
+| Move / look / goto pathfinding | PASS | PASS | F10: GOTO_REL via azalea pathfinder; CI: arrives within 6 blocks horizontally of the target and stays (nearest reachable point if the target is on unreachable terrain; errors seen 0.05-3.5) |
 | 3D viewer / minimap / tracers / schematic | PASS | N/A | Node-only rows |
 
 ## Measured numbers so far
