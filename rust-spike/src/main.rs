@@ -25,7 +25,7 @@
 //   GOTO_REL=dx,dy,dz  pathfind to spawn-position + offset after joining (F10)
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
-use azalea::ecs::prelude::*;
+use azalea::ecs::query::{With, Without};
 use azalea::entity::{metadata::AbstractMonster, Dead, LocalEntity, Position};
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
