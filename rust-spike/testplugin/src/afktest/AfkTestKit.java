@@ -9,6 +9,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.inventory.EquipmentSlot;
+import java.util.List;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -30,12 +34,52 @@ public class AfkTestKit extends JavaPlugin implements Listener {
     getLogger().info("MENU-OPENED " + p.getName());
   }
 
+  // Fake lifesteal/practice-server compass: right-click the compass in the hotbar and a menu opens.
+  static final String CMP_TITLE = "Game Menu";
+
+  private ItemStack lored(Material m, String name, String lore) { ItemStack i = named(m, name); ItemMeta meta = i.getItemMeta(); meta.setLore(List.of(lore)); i.setItemMeta(meta); return i; }
+
+  @EventHandler public void onInteract(PlayerInteractEvent e) {
+    if (!e.getPlayer().getName().startsWith("Cmp")) return;
+    if (e.getHand() != EquipmentSlot.HAND) return;
+    if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+    ItemStack held = e.getPlayer().getInventory().getItemInMainHand();
+    if (held.getType() != Material.COMPASS) { getLogger().info("CMP-USE " + e.getPlayer().getName() + " held=" + held.getType()); return; }
+    Inventory inv = Bukkit.createInventory(null, 27, CMP_TITLE);
+    inv.setItem(10, lored(Material.GRASS_BLOCK, "Survival", "Classic survival"));
+    inv.setItem(12, lored(Material.DIAMOND_SWORD, "Lifesteal", "Hardcore lifesteal SMP"));
+    inv.setItem(14, lored(Material.IRON_SWORD, "Practice", "Duels"));
+    inv.setItem(20, lored(Material.PAPER, "Kit", "Warrior"));
+    inv.setItem(22, lored(Material.PAPER, "Kit", "Mage"));
+    e.getPlayer().openInventory(inv);
+    getLogger().info("CMP-OPENED " + e.getPlayer().getName());
+  }
+
   @EventHandler public void onJoin(PlayerJoinEvent e) {
+    if (e.getPlayer().getName().startsWith("Cmp")) {
+      Player p = e.getPlayer();
+      p.getInventory().clear();
+      p.getInventory().setItem(0, new ItemStack(Material.COBBLESTONE, 8));
+      p.getInventory().setItem(4, named(Material.COMPASS, "Server Compass"));
+      p.getInventory().setHeldItemSlot(0);
+      return;
+    }
     if (!e.getPlayer().getName().startsWith("Menu")) return; // only bots named Menu* get the menu, other tests stay untouched
     Bukkit.getScheduler().runTaskLater(this, () -> open(e.getPlayer()), 30L);
   }
 
   @EventHandler public void onClick(InventoryClickEvent e) {
+    if (CMP_TITLE.equals(e.getView().getTitle())) {
+      e.setCancelled(true);
+      ItemStack c = e.getCurrentItem();
+      if (c == null || !c.hasItemMeta()) return;
+      String n = c.getItemMeta().getDisplayName();
+      String lore = c.getItemMeta().hasLore() ? c.getItemMeta().getLore().get(0) : "";
+      getLogger().info("CMP-CLICK " + e.getWhoClicked().getName() + " slot=" + e.getRawSlot() + " item=" + n + " lore=" + lore);
+      if (n.equals("Lifesteal")) getLogger().info("CMP-OK " + e.getWhoClicked().getName() + " lifesteal");
+      if (n.equals("Kit")) getLogger().info("CMP-KIT " + e.getWhoClicked().getName() + " " + lore);
+      return;
+    }
     if (!TITLE.equals(e.getView().getTitle())) return;
     e.setCancelled(true);
     ItemStack it = e.getCurrentItem();

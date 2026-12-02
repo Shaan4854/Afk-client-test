@@ -242,6 +242,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: macros2-out, path: "macros2.jsonl\n/tmp/m2*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
+  compass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -30
+      - name: Start Paper once to unpack it, build the test plugin, restart with it
+        run: |
+          FLAT=1 bash rust-spike/scripts/start-paper.sh
+          pkill -f paper.jar || true
+          sleep 5
+          bash rust-spike/scripts/build-plugin.sh
+          rm -f /tmp/mc/log.txt
+          FLAT=1 bash rust-spike/scripts/start-paper.sh
+          grep -c AfkTestKit /tmp/mc/log.txt || true
+      - name: F11d simple menu macros (fake compass menu)
+        run: set -o pipefail; python3 rust-spike/scripts/compass-test.py rust-spike/target/release/azalea-spike | tee compass.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: compass-out, path: "compass.jsonl\n/tmp/cmp-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
   gui-join:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -40,7 +40,7 @@
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
 use azalea::ecs::query::{With, Without};
-use azalea::entity::{metadata::AbstractMonster, Dead, LocalEntity, Position};
+use azalea::entity::{metadata::AbstractMonster, metadata::Health, Dead, LocalEntity, Position};
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
 use azalea::world::{InstanceName, MinecraftEntityId};
@@ -515,6 +515,7 @@ fn entity_at_cursor(bot: &Client, max: f64) -> Option<(MinecraftEntityId, f64, f
     let mut q = ecs.query_filtered::<(&MinecraftEntityId, &Position, &InstanceName), (
         Without<LocalEntity>,
         Without<Dead>,
+        With<Health>,
     )>();
     for (&id, pos, i) in q.iter(&ecs) {
         if i != &inst {
@@ -532,6 +533,124 @@ fn entity_at_cursor(bot: &Client, max: f64) -> Option<(MinecraftEntityId, f64, f
         }
     }
     best
+}
+
+fn stack_custom_name(st: &azalea::inventory::ItemStack) -> Option<String> {
+    let azalea::inventory::ItemStack::Present(item) = st else { return None };
+    item.components
+        .get::<azalea::inventory::components::CustomName>()
+        .map(|c| c.name.to_string())
+}
+
+fn stack_lore_has(st: &azalea::inventory::ItemStack, text: &str) -> bool {
+    let azalea::inventory::ItemStack::Present(item) = st else { return false };
+    let want = text.to_lowercase();
+    item.components
+        .get::<azalea::inventory::components::Lore>()
+        .map(|l| l.lines.iter().any(|x| x.to_string().to_lowercase().contains(&want)))
+        .unwrap_or(false)
+}
+
+/// Slot of the first stack whose name (exact custom name first, then "contains"
+/// custom name or item kind) and lore (optional) match.
+fn find_slot(stacks: &[azalea::inventory::ItemStack], item: Option<&str>, lore: Option<&str>) -> Option<usize> {
+    let lore_ok = |st: &azalea::inventory::ItemStack| lore.map(|l| stack_lore_has(st, l)).unwrap_or(true);
+    let Some(name) = item else {
+        return lore.and_then(|_| stacks.iter().position(|st| lore_ok(st) && matches!(st, azalea::inventory::ItemStack::Present(_))));
+    };
+    stacks
+        .iter()
+        .position(|st| lore_ok(st) && stack_custom_name(st).map(|n| n.eq_ignore_ascii_case(name)).unwrap_or(false))
+        .or_else(|| stacks.iter().position(|st| lore_ok(st) && item_matches_name(st, name)))
+}
+
+/// Hotbar index (0..=8) of the first stack matching `name` (custom name or item kind).
+fn hotbar_find(bot: &Client, name: &str) -> Option<u8> {
+    let inv = bot.component::<azalea::inventory::Inventory>();
+    let slots = inv.inventory_menu.slots();
+    (36..=44usize).find(|&i| slots.get(i).map(|st| item_matches_name(st, name)).unwrap_or(false)).map(|i| (i - 36) as u8)
+}
+
+/// Select a hotbar item by name and right-click it (use item), like pressing the number key then right mouse.
+async fn do_use_item(bot: &mut Client, item: Option<&str>) -> bool {
+    use azalea::protocol::packets::game::s_interact::InteractionHand;
+    if let Some(n) = item {
+        match hotbar_find(bot, n) {
+            Some(slot) => {
+                let entity = bot.entity;
+                bot.ecs.lock().send_event(azalea::inventory::SetSelectedHotbarSlotEvent { entity, slot });
+                eprintln!("tmacro: select hotbar slot {slot} for \"{n}\"");
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+            None => {
+                eprintln!("tmacro: select: \"{n}\" not in hotbar");
+                return false;
+            }
+        }
+    }
+    let look = bot.component::<azalea::entity::LookDirection>();
+    let _ = bot.write_packet(azalea::protocol::packets::game::s_use_item::ServerboundUseItem {
+        hand: InteractionHand::MainHand,
+        sequence: 1,
+        yaw: look.y_rot,
+        pitch: look.x_rot,
+    });
+    eprintln!("tmacro: useItem {}", item.unwrap_or("(held)"));
+    true
+}
+
+/// Wait for a server window, then click the slot matching item name / lore (or a fixed slot).
+async fn do_gui_click(bot: &mut Client, item: Option<String>, lore: Option<String>, slot: Option<u16>, timeout_s: f64) -> Option<u16> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs_f64(timeout_s.clamp(0.5, 120.0));
+    let mut opened = false;
+    loop {
+        if let Some(h) = bot.get_open_container() {
+            opened = true;
+            let contents = h.contents().unwrap_or_default();
+            let sl = if slot.is_some() {
+                slot
+            } else if !contents.is_empty() {
+                find_slot(&contents, item.as_deref(), lore.as_deref()).map(|i| i as u16)
+            } else {
+                None
+            };
+            if let Some(sl) = sl {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                h.click(azalea::inventory::operations::PickupClick::Left { slot: Some(sl) });
+                eprintln!("tmacro: guiClick slot {sl} (item {:?} lore {:?})", item, lore);
+                return Some(sl);
+            }
+        }
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    eprintln!("tmacro: guiClick not found (window opened: {opened}) item {:?} lore {:?}", item, lore);
+    None
+}
+
+/// Nearest living entity (has a Health component) within `max` blocks, other than ourselves.
+fn nearest_living(bot: &Client, max: f64) -> Option<(MinecraftEntityId, azalea::Vec3)> {
+    let me = bot.position();
+    let inst = bot.component::<InstanceName>();
+    let mut best: Option<(MinecraftEntityId, azalea::Vec3, f64)> = None;
+    let mut ecs = bot.ecs.lock();
+    let mut q = ecs.query_filtered::<(&MinecraftEntityId, &Position, &InstanceName), (
+        Without<LocalEntity>,
+        Without<Dead>,
+        With<Health>,
+    )>();
+    for (&id, pos, i) in q.iter(&ecs) {
+        if i != &inst {
+            continue;
+        }
+        let d = me.distance_to(pos);
+        if d <= max && best.as_ref().map(|b| d < b.2).unwrap_or(true) {
+            best = Some((id, azalea::Vec3::new(pos.x, pos.y, pos.z), d));
+        }
+    }
+    best.map(|b| (b.0, b.1))
 }
 
 fn tmacro_tpl(t: &str, vars: &HashMap<String, String>) -> String {
@@ -733,14 +852,83 @@ fn tmacro_steps<'a>(
                             pitch: look.x_rot,
                         });
                         eprintln!("tmacro: click right (use item)");
-                    } else if let Some((id, t, perp)) = entity_at_cursor(bot, 3.5) {
-                        bot.attack(id);
-                        eprintln!("tmacro: click left (attack {id:?} along view ray, t={t:.2} off-axis={perp:.2})");
                     } else {
-                        let _ = bot.write_packet(azalea::protocol::packets::game::s_swing::ServerboundSwing {
-                            hand: InteractionHand::MainHand,
-                        });
-                        eprintln!("tmacro: click left (swing, nothing under the crosshair)");
+                        let aim = s.get("aim").and_then(|v| v.as_bool()).unwrap_or(true);
+                        let mut target = entity_at_cursor(bot, 3.5);
+                        let mut aimed = false;
+                        if target.is_none() && aim {
+                            if let Some((id, p)) = nearest_living(bot, 4.5) {
+                                bot.look_at(azalea::Vec3::new(p.x, p.y + 0.9, p.z));
+                                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                                target = Some((id, 0.0, 0.0));
+                                aimed = true;
+                            }
+                        }
+                        if let Some((id, t, perp)) = target {
+                            bot.attack(id);
+                            if aimed {
+                                eprintln!("tmacro: click left (auto-aim, attack {id:?} nearest living entity)");
+                            } else {
+                                eprintln!("tmacro: click left (attack {id:?} along view ray, t={t:.2} off-axis={perp:.2})");
+                            }
+                        } else {
+                            let _ = bot.write_packet(azalea::protocol::packets::game::s_swing::ServerboundSwing {
+                                hand: InteractionHand::MainHand,
+                            });
+                            eprintln!("tmacro: click left (swing, nothing under the crosshair)");
+                        }
+                    }
+                }
+                "select" => {
+                    let by_name = s.get("item").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    let slot = match (by_name.as_deref(), s.get("slot").and_then(|v| v.as_u64())) {
+                        (Some(n), _) => hotbar_find(bot, n),
+                        (None, Some(sl)) if sl < 9 => Some(sl as u8),
+                        _ => None,
+                    };
+                    match slot {
+                        Some(slot) => {
+                            let entity = bot.entity;
+                            bot.ecs.lock().send_event(azalea::inventory::SetSelectedHotbarSlotEvent { entity, slot });
+                            eprintln!("tmacro: select hotbar slot {slot} ({:?})", by_name);
+                            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                        }
+                        None => eprintln!("tmacro: select: nothing matches {:?}", by_name),
+                    }
+                }
+                "useItem" => {
+                    let by_name = s.get("item").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    do_use_item(bot, by_name.as_deref()).await;
+                }
+                "waitWindow" => {
+                    let secs = s.get("timeoutSec").and_then(|v| v.as_f64()).unwrap_or(10.0).clamp(0.5, 300.0);
+                    let mut got = false;
+                    for _ in 0..((secs * 4.0) as u32).max(1) {
+                        if bot.get_open_container().is_some() {
+                            got = true;
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                    eprintln!("tmacro: waitWindow {}", if got { "opened" } else { "timed out" });
+                }
+                "guiClick" => {
+                    let item = s.get("item").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    let lore = s.get("lore").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    let slot = s.get("slot").and_then(|v| v.as_u64()).map(|v| v as u16);
+                    let secs = s.get("timeoutSec").and_then(|v| v.as_f64()).unwrap_or(10.0);
+                    do_gui_click(bot, item, lore, slot, secs).await;
+                }
+                "openMenuAndClick" => {
+                    let item = s.get("item").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    let option = s.get("option").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    let lore = s.get("lore").and_then(|v| v.as_str()).map(|t| tmacro_tpl(t, vars));
+                    let secs = s.get("timeoutSec").and_then(|v| v.as_f64()).unwrap_or(10.0);
+                    if do_use_item(bot, item.as_deref()).await {
+                        let r = do_gui_click(bot, option.clone(), lore, None, secs).await;
+                        eprintln!("tmacro: openMenuAndClick {}", if r.is_some() { "done" } else { "failed" });
+                    } else {
+                        eprintln!("tmacro: openMenuAndClick failed (item not in hotbar)");
                     }
                 }
                 "gui" => {
