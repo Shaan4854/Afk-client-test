@@ -33,7 +33,7 @@ const loreOf = (it) => {
   try {
     let list = it.customLore; list = simp(list);
     if (!Array.isArray(list)) return undefined;
-    const out = list.map(comp).filter((s) => s !== ''); return out.length ? out.slice(0, 12) : undefined;
+    const out = list.map((x) => comp(simp(x))).filter((s) => s !== ''); return out.length ? out.slice(0, 12) : undefined;
   } catch { return undefined; }
 };
 // A server menu names its items with the custom_name component (1.20.5+) or display.Name; prismarine's displayName only knows the base item.

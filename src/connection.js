@@ -260,7 +260,7 @@ async function connect() {
   {
     const c = bot._client, w1 = c.write.bind(c); let held = null;
     c.write = (n, p) => {
-      if (held) { held.push([n, p]); return; }
+      if (held) { if (n !== 'settings') held.push([n, p]); return; } // the proxy already has our client settings from the first join; re-sending them during a switch is what it chokes on
       const r = w1(n, p);
       if (n === 'configuration_acknowledged') {
         held = [];
