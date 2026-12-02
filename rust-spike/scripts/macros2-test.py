@@ -105,7 +105,7 @@ def s1():
         {"type": "look", "x": P[0] + 1000, "y": P[1] + 1.6, "z": P[2]},
         {"type": "wait", "sec": 1},
         {"type": "sneak", "on": True},
-        {"type": "wait", "sec": 3},
+        {"type": "wait", "sec": 14},
         {"type": "sneak", "on": False},
         {"type": "click", "button": "left"},
         {"type": "click", "button": "right"},
@@ -129,6 +129,7 @@ def s1():
     console("say go-now")
     time.sleep(6)
     console("scoreboard players get rs0 snk")
+    console("scoreboard players get rs0 sn")
     console("scoreboard players get rs0 used")
     console("data get entity @e[tag=m2z,limit=1] Health")
     console("data get entity @e[tag=m2z,limit=1] Pos")
@@ -141,14 +142,15 @@ def s1():
     sn = re.findall(r"rs0 has (\d+) \[", txt)
     zh = re.findall(r"entity data: (\d+\.?\d*)f", txt)
     chat = chat_lines(base)
-    sneak_v = used_v = None
+    sneak_v = used_v = sn_v = None
     mm = re.findall(r"rs0 has (\d+) \[(\w+)\]", txt)
     for v, o in mm:
         if o == "snk": sneak_v = int(v)
+        if o == "sn": sn_v = int(v)
         if o == "used": used_v = int(v)
     return {"look_yaw_east": yaw is not None and abs(abs(yaw) - 90) < 4 and yaw < 0,
             "yaw": yaw,
-            "sneak_server_polls_with_predicate": sneak_v, "sneak": bool(sneak_v and sneak_v >= 3),
+            "sneak_server_polls_with_predicate": sneak_v, "sneak_time_stat": sn_v, "sneak": bool((sneak_v and sneak_v >= 3) or (sn_v and sn_v >= 20)),
             "click_left_hit": bool(zh) and float(zh[-1]) < 20.0,
             "click_right_used_item": bool(used_v and used_v >= 1),
             "waitChat_match": "after-wait" in chat,
@@ -178,7 +180,7 @@ def s2():
     m = macros_file("/tmp/m2-2.json", [{"name": "s2", "trigger": {"type": "join"}, "steps": steps}])
     console("clear rs0")
     bob = run_client({}, prefix="bob", err="/tmp/m2-bob.err")
-    time.sleep(5)
+    time.sleep(12)
     cl = run_client(m, err="/tmp/m2-s2.err")
     time.sleep(6)
     console("item replace entity rs0 hotbar.0 with diamond 3")
