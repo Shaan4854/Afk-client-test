@@ -1,4 +1,6 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+def vcode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+def vname = System.getenv('VERSION_NAME') ?: '0.1.0'
 android {
     namespace 'com.afk.client'
     compileSdk 34
@@ -6,8 +8,8 @@ android {
         applicationId 'com.afk.client'
         minSdk 26
         targetSdk 34
-        versionCode (System.getenv('VERSION_CODE') ?: project.findProperty('versionCode') ?: '1').toInteger()
-        versionName (System.getenv('VERSION_NAME') ?: project.findProperty('versionName') ?: '0.1.0')
+        versionCode vcode
+        versionName vname
         ndk { abiFilters 'x86_64', 'arm64-v8a' }
         externalNativeBuild { cmake { cppFlags '-std=c++17'; arguments '-DANDROID_STL=c++_shared' } }
     }
