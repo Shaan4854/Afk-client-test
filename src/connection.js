@@ -333,6 +333,8 @@ async function connect() {
       state.flags.verifying = false;
       state.handles.verifyTimeout = null;
       logger.log('[Sonar] Verification window passed — resuming.');
+      // The 1.5-3 s start after login is skipped while verifying; without this anti-AFK/camera never started on servers that teleport on join.
+      if (state.getBot()) { features.startAntiAfk(); features.startCamera(); }
     }, humanDelay(2500, 4500));
   });
 
