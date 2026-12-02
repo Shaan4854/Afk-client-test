@@ -8,7 +8,7 @@ B = "/tmp/bg"
 ERR = "/tmp/bungee-client.err"
 def rd(p):
     return open(p, errors="ignore").read() if os.path.exists(p) else ""
-env = dict(os.environ, BOT_PREFIX="rs", JOIN_CMD="/server two", POS_LOG="0")
+env = dict(os.environ, BOT_PREFIX="rs", JOIN_CMD="/server two", POS_LOG="1")
 p = subprocess.Popen([BIN, "1", "127.0.0.1:25577"], stdout=subprocess.DEVNULL, stderr=open(ERR, "w"), env=env)
 time.sleep(40)
 alive = p.poll() is None
@@ -20,10 +20,14 @@ joined_lobby = "rs0 joined the game" in lobby
 joined_two = "rs0 joined the game" in two
 disc = [l for l in err.splitlines() if "disconnect" in l.lower()][-3:]
 v = dict(test="bungee-switch", joined_lobby=joined_lobby, joined_two=joined_two, client_alive_at_end=alive,
-         client_disconnect_lines=[l[:300] for l in disc], verdict="PASS" if joined_two and alive and not disc else "FAIL")
+         client_disconnect_lines=[l[:300] for l in disc], proxy_timeout=("read timed out" in proxy), verdict="PASS" if joined_two and alive and not disc and "read timed out" not in proxy else "FAIL")
 print(json.dumps(v), flush=True)
 print("--- proxy log tail ---"); print("\n".join(proxy.splitlines()[-25:]))
 print("--- lobby tail ---"); print("\n".join(lobby.splitlines()[-8:]))
 print("--- two tail ---"); print("\n".join(two.splitlines()[-8:]))
-print("--- client stderr tail ---"); print(err[-2500:])
+print("--- client stderr tail ---"); el=err.splitlines()
+print("client stderr lines:", len(el))
+print("\n".join(l[:240] for l in el[:6]))
+print("--- last 50 ---")
+print("\n".join(l[:240] for l in el[-50:]))
 sys.exit(0)
