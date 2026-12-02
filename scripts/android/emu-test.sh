@@ -30,7 +30,7 @@ sample() { # $1 = target bot count
   for i in $(seq 60); do conn=$(api localhost:3000/api/bots | jq '[.[]|select(.status.connected==true)]|length'); [ "$conn" -ge "$want" ] && break; sleep 3; done
   [ "$conn" -ge "$want" ] || { api localhost:3000/api/bots | jq -c '.[]|{id,state,connected:.status.connected}'; echo "only $conn of $want bots connected"; exit 1; }
   sleep 30
-  local pid=$(adb shell pidof $PKG | tr -d '\r' | awk '{print $1}')
+  local pid=$(adb shell pidof $PKG | tr -d "\r" | awk "{print \$1}")
   local pss=$(adb shell dumpsys meminfo $PKG | tr -d '\r' | awk '/TOTAL PSS:/{print int($3/1024); exit} /^ *TOTAL +[0-9]/{print int($2/1024); exit}')
   local rss=$(adb shell grep VmRSS /proc/$pid/status | tr -d '\r' | awk '{print int($2/1024)}')
   local t1=$(adb shell cat /proc/$pid/stat | tr -d '\r' | awk '{print $14+$15}'); sleep 20
