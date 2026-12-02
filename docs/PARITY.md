@@ -60,7 +60,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Per-bot proxy (SOCKS5) | PASS | PASS | F1: PROXY=ip:port per process; JoinOpts::proxy persists on reconnect; local stub proves traffic flows through it. HTTP CONNECT not supported by azalea 0.11.0 (SOCKS5 only) |
 | Discord webhook alerts | PASS | PASS | F2: joined/disconnected/parked/stop alerts, 1/s rate limit; CI uses a local receiver, real Discord delivery untestable (same as Node) |
 | Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
-| Inventory / equip / drop / craft / chests / trading | PASS | PASS | F6: equip hotbar slot, drop stack, 2x2 craft (logs -> planks), take-all from nearest chest, villager trading (1 emerald -> 3 bread via ServerboundInteract + SelectTrade) all PASS (run 46885803276) |
+| Inventory / equip / drop / craft / chests / trading | PASS | PASS | F6: equip hotbar slot, drop stack, 2x2 craft (logs -> planks), take-all from nearest chest, villager trading (1 emerald -> 3 bread via ServerboundInteract + SelectTrade) all PASS (run 46885803276). Flaky in CI: on head d888ba5 the same binary failed different rows on two attempts (goto/inventory/trading, then craft/trading; run 46914122177), so the movement job now retries each phase once and reports the first-try failures (`first_try_failed` in the summary line) |
 | Auto GUI join | PASS | PASS | F12: GUI_STEPS=name:X;slot:N; same test-only AfkTestKit plugin as Node (copied unchanged to rust-spike/testplugin); CI: click by name, by slot, missing item clicks nothing (run 46875209532) |
 | Macros engine | PASS | PASS (trigger subset) | F11 MACRO_FILE steps PASS (run 46869545357). F11b trigger macros PASS (run 46893378276): join, timer, chat, death triggers; set+{{var}}, if (health_below/food_below/var_equals/var_set, not), runMacro, repeat, jump, wait, chat. Not ported: look, goto, sneak, click, gui, waitChat, forEachPlayer, forEachItem, logout, reconnect, has_item, player_near, inventory_full |
 | Sonar gravity+vehicle checks | PASS | PASS (Sonar log: "rs0 has been verified successfully", run 46911947877, sonar-checks job) | Needed 6 vendored azalea fixes (relative teleport flags, ClientTickEnd, chunk applied before SectionBlocksUpdate, SetHeldSlot/Swing echo, boat/minecart riding packets, MoveVehicle onGround). Sonar kicks a freshly verified player once, the probe rejoins; rejoin result: see next run. Vehicle check is built into Sonar (no plugin). |
@@ -68,7 +68,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
 | Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
 | Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |
-| Move / look / goto pathfinding | PASS | PASS | F10: GOTO_REL via azalea pathfinder; CI: arrives within 6 blocks horizontally of the target and stays (nearest reachable point if the target is on unreachable terrain; errors seen 0.05-3.5) |
+| Move / look / goto pathfinding | PASS | PASS | F10: GOTO_REL via azalea pathfinder; CI: arrives within 6 blocks horizontally of the target and stays; flaky in CI, see the inventory row (nearest reachable point if the target is on unreachable terrain; errors seen 0.05-3.5) |
 | 3D viewer / minimap / tracers / schematic | PASS | N/A | Node-only rows |
 
 ## Measured numbers so far
