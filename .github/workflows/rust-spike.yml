@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master
-        with: { toolchain: nightly-2024-12-20, targets: aarch64-linux-android }
+        with: { toolchain: nightly-2024-12-20, targets: aarch64-linux-android,x86_64-linux-android }
       - uses: nttld/setup-ndk@v1
         id: ndk
         with: { ndk-version: r26d }
@@ -44,4 +44,39 @@ jobs:
         working-directory: rust-spike
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: cargo ndk -t arm64-v8a build --release 2>&1 | tail -60; ls -la target/aarch64-linux-android/release/azalea-spike
+        run: cargo ndk -t arm64-v8a -t x86_64 build --release 2>&1 | tail -60; ls -la target/aarch64-linux-android/release/azalea-spike target/x86_64-linux-android/release/azalea-spike
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike-android-x86_64
+          path: rust-spike/target/x86_64-linux-android/release/azalea-spike
+  android-emu:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: spike-android-x86_64
+          path: rust-spike/target/x86_64-linux-android/release
+      - name: Local Paper for the emulator (own server in the runner)
+        run: SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run bots in an emulator, measure 1 / 3 / 5
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash rust-spike/scripts/emu-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: emu-out, path: "emu-out/\n/tmp/mc/log.txt", if-no-files-found: warn }
