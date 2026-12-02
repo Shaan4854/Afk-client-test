@@ -31,6 +31,9 @@ const fifo = (c) => fs.writeFileSync('/tmp/mc/in.fifo', c + '\n', { flag: 'a' })
   console.log('tracers', JSON.stringify(await api('POST', `/bots/${bot.id}/inv/tracers`, { on: true }))); await sleep(4000); await shot('viewer-tracers');
   // zoom: scroll wheel on the orbit camera
   for (let i = 0; i < 8; i++) { await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 550, y: 280, deltaX: 0, deltaY: -300 }); await sleep(200); } await sleep(2000); await shot('viewer-zoom');
+  // free-fly camera: lift off the bot, look down at it, move sideways
+  console.log('freecam', JSON.stringify(await api('POST', `/bots/${bot.id}/inv/freecam`, { on: true, up: 10, forward: -3, pitch: -50 }))); await sleep(500);
+  console.log('freecam', JSON.stringify(await api('POST', `/bots/${bot.id}/inv/freecam`, { on: true, right: 4 }))); await sleep(4000); await shot('viewer-freecam');
   await cdp('Page.navigate', { url: base + '/' }); await sleep(1500);
   await cdp('Runtime.evaluate', { expression: `sessionStorage.setItem('tok', ${JSON.stringify(tok)}); location.reload()` }); await sleep(3000);
   await cdp('Runtime.evaluate', { expression: "document.querySelector('.bot').click(); document.querySelectorAll('details').forEach(d=>d.open=true); typeof mapGo==='function'&&mapGo();" }); await sleep(3000);

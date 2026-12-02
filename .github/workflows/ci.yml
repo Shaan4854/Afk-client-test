@@ -44,7 +44,9 @@ jobs:
       - name: Start local Paper with Sonar (map captcha always on, own server inside the runner)
         run: scripts/ci/start-sonar-paper.sh
       - name: The bot must park and wait for a human, never solve the captcha itself
-        run: MC_VERSION=1.21.4 V=1 node test/captcha-park.js | tee captcha-park.log
+        run: |
+          set -o pipefail
+          MC_VERSION=1.21.4 V=1 node test/captcha-park.js | tee captcha-park.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,4 +54,4 @@ jobs:
           path: captcha-park.log
       - name: Paper log tail
         if: always()
-        run: tail -40 /tmp/mc/log.txt || true
+        run: tail -40 /tmp/mc/log.txt; grep -c NoSuchMethod /tmp/mc/log.txt || true

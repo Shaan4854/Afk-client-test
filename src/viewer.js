@@ -11,9 +11,7 @@ async function attach(bot, cfg) {
       const pv = require('prismarine-viewer');
       if (!pv.supportedVersions.includes(bot.version)) { const m = `3D view does not support ${bot.version} (supported: ${pv.supportedVersions.filter((v) => v.startsWith('1.21')).join(', ')})`; logger.log('[View] ' + m); bus.emit('status', { viewerError: m, viewerPort: null }); return; }
       const port = await freePort();
-      const orig = http.Server.prototype.listen;
-      http.Server.prototype.listen = function (p, cb) { http.Server.prototype.listen = orig; return orig.call(this, p, '127.0.0.1', cb); }; // never expose the world view to the network
-      try { require('prismarine-viewer').mineflayer(bot, { port, firstPerson: !!cfg.firstPerson, viewDistance: 6 }); } finally { http.Server.prototype.listen = orig; }
+      require('./viewer-server')(bot, { port, firstPerson: !!cfg.firstPerson, viewDistance: 6 });
       logger.log(`[View] 3D view on http://127.0.0.1:${port}`);
       bus.emit('status', { viewerPort: port, viewerError: null });
       const stop = () => { try { bot.viewer && bot.viewer.close(); } catch {} bus.emit('status', { viewerPort: null }); };
@@ -34,4 +32,5 @@ function setTracers(bot, on) {
   }, 200);
   bot.once('end', () => clearInterval(bot.__tracerT)); return { ok: true, on: true };
 }
-module.exports = { attach, setTracers };
+const freecam = (bot, a) => { if (!bot.viewer || !bot.viewer.freecam) throw new Error('turn the 3D view on for this bot first'); return bot.viewer.freecam(a); };
+module.exports = { attach, setTracers, freecam };

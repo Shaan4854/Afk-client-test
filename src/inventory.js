@@ -119,6 +119,7 @@ async function rpc(op, a = {}) {
       if (a.button === 'right') { bot.activateItem(); return { ok: true }; } throw new Error('button must be left or right');
     }
     case 'tracers': { if (!bot.viewer) throw new Error('turn the 3D view on for this bot first (tracers are drawn in it)'); return require('./viewer').setTracers(bot, a.on !== false); }
+    case 'freecam': return require('./viewer').freecam(bot, a);
     case 'schematic': { const r = require('./schematic').build(bot, a); const { buf, ...meta } = r; return { ...meta, name: 'afk-export.schem', base64: buf.toString('base64') }; }
     case 'clickStop': require('./clicker').stop(); return { ok: true };
     case 'clickStatus': return require('./clicker').status();

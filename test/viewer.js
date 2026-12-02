@@ -18,5 +18,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const tr = async (on) => (await call('POST', `/bots/${bot.id}/inv/tracers`, { on })).status;
   assert.equal(await tr(true), 200); await sleep(1500); assert.equal(await tr(false), 200); assert.equal(await tr(true), 200); assert.equal(await tr(false), 200);
   console.log('[PASS] tracers toggle on and off with the 3D view running');
+  // free-fly camera: a real socket.io client (the same protocol the page uses) must receive camera position packets that follow our moves
+  const { io } = require('socket.io-client'); const sock = io(`http://127.0.0.1:${ses.status.viewerPort}`, { path: '/socket.io', transports: ['websocket'] }); const pk = [];
+  sock.on('position', (p) => pk.push(p)); for (let i = 0; i < 20 && !sock.connected; i++) await sleep(250); assert(sock.connected, 'viewer socket did not connect');
+  const fc = async (a) => (await call('POST', `/bots/${bot.id}/inv/freecam`, a)); const f0 = (await fc({ on: true })).body; assert.equal(f0.on, true);
+  const f1 = (await fc({ on: true, forward: 5, up: 3, yaw: 90, pitch: -20 })).body; await sleep(800);
+  assert(Math.abs(f1.y - f0.y - 3) < 0.01, 'up did not move the camera'); assert(Math.hypot(f1.x - f0.x, f1.z - f0.z) > 4.9, 'forward did not move the camera'); assert(Math.abs(f1.yaw - f0.yaw - 90) < 0.2);
+  const last = pk[pk.length - 1]; assert(last && last.pitch !== undefined && Math.abs(last.pos.y - f1.y) < 0.01, 'client got no camera packet: ' + JSON.stringify(last));
+  assert.equal((await fc({ on: true, forward: 'x' })).status, 200); assert.equal((await fc({ on: false })).body.on, false);
+  sock.close(); console.log(`[PASS] free-fly camera: moved ${Math.hypot(f1.x - f0.x, f1.z - f0.z).toFixed(1)} blocks, up 3, turned 90 degrees, and the 3D page's socket received the camera packets`);
   await call('POST', `/bots/${bot.id}/stop`); process.exit(0);
 })().catch((e) => { console.log('[FAIL]', e.message); process.exit(1); });
