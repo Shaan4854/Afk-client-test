@@ -19,7 +19,7 @@ jobs:
       - name: Start local Paper 1.21.4 (own server inside the runner)
         run: bash rust-spike/scripts/start-paper.sh
       - name: Measure 1/5/10/20 bots
-        run: python3 rust-spike/scripts/measure.py rust-spike/target/release/azalea-spike | tee results.jsonl
+        run: set -o pipefail; python3 rust-spike/scripts/measure.py rust-spike/target/release/azalea-spike | tee results.jsonl
       - name: Binary size and runner info
         if: always()
         run: |
@@ -39,7 +39,7 @@ jobs:
       - uses: nttld/setup-ndk@v1
         id: ndk
         with: { ndk-version: r26d }
-      - run: cargo install cargo-ndk --locked
+      - run: rustup toolchain install stable --profile minimal && cargo +stable install cargo-ndk --locked
       - name: Cross-compile for Android arm64
         working-directory: rust-spike
         env:

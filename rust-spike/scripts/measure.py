@@ -13,7 +13,7 @@ def rss(pid):
         if l.startswith("VmRSS"): return int(l.split()[1]) / 1024
 res = []
 for n in [1, 5, 10, 20]:
-    subprocess.run("pkill -f azalea-spike || true", shell=True); time.sleep(3)
+    subprocess.run("pkill -x azalea-spike || true", shell=True); time.sleep(3)
     base = joined()
     p = subprocess.Popen([BIN, str(n)], stdout=subprocess.DEVNULL, stderr=open(f"/tmp/spike-{n}.err", "w"))
     t0 = time.time()
