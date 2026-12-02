@@ -31,3 +31,25 @@ jobs:
       - name: Paper log tail
         if: always()
         run: tail -50 /tmp/mc/log.txt || true
+  sonar-captcha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Start local Paper with Sonar (map captcha always on, own server inside the runner)
+        run: scripts/ci/start-sonar-paper.sh
+      - name: The bot must park and wait for a human, never solve the captcha itself
+        run: MC_VERSION=1.21.4 V=1 node test/captcha-park.js | tee captcha-park.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonar-out
+          path: captcha-park.log
+      - name: Paper log tail
+        if: always()
+        run: tail -40 /tmp/mc/log.txt || true
