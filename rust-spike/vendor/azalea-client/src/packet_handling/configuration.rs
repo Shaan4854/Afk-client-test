@@ -41,7 +41,11 @@ pub fn send_packet_events(
         let packets_lock = raw_conn.incoming_packet_queue();
         let mut packets = packets_lock.lock();
         if !packets.is_empty() {
+            // Instinct patch: stop after FinishConfiguration and keep the rest
+            // queued, they are game packets (Login of the new server).
+            let mut consumed = 0usize;
             for raw_packet in packets.iter() {
+                consumed += 1;
                 let packet = match deserialize_packet::<ClientboundConfigPacket>(&mut Cursor::new(
                     raw_packet,
                 )) {
@@ -52,13 +56,16 @@ pub fn send_packet_events(
                         continue;
                     }
                 };
+                let finished = matches!(packet, ClientboundConfigPacket::FinishConfiguration(_));
                 packet_events.send(ConfigurationEvent {
                     entity: player_entity,
                     packet,
                 });
+                if finished {
+                    break;
+                }
             }
-            // clear the packets right after we read them
-            packets.clear();
+            packets.drain(..consumed);
         }
     }
 }

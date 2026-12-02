@@ -148,7 +148,10 @@ pub struct InstanceLoadedEvent {
 }
 
 pub fn send_packet_events(
-    query: Query<(Entity, &RawConnection), With<LocalEntity>>,
+    // Instinct patch: Without<InConfigurationState>. During a server switch
+    // (BungeeCord) both readers shared one queue and the game reader could eat
+    // the configuration packets.
+    query: Query<(Entity, &RawConnection), (With<LocalEntity>, Without<crate::client::InConfigurationState>)>,
     mut packet_events: ResMut<Events<PacketEvent>>,
 ) {
     // we manually clear and send the events at the beginning of each update
