@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
                     slotItems.put(it.getInt("i"), it);
                 }
             }
-            int cell = Math.max(72, getResources().getDisplayMetrics().widthPixels / 9 - 8);
+            int cell = Math.min(72, Math.max(40, (getResources().getDisplayMetrics().widthPixels - 64) / 9));
             for (int i = 0; i < total; i++) {
                 JSONObject it = slotItems.get(i);
                 TextView tv = new TextView(this);
