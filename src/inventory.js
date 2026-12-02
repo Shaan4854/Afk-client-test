@@ -105,6 +105,21 @@ async function rpc(op, a = {}) {
       return { radius: R, center: { x: c.x, y: c.y, z: c.z }, yaw: +(bot.entity.yaw * 180 / Math.PI).toFixed(1), rows, entities: ents };
     }
     case 'clickStart': return require('./clicker').start(a.button, a.cps);
+    case 'control': { // hold-to-drive (WASD). A failsafe releases every key 2 s after the last command, so a dropped browser tab never leaves the bot running.
+      const KEYS = ['forward', 'back', 'left', 'right', 'jump', 'sprint', 'sneak']; if (!KEYS.includes(a.key)) throw new Error('key must be one of ' + KEYS.join(', '));
+      bot.setControlState(a.key, a.on !== false); clearTimeout(bot.__ctlDog); bot.__ctlDog = setTimeout(() => { for (const k of KEYS) { try { bot.setControlState(k, false); } catch {} } }, 2000);
+      return { ok: true, key: a.key, on: a.on !== false };
+    }
+    case 'lookDelta': { // mouse look: degrees to turn right (dx) and down (dy)
+      const dx = Number(a.dx), dy = Number(a.dy); if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx) > 360 || Math.abs(dy) > 180) throw new Error('dx (-360..360) and dy (-180..180) in degrees');
+      const yaw = bot.entity.yaw - dx * Math.PI / 180, pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, bot.entity.pitch - dy * Math.PI / 180)); await bot.look(yaw, pitch, true); return { ok: true, yaw: +(yaw * 180 / Math.PI).toFixed(1), pitch: +(pitch * 180 / Math.PI).toFixed(1) };
+    }
+    case 'mouse': { // one click at the crosshair: left attacks the entity in front (else swings), right uses the held item
+      if (a.button === 'left') { const e = bot.entityAtCursor && bot.entityAtCursor(3.5); if (e) { bot.attack(e); return { ok: true, hit: e.name || e.type }; } bot.swingArm('right'); return { ok: true, hit: null }; }
+      if (a.button === 'right') { bot.activateItem(); return { ok: true }; } throw new Error('button must be left or right');
+    }
+    case 'tracers': { if (!bot.viewer) throw new Error('turn the 3D view on for this bot first (tracers are drawn in it)'); return require('./viewer').setTracers(bot, a.on !== false); }
+    case 'schematic': { const r = require('./schematic').build(bot, a); const { buf, ...meta } = r; return { ...meta, name: 'afk-export.schem', base64: buf.toString('base64') }; }
     case 'clickStop': require('./clicker').stop(); return { ok: true };
     case 'clickStatus': return require('./clicker').status();
     default: throw new Error('unknown op');

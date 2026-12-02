@@ -30,3 +30,13 @@ Rules: Java 1.21+ only. Test on the owner's own local server only. No auto captc
 - [ ] Tests get written via Gemini using the owner's Google account in the browser. Parent arranges this. Do not start it before the build is finished.
 
 Note: stop condition 'log out if hit' triggers on ANY health loss (fall, fire, suffocation too), by design: an AFK bot that is losing health is in danger.
+
+## Update (remaining features, built and tested)
+- 3D view: orbit camera around the bot with scroll-wheel zoom and drag to rotate (prismarine-viewer's own controls, shown in CI screenshots viewer-3d, viewer-zoom). This is NOT a free-fly freecam: the camera always orbits the bot.
+- Tracers: lines from the bot to players (yellow) and mobs (orange) within 48 blocks, drawn in the 3D view. Toggle in the dashboard or POST /inv/tracers {on}. Needs the 3D view on.
+- WASD drive: POST /inv/control {key,on} (hold-to-drive, 2 s failsafe release). Dashboard buttons and keyboard W A S D, Space, Shift.
+- Mouse play: POST /inv/lookDelta {dx,dy} (turn) and /inv/mouse {button} (click at the crosshair). Dashboard mouse pad: drag to turn, click, right-click. Not a pointer-locked FPS view: it is a pad next to the 3D view.
+- Schematic export: POST /inv/schematic {x1..z2} returns a Sponge v2 .schem (max 100k blocks, loaded chunks only, block entities such as chest contents are not exported). Round trip tested.
+- Community macro sharing: share codes (afkmacro1:...) plus a library folder community-macros/ filled by pull request. There is NO hosted community server and no download from the internet. Every import is re-validated.
+- Spawner-farm macros: 2 more official macros (grinder, loot sell). They are generic macros; no real spawner was tested (vanilla test server), the attack click path is tested on a live mob.
+- Autoclicker/mouse left click hit a live mob: verified (mouse test).

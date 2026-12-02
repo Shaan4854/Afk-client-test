@@ -1,0 +1,1 @@
+{ "label": "Anti-AFK: jump and look around every 30 s", "author": "example", "macro": { "name": "Anti AFK wiggle", "trigger": { "type": "timer", "everySec": 30 }, "steps": [ { "type": "jump" }, { "type": "look", "x": 1, "y": 0, "z": 0 }, { "type": "wait", "sec": 1 }, { "type": "look", "x": -1, "y": 0, "z": 0 } ] } }

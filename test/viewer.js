@@ -15,5 +15,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const nonLoop = Object.values(os.networkInterfaces()).flat().find((i) => i && !i.internal && i.family === 'IPv4');
   if (nonLoop) { let reached = true; try { await fetch(`http://${nonLoop.address}:${ses.status.viewerPort}/`, { signal: AbortSignal.timeout(2000) }); } catch { reached = false; } assert(!reached, 'viewer reachable from the network'); }
   console.log('[PASS] 3D viewer page served on 127.0.0.1:' + ses.status.viewerPort + ' (loopback only)');
+  const tr = async (on) => (await call('POST', `/bots/${bot.id}/inv/tracers`, { on })).status;
+  assert.equal(await tr(true), 200); await sleep(1500); assert.equal(await tr(false), 200); assert.equal(await tr(true), 200); assert.equal(await tr(false), 200);
+  console.log('[PASS] tracers toggle on and off with the 3D view running');
   await call('POST', `/bots/${bot.id}/stop`); process.exit(0);
 })().catch((e) => { console.log('[FAIL]', e.message); process.exit(1); });

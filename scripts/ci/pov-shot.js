@@ -25,6 +25,12 @@ const fifo = (c) => fs.writeFileSync('/tmp/mc/in.fifo', c + '\n', { flag: 'a' })
   const d = await cdp('Runtime.evaluate', { expression: "JSON.stringify({gl:!!document.createElement('canvas').getContext('webgl'),canvases:document.querySelectorAll('canvas').length})", returnByValue: true });
   console.log('viewer diag', JSON.stringify(d.result && d.result.value));
   const ok = await shot('viewer-3d');
+  // tracers: spawn frozen mobs around the bot, switch tracers on, shoot again
+  for (const d of ['^3 ^ ^4', '^-4 ^ ^6', '^6 ^ ^-3']) fifo(`execute at PovCI run summon zombie ${d.replace(/\^/g, '^')} {NoAI:1b,Silent:1b,PersistenceRequired:1b}`);
+  fifo('execute at PovCI run summon villager ^ ^ ^8 {NoAI:1b}'); await sleep(1500);
+  console.log('tracers', JSON.stringify(await api('POST', `/bots/${bot.id}/inv/tracers`, { on: true }))); await sleep(4000); await shot('viewer-tracers');
+  // zoom: scroll wheel on the orbit camera
+  for (let i = 0; i < 8; i++) { await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 550, y: 280, deltaX: 0, deltaY: -300 }); await sleep(200); } await sleep(2000); await shot('viewer-zoom');
   await cdp('Page.navigate', { url: base + '/' }); await sleep(1500);
   await cdp('Runtime.evaluate', { expression: `sessionStorage.setItem('tok', ${JSON.stringify(tok)}); location.reload()` }); await sleep(3000);
   await cdp('Runtime.evaluate', { expression: "document.querySelector('.bot').click(); document.querySelectorAll('details').forEach(d=>d.open=true); typeof mapGo==='function'&&mapGo();" }); await sleep(3000);
