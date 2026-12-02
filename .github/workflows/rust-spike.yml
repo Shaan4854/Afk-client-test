@@ -182,3 +182,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: movement-out, path: "movement.jsonl\n/tmp/mv-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
+  gui-join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -20
+      - name: Start Paper once to unpack it, build the test plugin, restart with it
+        run: |
+          bash rust-spike/scripts/start-paper.sh
+          pkill -f paper.jar || true
+          sleep 5
+          bash rust-spike/scripts/build-plugin.sh
+          rm -f /tmp/mc/log.txt
+          bash rust-spike/scripts/start-paper.sh
+          grep -c AfkTestKit /tmp/mc/log.txt || true
+      - name: F12 auto GUI join
+        run: set -o pipefail; python3 rust-spike/scripts/gui-test.py rust-spike/target/release/azalea-spike | tee gui.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: gui-out, path: "gui.jsonl\n/tmp/gui-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }

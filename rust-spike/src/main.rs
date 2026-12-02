@@ -23,6 +23,8 @@
 //   SPAM_SECS      spam interval seconds, fixed ("5") or random range ("2-5")
 //   CHAT_LOG_DIR   directory for per-bot chat history files (F8, 5000 lines max)
 //   GOTO_REL=dx,dy,dz  pathfind to spawn-position + offset after joining (F10)
+//   GUI_STEPS="name:Survival;slot:13"  auto GUI join (F12): per step wait for a menu, click the
+//                  slot, or the first slot whose item debug text contains the name
 //   MACRO_FILE=path  JSON array of steps run once after spawn (F11): {"chat":"text"},
 //                  {"wait_ms":n}, {"equip":slot}, {"goto_rel":[dx,dy,dz]}, {"repeat":n,"steps":[...]}
 //   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
@@ -189,6 +191,52 @@ async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
         }
         bot.chat(&messages[i % messages.len()]);
         i += 1;
+    }
+}
+
+/// Auto GUI join (F12): for each step wait up to 20 s for a server menu to
+/// open, then click by slot ("slot:13") or by item name ("name:Survival",
+/// matched against the item's debug text, which includes its custom name).
+async fn gui_join(bot: Client, spec: String) {
+    for step in spec.split(';').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        let mut handle = None;
+        for _ in 0..40 {
+            if let Some(h) = bot.get_open_container() {
+                handle = Some(h);
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+        let Some(h) = handle else {
+            eprintln!("gui: no menu opened for step {step}");
+            return;
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+        let contents = h.contents().unwrap_or_default();
+        let slot: Option<u16> = if let Some(n) = step.strip_prefix("slot:") {
+            n.trim().parse().ok()
+        } else if let Some(name) = step.strip_prefix("name:") {
+            contents
+                .iter()
+                .position(|s| {
+                    matches!(s, azalea::inventory::ItemStack::Present(_))
+                        && format!("{s:?}").contains(name.trim())
+                })
+                .map(|i| i as u16)
+        } else {
+            None
+        };
+        match slot {
+            Some(sl) => {
+                h.click(azalea::inventory::operations::PickupClick::Left { slot: Some(sl) });
+                eprintln!("gui: clicked slot {sl} ({step})");
+            }
+            None => {
+                eprintln!("gui: step {step} not found");
+                return;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
     }
 }
 
@@ -472,6 +520,9 @@ async fn on_spawned(bot: Client) {
                 p.z as i32,
             )));
         }
+    }
+    if let Ok(spec) = std::env::var("GUI_STEPS") {
+        tokio::spawn(gui_join(bot.clone(), spec));
     }
     if let Ok(path) = std::env::var("MACRO_FILE") {
         tokio::spawn(macro_run(bot.clone(), path));

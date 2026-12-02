@@ -1,0 +1,11 @@
+name: AfkTestKit
+version: 1.0
+main: afktest.AfkTestKit
+api-version: "1.21"
+commands:
+  sell:
+    description: Test economy command, removes cobblestone from the inventory
+    usage: /sell [all]
+  menu:
+    description: Open the test server selector
+    usage: /menu
