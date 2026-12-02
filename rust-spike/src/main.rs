@@ -929,6 +929,13 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
                 }
             }
         }
+        Event::Packet(pkt) => {
+            if std::env::var("POS_LOG").ok().as_deref() == Some("1") {
+                let d = format!("{:?}", pkt);
+                let d: String = d.chars().take(260).collect();
+                eprintln!("pkt: {d}");
+            }
+        }
         Event::AddPlayer(p) => {
             let name = p.profile.name.clone();
             let ours = OWN_NAMES.get().map(|s| s.contains(&name)).unwrap_or(false);

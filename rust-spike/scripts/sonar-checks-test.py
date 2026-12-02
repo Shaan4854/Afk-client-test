@@ -27,5 +27,7 @@ print(json.dumps(dict(test="sonar-gravity-vehicle", joined_real_server=joined, c
 import re
 pos=[l for l in err.splitlines() if l.startswith("pos:")]
 print("client pos samples:", len(pos), "first:", pos[:6], "last:", pos[-3:])
+pk=[l for l in err.splitlines() if l.startswith("pkt:")]
+print("PKTS", len(pk)); print("\n".join(pk[:60]))
 print("sonar xyz debug lines:", [l[-120:] for l in log.splitlines() if "rs0" in l][:12])
 sys.exit(0)
