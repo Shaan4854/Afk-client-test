@@ -54,7 +54,8 @@ if not f9:
 # Phase C: F6 inventory - equip hotbar slot, drop a stack, take a chest.
 console("clear rs0")
 p = run_client({"INV_EQUIP": "3", "INV_DROP_SLOT": "36", "CHEST_TAKE": "1", "INV_DELAY": "14"}, err_path="/tmp/mv-inv.err")
-time.sleep(6)
+wait_join()
+time.sleep(3)
 console("item replace entity rs0 hotbar.0 with diamond 5")
 console("execute at rs0 run setblock ~1 ~ ~ chest")
 time.sleep(1)
@@ -107,7 +108,8 @@ if not f11:
 # Phase E: F6 2x2 craft - oak logs in hotbar.0 become planks via the crafting grid.
 console("clear rs0")
 p = run_client({"INV_CRAFT": "1", "INV_DELAY": "12"}, err_path="/tmp/mv-craft.err")
-time.sleep(6)
+wait_join()
+time.sleep(3)
 console("item replace entity rs0 hotbar.0 with oak_log 4")
 for _ in range(30):
     time.sleep(1)
@@ -123,7 +125,8 @@ if not planks:
 # Phase F: F6 villager trading - 1 emerald buys 3 bread from a NoAI villager.
 console("clear rs0")
 p = run_client({"VILLAGER_TRADE": "0", "INV_DELAY": "12"}, err_path="/tmp/mv-trade.err")
-time.sleep(6)
+wait_join()
+time.sleep(3)
 console("execute at rs0 run summon villager ~1 ~ ~ {NoAI:1b,Offers:{Recipes:[{buy:{id:\"minecraft:emerald\",count:1},sell:{id:\"minecraft:bread\",count:3},maxUses:9999}]}}")
 console("item replace entity rs0 hotbar.0 with emerald 5")
 for _ in range(30):

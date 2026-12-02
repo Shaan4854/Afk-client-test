@@ -29,7 +29,23 @@ def read(path):
         return f.read()
 
 
+LOGPOS = 0
+
+
+def wait_join(name="rs0", timeout=60):
+    """Block until the server logged '<name> joined the game' after the last run_client
+    (a loaded CI runner can take much longer than a fixed sleep)."""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if re.search(re.escape(name) + r" joined the game", read(SERVER_LOG)[LOGPOS:]):
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def run_client(env_extra, bots=1, prefix="rs", err_path="/tmp/mv-client.err"):
+    global LOGPOS
+    LOGPOS = len(read(SERVER_LOG))
     env = dict(os.environ, BOT_PREFIX=prefix, **env_extra)
     return subprocess.Popen(
         [BINARY, str(bots), "127.0.0.1"], env=env,
