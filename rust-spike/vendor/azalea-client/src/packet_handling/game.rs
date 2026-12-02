@@ -290,14 +290,23 @@ pub fn process_packet_events(ecs: &mut World) {
                         Some(player_entity),
                     );
                     {
-                        let new_registries = &mut weak_instance.write().registries;
-                        // add the registries from this instance to the weak instance
-                        for (registry_name, registry) in
-                            &instance_holder.instance.read().registries.map
-                        {
-                            new_registries
+                        // Instinct patch: when we switch servers (BungeeCord) and the new
+                        // world has the same name, the container gives back the Arc we
+                        // already hold. Locking it for write and read at once deadlocked
+                        // the whole client. Copy the registries first and skip same-Arc.
+                        if !Arc::ptr_eq(&weak_instance, &instance_holder.instance) {
+                            let regs: Vec<_> = instance_holder
+                                .instance
+                                .read()
+                                .registries
                                 .map
-                                .insert(registry_name.clone(), registry.clone());
+                                .iter()
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect();
+                            let mut w = weak_instance.write();
+                            for (registry_name, registry) in regs {
+                                w.registries.map.insert(registry_name, registry);
+                            }
                         }
                     }
                     instance_holder.instance = weak_instance;

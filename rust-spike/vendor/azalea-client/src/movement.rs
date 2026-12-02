@@ -361,6 +361,7 @@ pub fn send_riding(
                 packet: ServerboundMoveVehicle {
                     pos: Vec3::new(px, py, pz),
                     look_direction: *direction,
+                    on_ground: false,
                 }
                 .into_variant(),
             });
