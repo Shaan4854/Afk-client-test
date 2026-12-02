@@ -110,15 +110,21 @@ def e_autoaim():
     console("kill @e[type=!player]")
 
     def spawn():
-        time.sleep(9)
-        # behind the bot (default yaw faces +z); the macro never looks
+        # wait for the bot to actually join, then spawn behind it (default yaw faces +z);
+        # a fixed sleep raced slow joins on loaded runners
+        t0 = time.time()
+        while time.time() - t0 < 40:
+            if "Cmp0 joined the game" in read(LOG):
+                break
+            time.sleep(1)
+        time.sleep(1)
         console("execute at Cmp0 run summon zombie ~ ~ ~-2.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"cz\"]}")
         time.sleep(1)
         console("data get entity @e[tag=cz,limit=1] Health")
-    base, err = run_macro([{"type": "wait", "sec": 12},
+    base, err = run_macro([{"type": "wait", "sec": 18},
                            {"type": "click", "button": "left"},
                            {"type": "wait", "sec": 1},
-                           {"type": "click", "button": "left"}], "e", wait=22, extra=spawn)
+                           {"type": "click", "button": "left"}], "e", wait=28, extra=spawn)
     console("data get entity @e[tag=cz,limit=1] Health")
     time.sleep(2)
     hs = re.findall(r"entity data: (\d+\.?\d*)f", read(LOG)[base:])
