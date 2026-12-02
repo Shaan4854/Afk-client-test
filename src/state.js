@@ -34,6 +34,9 @@ const flags = {
   eating:             false,
   attackActive:       false,
   verifying:          false,
+  joinSent:           false,
+  captchaPrompt:      false,
+  stopped:            false,
 };
 
 // ─── Per-connection timer / listener handles ───────────────────────────────
@@ -55,7 +58,7 @@ function getConfig()    { return CONFIG; }
 // CONFIG directly — CONFIG.password would otherwise be readable in the
 // browser's network tab.
 function publicConfig() {
-  const { password, ...safe } = CONFIG;
+  const { password, proxy, ...safe } = CONFIG;
   return safe;
 }
 
@@ -89,6 +92,8 @@ function resetConnectionFlags() {
   flags.eating       = false;
   flags.attackActive = false;
   flags.verifying    = false;
+  flags.joinSent     = false;
+  flags.captchaPrompt = false;
 }
 
 // Snapshot of live player telemetry for the GUI stats panel / .stats command.
