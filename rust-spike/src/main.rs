@@ -694,9 +694,31 @@ fn tmacro_steps<'a>(
                         sprint: false,
                     });
                     eprintln!("tmacro: sneak {on} (packet write ok: {})", r.is_ok());
+                    static SNEAKING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+                    let set = SNEAKING.get_or_init(|| Mutex::new(HashSet::new()));
                     if on {
-                        // keep the shift state alive for the next ticks like a held key
-                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                        // hold the key: resend the shift state every 100 ms until sneak off
+                        let fresh = set.lock().unwrap().insert(bot.profile.name.clone());
+                        if fresh {
+                            let b = bot.clone();
+                            tokio::spawn(async move {
+                                use azalea::protocol::packets::game::s_player_input::ServerboundPlayerInput;
+                                while SNEAKING.get().unwrap().lock().unwrap().contains(&b.profile.name) {
+                                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                                    let _ = b.write_packet(ServerboundPlayerInput {
+                                        forward: false,
+                                        backward: false,
+                                        left: false,
+                                        right: false,
+                                        jump: false,
+                                        shift: true,
+                                        sprint: false,
+                                    });
+                                }
+                            });
+                        }
+                    } else {
+                        set.lock().unwrap().remove(&bot.profile.name);
                     }
                 }
                 "click" => {
