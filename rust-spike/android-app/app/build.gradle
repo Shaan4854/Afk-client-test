@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+def vcode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+
+android {
+    namespace 'gg.afk.rust'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'gg.afk.rust'
+        minSdk 26
+        targetSdk 34
+        versionCode vcode
+        versionName "0.1.${vcode}"
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        release {
+            // One persistent key from CI secrets (RUST_KEYSTORE_B64 etc). Never in the repo.
+            if (System.getenv('KS_PATH')) {
+                storeFile file(System.getenv('KS_PATH'))
+                storePassword System.getenv('KS_PASS')
+                keyAlias System.getenv('KS_ALIAS')
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    packaging { jniLibs { useLegacyPackaging true } }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}

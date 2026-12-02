@@ -53,6 +53,12 @@ jobs:
         with:
           name: spike-android-x86_64
           path: rust-spike/target/x86_64-linux-android/release/azalea-spike
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike-android-bins
+          path: |
+            rust-spike/target/aarch64-linux-android/release/azalea-spike
+            rust-spike/target/x86_64-linux-android/release/azalea-spike
   android-emu:
     needs: android
     runs-on: ubuntu-latest
@@ -268,6 +274,97 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: compass-out, path: "compass.jsonl\n/tmp/cmp-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
+  apk:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - uses: actions/download-artifact@v4
+        with: { name: spike-android-bins, path: bins }
+      - name: Put the Rust binary into the app as libazalea_spike.so
+        run: |
+          ls -R bins | head -20
+          cp bins/aarch64-linux-android/release/azalea-spike rust-spike/android-app/app/src/main/jniLibs/arm64-v8a/libazalea_spike.so
+          cp bins/x86_64-linux-android/release/azalea-spike rust-spike/android-app/app/src/main/jniLibs/x86_64/libazalea_spike.so
+      - name: Build the signed RELEASE apk (persistent key from secrets, versionCode = run number)
+        working-directory: rust-spike/android-app
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          RUST_KEYSTORE_B64: ${{ secrets.RUST_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.RUST_KS_PASS }}
+          KS_ALIAS: ${{ secrets.RUST_KEY_ALIAS }}
+        run: |
+          test -n "$RUST_KEYSTORE_B64" || { echo "RUST_KEYSTORE_B64 secret missing"; exit 1; }
+          echo "$RUST_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rust-release.p12"
+          export KS_PATH="$RUNNER_TEMP/rust-release.p12"
+          gradle --no-daemon -q assembleRelease 2>&1 | tail -40
+          mkdir -p ../../apk-out
+          cp app/build/outputs/apk/release/app-release.apk ../../apk-out/afk-rust.apk
+          echo "$VERSION_CODE" > ../../apk-out/version-code.txt
+          rm -f "$RUNNER_TEMP/rust-release.p12"
+      - name: Verify signature, no debug signing, same key as before
+        run: |
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort | tail -1)
+          $AS verify --verbose --print-certs apk-out/afk-rust.apk | tee apk-out/apksigner.txt
+          FP=$($AS verify --print-certs apk-out/afk-rust.apk | grep -i "SHA-256 digest" | head -1 | awk '{print $NF}')
+          echo "cert sha256: $FP"
+          echo "$FP" > apk-out/cert-sha256.txt
+          if grep -qi "Android Debug" apk-out/apksigner.txt; then echo "debug-signed!"; exit 1; fi
+          if [ -f rust-spike/android-app/CERT_SHA256.txt ]; then
+            test "$FP" = "$(cat rust-spike/android-app/CERT_SHA256.txt)" && echo "cert matches the committed fingerprint" || { echo "SIGNING KEY CHANGED"; exit 1; }
+          fi
+          unzip -l apk-out/afk-rust.apk | grep -E "libazalea_spike|AndroidManifest"
+          ls -la apk-out
+      - uses: actions/upload-artifact@v4
+        with: { name: rust-apk, path: "apk-out/afk-rust.apk\napk-out/version-code.txt\napk-out/apksigner.txt\napk-out/cert-sha256.txt" }
+  apk-emu:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: rust-apk, path: apk-in }
+      - name: Local Paper for the emulator (own server in the runner)
+        run: SERVER_IP=0.0.0.0 bash rust-spike/scripts/start-paper.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install the release apk, run a bot through the app, test the updater
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash rust-spike/scripts/apk-emu-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: apk-emu-out, path: "apk-out/", if-no-files-found: warn }
+  release:
+    needs: [apk, apk-emu]
+    if: contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: rust-apk, path: rel }
+      - name: Publish GitHub Release rust-v<versionCode> (the app updater reads this)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(cat rel/version-code.txt)
+          gh release create "rust-v$V" rel/afk-rust.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "AFK Client (Rust) v0.1.$V" --notes "Signed release APK. Cert SHA-256: $(cat rel/cert-sha256.txt)"
   gui-join:
     runs-on: ubuntu-latest
     timeout-minutes: 20
