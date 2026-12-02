@@ -11,6 +11,10 @@ jq '{name:"afk-android",version:.version,private:true,dependencies:(.dependencie
 cat > $OUT/src/viewer.js <<'JS'
 module.exports = { attach() {}, freecam() { throw new Error('3D view is not available in the Android app'); } };
 JS
+MD=$OUT/node_modules/minecraft-data/minecraft-data/data
+# Bedrock data is not used (Java only); minecraft-data shares files across old versions, so the pc versions stay
+for d in $MD/bedrock/*; do [ "$(basename $d)" = common ] || rm -rf "$d"; done
+find $OUT/node_modules/sql.js/dist -type f ! -name 'sql-wasm.js' ! -name 'sql-wasm.wasm' -delete
 rm -rf $OUT/node_modules/.cache $OUT/data/*.db $OUT/data/admin-token $OUT/data/secret.key
 find $OUT -name "*.md" -type f -delete
 mkdir -p android/app/src/main/assets
