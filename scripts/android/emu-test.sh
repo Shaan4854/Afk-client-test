@@ -16,7 +16,6 @@ TOK=$(adb shell run-as $PKG cat shared_prefs/afk.xml | tr -d '\r' | sed -n 's/.*
 [ -n "$TOK" ] || { echo "no token"; exit 1; }
 api() { curl -fsS -H "x-admin-token: $TOK" -H 'content-type: application/json' "$@"; }
 sleep 5; adb exec-out screencap -p > $OUT/01-dashboard-empty.png
-echo "Node in the app: $(adb shell run-as $PKG sh -c 'cat /proc/version' | head -c 60 | tr -d '\r')" >> $OUT/metrics.md
 echo "| bots | connected | app PSS MB | app RSS MB | CPU % of one core (20 s) |" >> $OUT/metrics.md; echo "|---|---|---|---|---|" >> $OUT/metrics.md
 made=0
 sample() { # $1 = target bot count
