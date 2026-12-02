@@ -20,22 +20,26 @@ jobs:
         run: bash rust-spike/scripts/start-paper.sh
       - name: Measure 1/5/10/20 bots
         run: set -o pipefail; python3 rust-spike/scripts/measure.py rust-spike/target/release/azalea-spike | tee results.jsonl
+      - name: B4 anti-AFK movement
+        run: set -o pipefail; python3 rust-spike/scripts/antiafk-test.py rust-spike/target/release/azalea-spike | tee antiafk.jsonl
+      - name: B3 auto-reconnect (kills and restarts Paper)
+        run: set -o pipefail; python3 rust-spike/scripts/reconnect-test.py rust-spike/target/release/azalea-spike 3 | tee reconnect.jsonl
       - name: Binary size and runner info
         if: always()
         run: |
           ls -la rust-spike/target/release/azalea-spike; nproc; free -m
-          grep -c "joined the game" /tmp/mc/log.txt; grep "hello from rust" /tmp/mc/log.txt | head -3
-          tail -5 /tmp/spike-*.err
+          grep -c "joined the game" /tmp/mc/log.txt || true; grep "hello from rust" /tmp/mc/log.txt | head -3 || true
+          tail -5 /tmp/spike-*.err || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: spike-out, path: "results.jsonl\n/tmp/results.json\n/tmp/mc/log.txt\n/tmp/spike-*.err" }
+        with: { name: spike-out, path: "results.jsonl\nantiafk.jsonl\nreconnect.jsonl\n/tmp/results.json\n/tmp/mc/log.txt\n/tmp/spike-*.err" }
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master
-        with: { toolchain: nightly-2024-12-20, targets: aarch64-linux-android,x86_64-linux-android }
+        with: { toolchain: nightly-2024-12-20, targets: "aarch64-linux-android,x86_64-linux-android" }
       - uses: nttld/setup-ndk@v1
         id: ndk
         with: { ndk-version: r26d }

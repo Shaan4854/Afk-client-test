@@ -1,4 +1,8 @@
-// Spike: N azalea bots in one process (swarm) join a local offline Paper, say hello, then idle.
+// N azalea bots in one process (swarm) join a local offline Paper, say hello, then idle.
+// Env flags:
+//   RECONNECT=1    auto-reconnect with backoff after a disconnect (B3)
+//   ANTIAFK=1      periodic movement so the bot is not idle-kicked (B4)
+//   ANTIAFK_SECS   anti-AFK interval in seconds (default 45)
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
 
@@ -24,12 +28,49 @@ async fn main() {
 }
 
 async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
-    if let Event::Login = event {
-        bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+    match event {
+        Event::Login => {
+            bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+            if std::env::var("ANTIAFK").ok().as_deref() == Some("1") {
+                tokio::spawn(antiafk_loop(bot));
+            }
+        }
+        Event::Disconnect(reason) => {
+            eprintln!("{} disconnected: {:?}", bot.profile.name, reason);
+        }
+        _ => {}
     }
     Ok(())
 }
 
-async fn swarm_handle(_swarm: Swarm, _event: SwarmEvent, _s: SwarmState) -> anyhow::Result<()> {
+async fn antiafk_loop(bot: Client) {
+    let secs: u64 = std::env::var("ANTIAFK_SECS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(45);
+    let mut yaw: f32 = 0.0;
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+        yaw = (yaw + 90.0) % 360.0;
+        bot.set_direction(yaw, 0.0);
+        bot.jump();
+        bot.walk(azalea::WalkDirection::Forward);
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        bot.walk(azalea::WalkDirection::None);
+    }
+}
+
+async fn swarm_handle(swarm: Swarm, event: SwarmEvent, _s: SwarmState) -> anyhow::Result<()> {
+    if let SwarmEvent::Disconnect(account, join_opts) = event {
+        eprintln!("swarm: {} disconnected", account.username);
+        if std::env::var("RECONNECT").ok().as_deref() == Some("1") {
+            let mut swarm = swarm.clone();
+            tokio::spawn(async move {
+                swarm
+                    .add_and_retry_forever_with_opts(&account, State::default(), &join_opts)
+                    .await;
+            });
+        }
+    }
     Ok(())
 }
