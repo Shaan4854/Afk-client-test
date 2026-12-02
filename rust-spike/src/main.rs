@@ -780,6 +780,11 @@ async fn main() {
             .map(|i| Account::offline(&format!("{prefix}{i}")))
             .collect()
     };
+    // BOT_NAMES=name1,name2: exact usernames instead of prefix+index (own-account tests)
+    let accounts: Vec<Account> = match std::env::var("BOT_NAMES") {
+        Ok(v) if !v.is_empty() => v.split(',').map(|n| Account::offline(n.trim())).collect(),
+        _ => accounts,
+    };
     OWN_NAMES
         .set(accounts.iter().map(|a| a.username.clone()).collect())
         .ok();
@@ -886,8 +891,18 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
-            if !park_mode() {
-                bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+            // SINGLE_RUN=1: no hello chat, spawn features only on the first Login
+            // (a proxy transfer sends a second Login), logins counted on stderr.
+            let single = std::env::var("SINGLE_RUN").ok().as_deref() == Some("1");
+            static LOGINS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let nth = LOGINS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+            if single {
+                eprintln!("event: login #{nth}");
+            }
+            if !park_mode() && !(single && nth > 1) {
+                if !single {
+                    bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+                }
                 // 0.11.0 has no Event::Spawn; wait 2 s after Login so the bot
                 // is in the world before running spawn-time features.
                 let bot2 = bot.clone();
