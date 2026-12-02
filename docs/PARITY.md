@@ -63,7 +63,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Inventory / equip / drop / craft / chests / trading | PASS | PASS | F6: equip hotbar slot, drop stack, 2x2 craft (logs -> planks), take-all from nearest chest, villager trading (1 emerald -> 3 bread via ServerboundInteract + SelectTrade) all PASS (run 46885803276) |
 | Auto GUI join | PASS | PASS | F12: GUI_STEPS=name:X;slot:N; same test-only AfkTestKit plugin as Node (copied unchanged to rust-spike/testplugin); CI: click by name, by slot, missing item clicks nothing (run 46875209532) |
 | Macros engine | PASS | PASS (trigger subset) | F11 MACRO_FILE steps PASS (run 46869545357). F11b trigger macros PASS (run 46893378276): join, timer, chat, death triggers; set+{{var}}, if (health_below/food_below/var_equals/var_set, not), runMacro, repeat, jump, wait, chat. Not ported: look, goto, sneak, click, gui, waitChat, forEachPlayer, forEachItem, logout, reconnect, has_item, player_near, inventory_full |
-| Sonar gravity+vehicle checks | PASS | FAIL (probe) | sonar-checks job: bot fails Sonar gravity check ("fell through blocks"); investigating, vehicle check not reached |
+| Sonar gravity+vehicle checks | PASS | IN PROGRESS | gravity: bot now stands on Sonar platform after relative-teleport fix (vendored azalea-protocol, run for b9fa675). Next Sonar requirement: ClientTickEnd packet each tick (azalea 0.11.0 never sends it), vendored azalea-client patch pending CI |
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
 | Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
 | Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |

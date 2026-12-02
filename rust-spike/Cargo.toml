@@ -20,3 +20,4 @@ lto = "thin"
 # except common/movements.rs: RelativeMovements read as a big-endian int like vanilla).
 [patch.crates-io]
 azalea-protocol = { path = "vendor/azalea-protocol" }
+azalea-client = { path = "vendor/azalea-client" }
