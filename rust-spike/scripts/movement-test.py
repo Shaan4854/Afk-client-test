@@ -78,7 +78,9 @@ if len(samples) >= 3:
         # horizontal distance to the logged target (y depends on terrain)
         dist = ((end[0] - tgt[0]) ** 2 + (end[2] - tgt[2]) ** 2) ** 0.5
         rest = sum((b - a) ** 2 for a, b in zip(samples[-2], samples[-1])) ** 0.5
-        f10 = dist < 3.5 and rest < 0.5
+        near = [((p[0] - tgt[0]) ** 2 + (p[2] - tgt[2]) ** 2) ** 0.5 for p in samples[-3:]]
+        # arrived and stayed near the target (small drift from knockback/jitter is fine)
+        f10 = dist < 3.5 and all(n < 3.5 for n in near) and rest < 2.0
 print(json.dumps({"test": "F10-goto", "samples": len(samples),
                   "displacement_error": dist, "final_movement": rest, "ok": f10}))
 if not f10:
