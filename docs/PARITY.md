@@ -53,8 +53,8 @@ dashboard UI) are N/A for Rust, not PASS.
 | Auto-reconnect with backoff | PASS | PASS | B3; azalea SwarmEvent::Disconnect + add_and_retry_forever_with_opts |
 | Anti-AFK, physics toggle | PASS | PASS (anti-AFK) | B4; physics toggle TODO |
 | Logs with kick reason, chat view, commands | PASS | PARTIAL | stderr logs only |
-| Join command after login | PASS | TODO | |
-| Scheduled online windows | PASS | TODO | |
+| Join command after login | PASS | PASS | F4: JOIN_CMD sent once ~2s after login; CI checks the server log |
+| Scheduled online windows | PASS | PASS | F5: SCHEDULE=HH:MM-HH:MM, waits, logs out, rejoins; CI uses a window around the current time |
 | Antibot passes (Sonar, Grim-safe) | PASS | PASS | B5 |
 | Map captcha -> human park | PASS | PASS | B5; parks, never solves, never retries |
 | Per-bot proxy (SOCKS5) | PASS | PASS | F1: PROXY=ip:port per process; JoinOpts::proxy persists on reconnect; local stub proves traffic flows through it. HTTP CONNECT not supported by azalea 0.11.0 (SOCKS5 only) |
@@ -63,10 +63,10 @@ dashboard UI) are N/A for Rust, not PASS.
 | Inventory / equip / drop / craft / chests / trading | PASS | TODO | |
 | Auto GUI join | PASS | TODO | needs AfkTestKit ported to Rust CI |
 | Macros engine | PASS | TODO | |
-| Spam timer + saved messages | PASS | TODO | |
-| Chat history | PASS | TODO | |
-| Autoclicker 1-20/s | PASS | TODO | |
-| Move / look / goto pathfinding | PASS | TODO | azalea ships a pathfinder |
+| Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
+| Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
+| Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |
+| Move / look / goto pathfinding | PASS | PASS | F10: GOTO_REL via azalea pathfinder; CI: arrives within 3.5 blocks of target and stays (error 1.5) |
 | 3D viewer / minimap / tracers / schematic | PASS | N/A | Node-only rows |
 
 ## Measured numbers so far
@@ -95,12 +95,6 @@ not a phone; network KB/s not measured on Rust yet.
 
 ## Next milestones (Rust track, in order)
 
-1. F4: join command after login (run a configured command/chat once spawned).
-2. F5: scheduled online windows (join/leave at configured times).
-3. F7: spam chat/commands timer (fixed or random interval).
-4. F8: chat history (bounded per-bot log file).
-5. F10: movement + goto pathfinding (azalea pathfinder).
-6. F9: autoclicker 1-20/s.
 7. F6: inventory operations (equip, drop, 2x2 craft, chest take, villager
    trading).
 8. F11: macros engine (JSON steps; subset of the Node triggers/steps).
