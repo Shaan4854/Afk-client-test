@@ -10,19 +10,29 @@ LOG = "/tmp/mc-sonar/log.txt"
 ERR = "/tmp/sonar-checks.err"
 subprocess.run("pkill -x azalea-spike || true", shell=True)
 time.sleep(2)
-p = subprocess.Popen([BIN, "1"], stdout=subprocess.DEVNULL, stderr=open(ERR, "w"), env=dict(os.environ, POS_LOG="1"))
-time.sleep(50)
-alive = p.poll() is None
-if alive:
-    p.kill()
-time.sleep(1)
+def run(secs, errpath, tag):
+    q = subprocess.Popen([BIN, "1"], stdout=subprocess.DEVNULL, stderr=open(errpath, "w"), env=dict(os.environ, POS_LOG="1"))
+    time.sleep(secs)
+    a = q.poll() is None
+    if a:
+        q.kill()
+    time.sleep(1)
+    return a
+alive = run(25, ERR, "first")
+log0 = open(LOG, errors="ignore").read() if os.path.exists(LOG) else ""
+verified = "has been verified successfully" in log0
+if verified:
+    # Sonar kicks a freshly verified player once ("reconnect"), like for any client. Join again.
+    subprocess.run("pkill -x azalea-spike || true", shell=True)
+    time.sleep(2)
+    alive = run(25, ERR + ".2", "second")
 err = open(ERR, errors="ignore").read()
 log = open(LOG, errors="ignore").read() if os.path.exists(LOG) else ""
 joined = "rs0 joined the game" in log
 chatted = "<rs0> hello from rust bot" in log
 kicked = [l for l in log.splitlines() if "rs0" in l and ("lost connection" in l or "Disconnect" in l or "Sonar" in l)][-6:]
 print(json.dumps(dict(test="sonar-gravity-vehicle", joined_real_server=joined, chatted=chatted,
-                      still_connected=alive, panicked="panicked" in err,
+                      still_connected=alive, verified_by_sonar=verified, panicked="panicked" in err,
                       verdict="PASS" if joined and chatted else "FAIL", sonar_lines=kicked)), flush=True)
 import re
 pos=[l for l in err.splitlines() if l.startswith("pos:")]
