@@ -15,3 +15,8 @@ chrono = "0.4"
 [profile.release]
 opt-level = 3
 lto = "thin"
+
+# Patched azalea-protocol 0.11.0+mc1.21.4 (identical to crates.io, sha256 87665eee...,
+# except common/movements.rs: RelativeMovements read as a big-endian int like vanilla).
+[patch.crates-io]
+azalea-protocol = { path = "vendor/azalea-protocol" }
