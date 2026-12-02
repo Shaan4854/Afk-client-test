@@ -1114,7 +1114,7 @@ pub fn process_packet_events(ecs: &mut World) {
                 // Instinct patch: a vanilla 1.21.4 client swings its own arm when
                 // the server animates it, which sends ServerboundSwing back.
                 let own_id = ecs.get::<MinecraftEntityId>(player_entity).map(|i| i.0);
-                if own_id == Some(p.id as i32)
+                if own_id == Some(p.id)
                     && matches!(
                         p.action,
                         azalea_protocol::packets::game::c_animate::AnimationAction::SwingMainHand
