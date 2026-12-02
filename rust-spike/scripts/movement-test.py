@@ -111,7 +111,7 @@ if not f9:
 console("clear rs0")
 p = run_client({"INV_EQUIP": "3", "INV_DROP_SLOT": "36", "CHEST_TAKE": "1", "INV_DELAY": "14"})
 time.sleep(6)
-console("give rs0 diamond 5")
+console("item replace entity rs0 hotbar.0 with diamond 5")
 console("execute at rs0 run setblock ~1 ~ ~ chest")
 time.sleep(1)
 console("execute at rs0 run item replace block ~1 ~ ~ container.0 with emerald 7")
