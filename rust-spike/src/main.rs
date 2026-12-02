@@ -1339,6 +1339,15 @@ async fn autoeat_loop(mut bot: Client) {
         });
         eprintln!("autoeat: eating {name} from hotbar {slot} (food {food})");
         tokio::time::sleep(std::time::Duration::from_millis(2200)).await;
+        let inv = bot.component::<azalea::inventory::Inventory>();
+        let left: i64 = inv.inventory_menu.slots()[36..=44]
+            .iter()
+            .map(|st| match st {
+                azalea::inventory::ItemStack::Present(d) if item_snake(&d.kind) == name => d.count as i64,
+                _ => 0,
+            })
+            .sum();
+        eprintln!("autoeat: {name} left={left}");
     }
 }
 

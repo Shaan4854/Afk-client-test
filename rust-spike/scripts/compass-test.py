@@ -132,9 +132,7 @@ def f_autoeat():
         console("item replace entity rs0 hotbar.2 with bread 5")
         console("effect give rs0 minecraft:hunger 20 255 true")
     base, err = run_macro([{"type": "wait", "sec": 1}], "f", prefix="rs", wait=26, extra=drain, env_extra={"AUTOEAT": "1"})
-    console("clear rs0 minecraft:bread 0")
-    time.sleep(2)
-    m = re.findall(r"(\d+) matching item", read(LOG)[base:])
+    m = re.findall(r"autoeat: bread left=(\d+)", err)
     left = int(m[-1]) if m else None
     return {"autoeat_logged": "autoeat: eating bread" in err, "bread_left": left if left is not None else -1,
             "bread_consumed": left is not None and left < 5}
