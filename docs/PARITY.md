@@ -25,17 +25,20 @@ view-distance 4, simulation-distance 4, survival/easy, 1 GB heap.
 - Node: `scripts/ci/start-paper.sh` + AfkTestKit plugin.
 - Rust: `rust-spike/scripts/start-paper.sh` (same config, no plugin yet; the
   plugin gets ported when a Rust test needs it, e.g. GUI-join).
+- Sonar variant (B5): `rust-spike/scripts/start-sonar-paper.sh` mirrors the
+  Node track's `scripts/ci/start-sonar-paper.sh` (Sonar 2.1.53, map-captcha
+  ALWAYS, 20 s max-duration).
 
 ## Shared test protocol (identical cases on both tracks)
 
 | ID | Test | Pass condition | Node | Rust |
 | --- | --- | --- | --- | --- |
-| B1 | Join + chat | bot joins, its chat line appears in the server log | PASS | PASS (spike) |
-| B2 | Swarm bench N=1/5/10/20 | RSS total + per-bot and CPU% recorded; 5 s settle after join, 20 s sample, one process per N | measured separately (~130 MB, ~3% core per bot, Node 18); identical-protocol rerun pending | PASS (run 46818428873) |
-| B3 | Auto-reconnect | server killed and restarted; bot rejoins within 60 s; rejoin time recorded | PASS | TODO |
-| B4 | Anti-AFK | position changes on a schedule; server logs movement | PASS | TODO |
-| B5 | Verify / map-captcha park | Sonar-style verification makes the bot park and wait for a human; it never solves the captcha | PASS (sonar-captcha job) | TODO (protocol-level detect + park) |
-| B6 | Android run | runs inside an Android emulator (API 33, 3 GB), joins via 10.0.2.2, RSS/CPU measured for 1/3/5 bots | IN PROGRESS (APK boots; embedded Node port-3000 issue open) | IN PROGRESS (arm64 compiles; emulator job being added) |
+| B1 | Join + chat | bot joins, its chat line appears in the server log | PASS | PASS |
+| B2 | Swarm bench N=1/5/10/20 | RSS total + per-bot and CPU% recorded; 5 s settle after join, 20 s sample, one process per N | measured separately (~130 MB, ~3% core per bot, Node 18); identical-protocol rerun pending | PASS (latest: run 46835901294) |
+| B3 | Auto-reconnect | server killed and restarted; bot rejoins within 60 s; rejoin time recorded | PASS | PASS (3/3 rejoined 10-11 s after server-up) |
+| B4 | Anti-AFK | position changes on a schedule; server logs movement | PASS | PASS (1.6-2.1 blocks per cycle) |
+| B5 | Verify / map-captcha park | Sonar-style verification makes the bot park and wait for a human; it never solves the captcha | PASS (sonar-captcha job) | PASS (run 46835901294) |
+| B6 | Android run | runs inside an Android emulator (API 33, 3 GB), joins via 10.0.2.2, RSS/CPU measured for 1/3/5 bots | PASS (plain AOSP image) | PASS (plain AOSP image, run 46835901294) |
 
 Rows that only exist on Node (3D viewer, minimap, tracers, WASD drive,
 dashboard UI) are N/A for Rust, not PASS.
@@ -45,18 +48,18 @@ dashboard UI) are N/A for Rust, not PASS.
 | Feature | Node | Rust | Notes |
 | --- | --- | --- | --- |
 | Offline auth | PASS | PASS | azalea `Account::offline` |
-| Microsoft device-code login | PASS | TODO | device-code flow over HTTP; big item |
+| Microsoft device-code login | PASS | RESEARCHED | docs/MSA-RESEARCH.md: azalea-auth device-code + cache file; CI asserts printed-code format; the one-time link needs the owner's phone, outside CI |
 | Multi-bot manager + web dashboard | PASS | PARTIAL | Rust swarm runs in ONE process (that is the point); dashboard N/A short-term, CLI first |
-| Auto-reconnect with backoff | PASS | TODO | B3 |
-| Anti-AFK, physics toggle | PASS | TODO | B4 |
+| Auto-reconnect with backoff | PASS | PASS | B3; azalea SwarmEvent::Disconnect + add_and_retry_forever_with_opts |
+| Anti-AFK, physics toggle | PASS | PASS (anti-AFK) | B4; physics toggle TODO |
 | Logs with kick reason, chat view, commands | PASS | PARTIAL | stderr logs only |
 | Join command after login | PASS | TODO | |
 | Scheduled online windows | PASS | TODO | |
-| Antibot passes (Sonar, Grim-safe) | PASS | TODO | B5 |
-| Map captcha -> human park | PASS | TODO | B5 |
-| Per-bot proxy (SOCKS5/HTTP) | PASS | TODO | |
-| Discord webhook alerts | PASS | TODO | |
-| Stop conditions (hit / player near) | PASS | TODO | |
+| Antibot passes (Sonar, Grim-safe) | PASS | PASS | B5 |
+| Map captcha -> human park | PASS | PASS | B5; parks, never solves, never retries |
+| Per-bot proxy (SOCKS5) | PASS | PASS | F1: PROXY=ip:port per process; JoinOpts::proxy persists on reconnect; local stub proves traffic flows through it. HTTP CONNECT not supported by azalea 0.11.0 (SOCKS5 only) |
+| Discord webhook alerts | PASS | PASS | F2: joined/disconnected/parked/stop alerts, 1/s rate limit; CI uses a local receiver, real Discord delivery untestable (same as Node) |
+| Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
 | Inventory / equip / drop / craft / chests / trading | PASS | TODO | |
 | Auto GUI join | PASS | TODO | needs AfkTestKit ported to Rust CI |
 | Macros engine | PASS | TODO | |
@@ -70,29 +73,35 @@ dashboard UI) are N/A for Rust, not PASS.
 
 Rust, azalea 0.11.0 swarm, one process per N, local Paper 1.21.4 on the same
 GitHub ubuntu-latest runner (4-core x86_64), view-distance 4, idle bots
-(commit 13bd703, CI run 46818428873):
+(commit 58ff28e, CI run 46835901294):
 
 | Bots | RSS total | RSS/bot | CPU total |
 | --- | --- | --- | --- |
-| 1 | 26 MB | 26 MB | 2.0% |
-| 5 | 31 MB | 6.2 MB | 2.8% |
-| 10 | 35 MB | 3.5 MB | 4.9% |
-| 20 | 38.5 MB | 1.9 MB | 7.3% |
+| 1 | 26.7 MB | 26.7 MB | 2.2% |
+| 5 | 30.9 MB | 6.2 MB | 4.2% |
+| 10 | 36.2 MB | 3.6 MB | 5.7% |
+| 20 | 37.1 MB | 1.9 MB | 7.7% |
+
+Android emulator (plain AOSP API 33 x86_64, 3 GB, bots join via 10.0.2.2,
+same run): 1 bot 27.9 MB / 3.0% CPU, 3 bots 29.5 MB / 4.2%, 5 bots 30.4 MB /
+5.7%.
 
 Node reference (its own staging test, Node 18): ~130 MB RAM, ~3% of a core,
 ~8 KB/s per bot. Rerun with the identical B2 protocol is pending on the Node
 side; treat as approximate until then.
 
 Honest limits: bots idle (one chat message, 20 s sample); x86_64 CI runner,
-not a phone; network KB/s not measured on Rust yet; arm64 binary compiles but
-has not run on Android yet.
+not a phone; network KB/s not measured on Rust yet.
 
 ## Next milestones (Rust track, in order)
 
-1. B6: Android emulator run (x86_64-android build in an API-33 emulator,
-   RSS/CPU for 1/3/5 bots) to match the Node android-app emu test.
-2. B3: auto-reconnect with backoff.
-3. B4: anti-AFK movement.
-4. B5: verify / captcha park (detect, park, wait for human).
-5. Microsoft device-code login research (azalea issues/Discord, Reddit;
-   Gemini Task+Neon when needed).
+1. F4: join command after login (run a configured command/chat once spawned).
+2. F5: scheduled online windows (join/leave at configured times).
+3. F7: spam chat/commands timer (fixed or random interval).
+4. F8: chat history (bounded per-bot log file).
+5. F10: movement + goto pathfinding (azalea pathfinder).
+6. F9: autoclicker 1-20/s.
+7. F6: inventory operations (equip, drop, 2x2 craft, chest take, villager
+   trading).
+8. F11: macros engine (JSON steps; subset of the Node triggers/steps).
+9. F12: auto GUI join (needs the AfkTestKit menu plugin ported for Rust CI).
