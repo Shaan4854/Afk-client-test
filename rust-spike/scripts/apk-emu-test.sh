@@ -20,7 +20,7 @@ cat > fake/old.json <<J
 [{"tag_name":"rust-v$CUR","draft":false,"prerelease":false,"assets":[{"name":"afk-rust.apk","browser_download_url":"http://10.0.2.2:8099/app.apk"}]},
  {"tag_name":"rust-v$((CUR-1))","draft":false,"prerelease":false,"assets":[{"name":"afk-rust.apk","browser_download_url":"http://10.0.2.2:8099/app.apk"}]}]
 J
-(cd fake && nohup python3 -m http.server 8099 --bind 0.0.0.0 >/tmp/fake.log 2>&1 &)
+(cd fake && setsid nohup python3 -m http.server 8099 --bind 0.0.0.0 >/tmp/fake.log 2>&1 </dev/null &)
 sleep 2
 adb logcat -c
 adb shell am start -n gg.afk.rust/.MainActivity --es host 10.0.2.2 --ei count 1 --es prefix Apk --ez autostart true \
@@ -43,6 +43,7 @@ adb exec-out screencap -p > apk-out/app-stopped.png
 adb logcat -d -s AFKRUST:I > apk-out/logcat.txt
 cp /tmp/mc/log.txt apk-out/mc-log.txt || true
 
+pkill -f "http.server 8099" || true
 has() { grep -q "$1" apk-out/logcat.txt && echo true || echo false; }
 joined=$(grep -q "Apk0 joined the game" /tmp/mc/log.txt && echo true || echo false)
 left=$(grep -q "Apk0 left the game" /tmp/mc/log.txt && echo true || echo false)
