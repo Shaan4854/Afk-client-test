@@ -254,6 +254,21 @@ async function connect() {
       return origWrite(name, params);
     };
   }
+  // BungeeCord/Velocity server switch (1.20.2+): the proxy sends start_configuration, we ack, and mineflayer writes `settings` about 1 ms later.
+  // A proxy still decoding in the play state reads that packet with the wrong layout and kicks us with a DecoderException ("internal error").
+  // So after the ack, hold every packet for a short moment and send them in order. Plain servers are unaffected (it only runs on a re-configuration).
+  {
+    const c = bot._client, w1 = c.write.bind(c); let held = null;
+    c.write = (n, p) => {
+      if (held) { held.push([n, p]); return; }
+      const r = w1(n, p);
+      if (n === 'configuration_acknowledged') {
+        held = [];
+        setTimeout(() => { const q = held; held = null; for (const [qn, qp] of q) { try { w1(qn, qp); } catch (e) { logger.rawLog('[!] deferred ' + qn + ': ' + e.message); } } }, 400);
+      }
+      return r;
+    };
+  }
   // Debug only (AFK_PKTTRACE=1): log every packet sent and the config/respawn/teleport packets received, with the client state, to find protocol-order bugs against a proxy.
   if (process.env.AFK_PKTTRACE === '1') {
     const c = bot._client, w0 = c.write.bind(c);
