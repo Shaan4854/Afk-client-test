@@ -62,7 +62,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
 | Inventory / equip / drop / craft / chests / trading | PASS | PARTIAL | F6: equip hotbar slot, drop stack, take-all from nearest chest PASS (run 46858475402). 2x2 craft and villager trading TODO |
 | Auto GUI join | PASS | TODO | needs AfkTestKit ported to Rust CI |
-| Macros engine | PASS | TODO | |
+| Macros engine | PASS | PARTIAL | F11: MACRO_FILE JSON steps chat/wait_ms/equip/goto_rel/repeat PASS (run 46869545357). Node trigger-based steps (on chat, on health, etc.) not ported |
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
 | Chat history | PASS | PASS | F8: CHAT_LOG_DIR per-bot log; 5000-line rotation implemented but not yet tested |
 | Autoclicker 1-20/s | PASS | PASS | F9: AUTOCLICK_CPS, respects attack cooldown; CI kills a NoAI zombie (20 to 12 to 4 to dead) |
@@ -95,7 +95,5 @@ not a phone; network KB/s not measured on Rust yet.
 
 ## Next milestones (Rust track, in order)
 
-7. F6: inventory operations (equip, drop, 2x2 craft, chest take, villager
-   trading).
-8. F11: macros engine (JSON steps; subset of the Node triggers/steps).
+7. F6 remainder: 2x2 craft and villager trading.
 9. F12: auto GUI join (needs the AfkTestKit menu plugin ported for Rust CI).
