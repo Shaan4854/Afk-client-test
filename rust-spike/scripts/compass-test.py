@@ -104,7 +104,10 @@ def d_negative():
 def e_autoaim():
     console("gamerule doDaylightCycle false")
     console("time set midnight")
+    console("gamerule doMobSpawning false")
     console("kill @e[type=zombie]")
+    console("kill @e[type=slime]")
+    console("kill @e[type=!player]")
 
     def spawn():
         time.sleep(9)

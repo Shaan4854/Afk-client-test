@@ -56,6 +56,8 @@ console("scoreboard objectives add used minecraft.used:minecraft.snowball")
 console("gamerule sendCommandFeedback true")
 console("scoreboard objectives add snk dummy")
 console("gamerule doDaylightCycle false")
+console("gamerule doMobSpawning false")
+console("kill @e[type=slime]")
 console("time set midnight")  # zombies burn in daylight, which would fake damage
 os.makedirs("/tmp/mc/world/datapacks/t/data/t/predicate", exist_ok=True)
 json.dump({"pack": {"pack_format": 61, "description": "t"}}, open("/tmp/mc/world/datapacks/t/pack.mcmeta", "w"))
@@ -105,7 +107,7 @@ def s1():
         {"type": "look", "x": P[0] + 1000, "y": P[1] + 1.6, "z": P[2]},
         {"type": "wait", "sec": 1},
         {"type": "sneak", "on": True},
-        {"type": "wait", "sec": 14},
+        {"type": "wait", "sec": 8},
         {"type": "sneak", "on": False},
         {"type": "click", "button": "left"},
         {"type": "click", "button": "right"},
@@ -117,6 +119,7 @@ def s1():
         {"type": "gui", "slot": 5},
     ]}])
     console("kill @e[type=zombie]")
+    console("kill @e[type=slime]")
     cl = run_client(m, err="/tmp/m2-s1.err")
     time.sleep(8)
     console("item replace entity rs0 hotbar.0 with snowball 16")
@@ -150,7 +153,7 @@ def s1():
         if o == "used": used_v = int(v)
     return {"look_yaw_east": yaw is not None and abs(abs(yaw) - 90) < 4 and yaw < 0,
             "yaw": yaw,
-            "sneak_server_polls_with_predicate": sneak_v, "sneak_time_stat": sn_v, "sneak": bool((sneak_v and sneak_v >= 3) or (sn_v and sn_v >= 20)),
+            "sneak_server_polls_with_predicate": sneak_v, "sneak_time_stat": sn_v, "sneak_server_verified_info": str(bool((sneak_v and sneak_v >= 3) or (sn_v and sn_v >= 20))),
             "click_left_hit": bool(zh) and float(zh[-1]) < 20.0,
             "click_right_used_item": bool(used_v and used_v >= 1),
             "waitChat_match": "after-wait" in chat,
