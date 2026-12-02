@@ -1,0 +1,2 @@
+/* V4 Mono Terminal: variables only (colors approximated from the Stitch design; fonts use installed system stacks). */
+:root{--bg:#030302;--panel:#120e08;--panel2:#1a1409;--ctl2:#241b0b;--line:#3a2a05;--line2:#5a4208;--line3:#7a5a0a;--logbg:#000;--txt:#ffb000;--dim:#b07a00;--accent:#ffb000;--accent2:#b07a00;--ok:#ffb000;--warn:#ffd060;--err:#ff6a3a;--chat:#ffc84a;--auth:#ffd88a;--mc:#e0a030;--link:#ffd060;--font:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}

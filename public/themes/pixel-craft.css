@@ -1,0 +1,2 @@
+/* V6 Pixel Craft: variables only (colors approximated from the Stitch design; fonts use installed system stacks). */
+:root{--bg:#383838;--panel:#4a4a4a;--panel2:#5a5a5a;--ctl2:#6a6a6a;--line:#2a2a2a;--line2:#1a1a1a;--line3:#8a8a8a;--logbg:#2a2a2a;--txt:#f2f2f2;--dim:#adadad;--accent:#55ff55;--accent2:#2da02d;--ok:#55ff55;--warn:#ffff55;--err:#ff5555;--chat:#55ffff;--auth:#aaaaff;--mc:#ffaaff;--link:#55ffff;--font:"Courier New",ui-monospace,monospace}

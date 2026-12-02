@@ -1,0 +1,2 @@
+/* V3 Newsprint: variables only (colors approximated from the Stitch design; fonts use installed system stacks). */
+:root{--bg:#f4f0e8;--panel:#faf7f2;--panel2:#ece6da;--ctl2:#e0d8c8;--line:#cfc6b4;--line2:#a89f8c;--line3:#141210;--logbg:#faf7f2;--txt:#141210;--dim:#5c554a;--accent:#b91c1c;--accent2:#8f1515;--ok:#1f6b2a;--warn:#8a5a00;--err:#b91c1c;--chat:#1f5a6b;--auth:#2a4a8a;--mc:#5a4a8a;--link:#b91c1c;--font:Georgia,"Times New Roman",serif}

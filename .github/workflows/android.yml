@@ -69,6 +69,12 @@ jobs:
         with: { name: afk-client-release-apk, path: android-out-release.apk }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      - name: Rebuild the debug APK for the x86_64 emulator (published APKs are arm64-v8a only)
+        run: gradle -p android assembleDebug --no-daemon
+        env:
+          ABIS: x86_64
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
       - name: Local Paper for the emulator (own server in the runner)
         run: SERVER_IP=0.0.0.0 scripts/ci/start-paper.sh
       - name: Enable KVM
