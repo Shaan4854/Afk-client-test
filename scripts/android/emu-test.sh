@@ -2,13 +2,15 @@
 # Runs inside the Android emulator (x86_64) on the CI runner. The Minecraft server is the runner's own local Paper (10.0.2.2 from the emulator).
 set -euo pipefail
 OUT=android-out; mkdir -p $OUT; : > $OUT/metrics.md
+diag() { adb logcat -d > $OUT/logcat.txt 2>&1 || true; adb exec-out screencap -p > $OUT/fail-screen.png 2>/dev/null || true; adb shell pidof com.afk.client > $OUT/pid.txt 2>&1 || true; grep -iE 'com.afk|AndroidRuntime|FATAL|libnode|dlopen|UnsatisfiedLink|node-main|F DEBUG|signal [0-9]+' $OUT/logcat.txt | head -80 > $OUT/logcat-afk.txt || true; }
+trap diag EXIT
 APK=android/app/build/outputs/apk/debug/app-debug.apk
 PKG=com.afk.client
 adb install -r $APK
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell am start -n $PKG/.MainActivity
 adb forward tcp:3000 tcp:3000
-for i in $(seq 120); do curl -fsS localhost:3000/api/health >/dev/null 2>&1 && break; sleep 3; done
+for i in $(seq 40); do curl -fsS localhost:3000/api/health >/dev/null 2>&1 && break; sleep 3; done
 curl -fsS localhost:3000/api/health || { adb logcat -d | tail -60; echo "Node did not come up in the app"; exit 1; }
 TOK=$(adb shell run-as $PKG cat shared_prefs/afk.xml | tr -d '\r' | sed -n 's/.*name="token">\([^<]*\)<.*/\1/p')
 [ -n "$TOK" ] || { echo "no token"; exit 1; }
