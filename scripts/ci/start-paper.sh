@@ -11,7 +11,7 @@ java -Dpaperclip.patchonly=true -jar paper.jar >/dev/null 2>&1 || true
 "$(dirname "$0")/build-plugin.sh" 2>/dev/null || "$GITHUB_WORKSPACE/scripts/ci/build-plugin.sh"
 cat > server.properties <<P
 online-mode=false
-server-ip=127.0.0.1
+server-ip=${SERVER_IP:-127.0.0.1}
 server-port=25565
 spawn-protection=0
 view-distance=4

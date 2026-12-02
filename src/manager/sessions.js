@@ -7,6 +7,18 @@ const via = require('./via');
 const { inWindow } = require('./schedule');
 
 const WORKER = path.join(__dirname, '..', 'worker.js');
+// Android (nodejs-mobile) cannot start Node child processes: run each bot in a worker_thread that looks like a forked child.
+function forkThread() {
+  const { Worker } = require('worker_threads');
+  const w = new Worker(path.join(__dirname, '..', 'worker-thread.js'), { resourceLimits: { maxOldGenerationSizeMb: Number(process.env.AFK_BOT_HEAP_MB) || 96 }, stdout: false, stderr: false });
+  const c = new EventEmitter(); c.pid = 'thread-' + w.threadId; c.connected = true;
+  w.on('message', (m) => c.emit('message', m));
+  w.on('error', (e) => { c.emit('message', { type: 'logBatch', payload: [{ msg: '[!] Worker error: ' + (e && e.message), type: 'error', time: new Date().toLocaleTimeString() }] }); });
+  w.on('exit', (code) => { c.connected = false; c.emit('exit', code, null); });
+  c.send = (m) => { try { w.postMessage(m); } catch {} };
+  c.kill = () => { w.terminate(); };
+  return c;
+}
 const CLIENT_VERSION = process.env.VIA_CLIENT_VERSION || '1.21.4'; // protocol the bot speaks to ViaProxy
 const LOG_RING = 300;
 let supported = [];
@@ -44,7 +56,7 @@ class Session extends EventEmitter {
       this.sys(`[!] ${e.message}`, 'error'); this.crashes++; this.state = 'crashed'; this.emit('state'); this.scheduleRestart(); return;
     }
     if (!this.wantRun) { this.releaseVia(); this.state = 'stopped'; this.emit('state'); return; } // stopped while ViaProxy was starting
-    const child = fork(WORKER, [], { stdio: ['ignore', process.env.AFK_WORKER_STDERR ? 'inherit' : 'ignore', process.env.AFK_WORKER_STDERR ? 'inherit' : 'ignore', 'ipc'], execArgv: ['--max-old-space-size=96'] });
+    const child = process.env.AFK_THREADS ? forkThread() : fork(WORKER, [], { stdio: ['ignore', process.env.AFK_WORKER_STDERR ? 'inherit' : 'ignore', process.env.AFK_WORKER_STDERR ? 'inherit' : 'ignore', 'ipc'], execArgv: ['--max-old-space-size=96'] });
     this.child = child;
     child.on('message', (m) => this.onMsg(m));
     child.on('exit', (code, sig) => { if (this.child === child) this.onExit(code, sig); });

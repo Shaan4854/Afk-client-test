@@ -1,0 +1,58 @@
+name: Android
+on:
+  push:
+    branches: [android-app]
+  workflow_dispatch:
+jobs:
+  node18:
+    # The same engine as the app: Node 18 + sql.js + worker_threads, against the runner's own Paper.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 18 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --ignore-scripts
+      - name: Start local Paper
+        run: scripts/ci/start-paper.sh
+      - name: Android entry on Node 18 (sql.js, bots in worker threads)
+        run: node test/android-node18.js
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 18 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: npm ci --ignore-scripts
+      - run: scripts/android/fetch-node.sh
+      - run: scripts/android/stage.sh
+      - name: Build the debug APK
+        run: gradle -p android assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with: { name: afk-client-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Local Paper for the emulator (own server in the runner)
+        run: SERVER_IP=0.0.0.0 scripts/ci/start-paper.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run the app in an emulator, measure 1 / 3 / 5 bots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: scripts/android/emu-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-out, path: android-out/ , if-no-files-found: warn }

@@ -1,6 +1,7 @@
 'use strict';
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
+let DatabaseSync;
+try { if (process.env.AFK_SQLJS) throw new Error('forced'); ({ DatabaseSync } = require('node:sqlite')); } catch { ({ DatabaseSync } = require('./sqljs-adapter')); } // Android (Node 18) has no node:sqlite
 const { DATA, encrypt, decrypt } = require('./crypto');
 
 const db = new DatabaseSync(process.env.AFK_DB || path.join(DATA, 'bots.db'));

@@ -51,7 +51,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#9aa;mar
 <div id="log"></div><div class="row"><datalist id="saved"></datalist><input id="cmd" list="saved" placeholder="Command or chat (e.g. .help, hello)" onkeydown="if(event.key==='Enter')sendCmd()"><button onclick="sendCmd()">Send</button><button class="grey" title="Save this message" onclick="starMsg()">Star</button></div></div></main></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-let tok=sessionStorage.getItem('tok')||'',sock,bots=[],sel=null;
+let tok=((location.hash.match(/t=([\w-]+)/)||[])[1])||sessionStorage.getItem('tok')||'',sock,bots=[],sel=null;
 const $=id=>document.getElementById(id);
 const api=(m,p,b)=>fetch('/api'+p,{method:m,headers:{'content-type':'application/json','x-admin-token':tok},body:b?JSON.stringify(b):undefined}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error);return j});
 async function doLogin(){tok=$('tok').value||tok;try{await api('GET','/bots');sessionStorage.setItem('tok',tok);init()}catch(e){$('lerr').textContent='Wrong token'}}

@@ -2,3 +2,11 @@ node_modules/
 bot-config.json
 data/
 node_modules/
+android/build/
+android/.gradle/
+android/app/build/
+android/app/.cxx/
+android/app/src/main/nodemobile/
+android/app/src/main/jniLibs/
+android/app/src/main/assets/nodejs-project.zip
+android/local.properties

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every test file against the local Paper, prints a table, exits non-zero if any file fails. One retry for known-timing-sensitive live tests.
 export MC_VERSION=${MC_VERSION:-1.21.4} MC_FIFO=/tmp/mc/in.fifo
-SKIP="captcha-live.js captcha-park.js msa.js msa-via.js live-run.js"
+SKIP="android-node18.js captcha-live.js captcha-park.js msa.js msa-via.js live-run.js"
 mkdir -p ci-out; : > ci-out/summary.md
 echo "| test | result | PASS lines |" >> ci-out/summary.md; echo "|---|---|---|" >> ci-out/summary.md
 rc=0
