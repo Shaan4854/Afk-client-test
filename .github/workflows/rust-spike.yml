@@ -125,3 +125,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: proxy-out, path: "proxy.jsonl\n/tmp/socks5-connects.log\n/tmp/proxy-client.err\n/tmp/mc/log.txt", if-no-files-found: warn }
+  stop-webhook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -20
+      - name: Start local Paper 1.21.4 (own server inside the runner)
+        run: bash rust-spike/scripts/start-paper.sh
+      - name: F2 webhook alerts + F3 stop conditions (local receiver only)
+        run: set -o pipefail; python3 rust-spike/scripts/stop-webhook-test.py rust-spike/target/release/azalea-spike | tee stop-webhook.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: stop-webhook-out, path: "stop-webhook.jsonl\n/tmp/webhook-received.log\n/tmp/sw-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
