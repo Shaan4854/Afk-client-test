@@ -23,6 +23,10 @@
 //   SPAM_SECS      spam interval seconds, fixed ("5") or random range ("2-5")
 //   CHAT_LOG_DIR   directory for per-bot chat history files (F8, 5000 lines max)
 //   GOTO_REL=dx,dy,dz  pathfind to spawn-position + offset after joining (F10)
+//   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
+//   INV_EQUIP=0..8  select that hotbar slot (F6 equip)
+//   INV_DROP_SLOT=n throw the whole stack in player-menu slot n (36 = hotbar 0) (F6 drop)
+//   CHEST_TAKE=1    open the nearest chest within 5 blocks and shift-click every stack out (F6 chest)
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
 use azalea::ecs::query::{With, Without};
@@ -186,6 +190,68 @@ async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
     }
 }
 
+/// Inventory actions (F6): equip hotbar slot, drop a stack, take everything
+/// out of the nearest chest. All verified against azalea 0.11.0 sources:
+/// SetSelectedHotbarSlotEvent (azalea-client inventory.rs), ThrowClick and
+/// QuickMoveClick (azalea-inventory operations.rs), steal.rs chest pattern.
+async fn inv_actions(mut bot: Client) {
+    let delay: u64 = std::env::var("INV_DELAY").ok().and_then(|v| v.parse().ok()).unwrap_or(12);
+    tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
+    if let Ok(slot) = std::env::var("INV_EQUIP") {
+        if let Ok(slot) = slot.parse::<u8>() {
+            let entity = bot.entity;
+            bot.ecs
+                .lock()
+                .send_event(azalea::inventory::SetSelectedHotbarSlotEvent { entity, slot });
+            eprintln!("inv: equip hotbar slot {slot}");
+        }
+    }
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    if let Ok(slot) = std::env::var("INV_DROP_SLOT") {
+        if let Ok(slot) = slot.parse::<u16>() {
+            match bot.open_inventory() {
+                Some(inv) => {
+                    inv.click(azalea::inventory::operations::ThrowClick::All { slot });
+                    eprintln!("inv: threw stack in slot {slot}");
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+                None => eprintln!("inv: could not open inventory"),
+            }
+        }
+    }
+    if std::env::var("CHEST_TAKE").is_ok() {
+        let found = bot
+            .world()
+            .read()
+            .find_block(bot.position(), &azalea::registry::Block::Chest.into());
+        let Some(pos) = found else {
+            eprintln!("chest: none found");
+            return;
+        };
+        let me = bot.position();
+        let d = ((pos.x as f64 - me.x).powi(2) + (pos.y as f64 - me.y).powi(2) + (pos.z as f64 - me.z).powi(2)).sqrt();
+        if d > 5.0 {
+            eprintln!("chest: nearest chest {d:.1} blocks away, skipping");
+            return;
+        }
+        let Some(chest) = bot.open_container_at(pos).await else {
+            eprintln!("chest: could not open");
+            return;
+        };
+        let items = chest.contents().unwrap_or_default();
+        let mut taken = 0;
+        for (i, stack) in items.iter().enumerate() {
+            if let azalea::inventory::ItemStack::Present(_) = stack {
+                chest.click(azalea::inventory::operations::QuickMoveClick::Left { slot: i as u16 });
+                taken += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            }
+        }
+        eprintln!("chest: took {taken} stacks");
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
+}
+
 /// Autoclicker (F9): attack the nearest live monster within 4 blocks.
 /// Same query pattern as azalea's own killaura example (0.11.0).
 async fn autoclick_loop(mut bot: Client, cps: u64) {
@@ -333,6 +399,12 @@ async fn on_spawned(bot: Client) {
                 p.z as i32,
             )));
         }
+    }
+    if std::env::var("INV_EQUIP").is_ok()
+        || std::env::var("INV_DROP_SLOT").is_ok()
+        || std::env::var("CHEST_TAKE").is_ok()
+    {
+        tokio::spawn(inv_actions(bot.clone()));
     }
     if let Ok(cps) = std::env::var("AUTOCLICK_CPS") {
         let cps: u64 = cps.parse().unwrap_or(5);

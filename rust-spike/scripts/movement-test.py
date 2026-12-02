@@ -107,6 +107,40 @@ print(json.dumps({"test": "F9-autoclicker", "zombie_killed": f9, "ok": f9}))
 if not f9:
     failures.append("F9-autoclicker")
 
+# Phase C: F6 inventory - equip hotbar slot, drop a stack, take a chest.
+console("clear rs0")
+p = run_client({"INV_EQUIP": "3", "INV_DROP_SLOT": "36", "CHEST_TAKE": "1", "INV_DELAY": "14"})
+time.sleep(6)
+console("give rs0 diamond 5")
+console("execute at rs0 run setblock ~1 ~ ~ chest")
+time.sleep(1)
+console("execute at rs0 run item replace block ~1 ~ ~ container.0 with emerald 7")
+inv_log = []
+for _ in range(40):
+    time.sleep(1)
+    console("data get entity rs0 SelectedItemSlot")
+    console("data get entity rs0 Inventory")
+    time.sleep(0.4)
+stop(p)
+txt = read(SERVER_LOG)
+slot_vals = re.findall(r"rs0 has the following entity data: (\d+)\s*$", txt, re.M)
+inv_lines = [l for l in txt.splitlines() if "rs0 has the following entity data: [" in l and "id:" in l]
+saw_diamond = any("minecraft:diamond" in l for l in inv_lines)
+diamond_gone_after = False
+seen = False
+for l in inv_lines:
+    if "minecraft:diamond" in l:
+        seen = True
+    elif seen:
+        diamond_gone_after = True
+got_emerald = any("minecraft:emerald" in l for l in inv_lines)
+equipped = bool(slot_vals) and slot_vals[-1] == "3"
+f6 = {"equip": equipped, "drop": saw_diamond and diamond_gone_after, "chest": got_emerald}
+print(json.dumps({"test": "F6-inventory", "slot_samples": len(slot_vals), "inv_samples": len(inv_lines),
+                  **f6, "ok": all(f6.values())}))
+if not all(f6.values()):
+    failures.append("F6-inventory")
+
 if failures:
     print("FAILED: " + ", ".join(failures), file=sys.stderr)
     sys.exit(1)
