@@ -22,8 +22,14 @@
 //   SPAM_MESSAGES  '|'-separated messages for the spam timer (F7)
 //   SPAM_SECS      spam interval seconds, fixed ("5") or random range ("2-5")
 //   CHAT_LOG_DIR   directory for per-bot chat history files (F8, 5000 lines max)
+//   GOTO_REL=dx,dy,dz  pathfind to spawn-position + offset after joining (F10)
+//   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
+//                  rate, respecting the attack cooldown (F9)
+use azalea::ecs::prelude::*;
+use azalea::entity::{metadata::AbstractMonster, Dead, LocalEntity, Position};
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
+use azalea::world::{InstanceName, MinecraftEntityId};
 use chrono::{Local, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
@@ -160,7 +166,7 @@ async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
     let mut i = 0usize;
     loop {
         let secs: u64 = if let Some((a, b)) = spec.split_once('-') {
-            let (a, b) = (a.parse().unwrap_or(5), b.parse().unwrap_or(5));
+            let (a, b): (u64, u64) = (a.parse().unwrap_or(5), b.parse().unwrap_or(5));
             let span = b.saturating_sub(a) + 1;
             let jitter = (std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -177,6 +183,47 @@ async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
         }
         bot.chat(&messages[i % messages.len()]);
         i += 1;
+    }
+}
+
+/// Autoclicker (F9): attack the nearest live monster within 4 blocks.
+/// Same query pattern as azalea's own killaura example (0.11.0).
+async fn autoclick_loop(mut bot: Client, cps: u64) {
+    let delay = std::time::Duration::from_millis(1000 / cps.clamp(1, 20));
+    loop {
+        tokio::time::sleep(delay).await;
+        if is_stopped(&bot.profile.name) || sched_is_off(&bot.profile.name) {
+            return;
+        }
+        if bot.has_attack_cooldown() {
+            continue;
+        }
+        let mut nearest: Option<MinecraftEntityId> = None;
+        let mut nearest_distance = f64::INFINITY;
+        let bot_position = bot.eye_position();
+        let bot_instance_name = bot.component::<InstanceName>();
+        {
+            let mut ecs = bot.ecs.lock();
+            let mut query = ecs
+                .query_filtered::<(&MinecraftEntityId, &Position, &InstanceName), (
+                    With<AbstractMonster>,
+                    Without<LocalEntity>,
+                    Without<Dead>,
+                )>();
+            for (&entity_id, position, instance_name) in query.iter(&ecs) {
+                if instance_name != &bot_instance_name {
+                    continue;
+                }
+                let distance = bot_position.distance_to(position);
+                if distance < 4. && distance < nearest_distance {
+                    nearest = Some(entity_id);
+                    nearest_distance = distance;
+                }
+            }
+        }
+        if let Some(target) = nearest {
+            bot.attack(target);
+        }
     }
 }
 
@@ -246,6 +293,37 @@ async fn main() {
     eprintln!("swarm ended: {:?}", r.err());
 }
 
+/// Spawn-time features (F4 join command, F7 spam, F10 goto, F9 autoclick).
+/// Called ~2 s after Event::Login (0.11.0 has no Event::Spawn).
+async fn on_spawned(bot: Client) {
+    if let Ok(cmds) = std::env::var("JOIN_CMD") {
+        for cmd in cmds.split(';').filter(|c| !c.is_empty()) {
+            bot.chat(cmd);
+        }
+    }
+    if let (Ok(msgs), Ok(secs)) = (std::env::var("SPAM_MESSAGES"), std::env::var("SPAM_SECS")) {
+        let messages: Vec<String> = msgs.split('|').map(|s| s.to_string()).collect();
+        if !messages.is_empty() {
+            tokio::spawn(spam_loop(bot.clone(), messages, secs));
+        }
+    }
+    if let Ok(rel) = std::env::var("GOTO_REL") {
+        let parts: Vec<f64> = rel.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+        if parts.len() == 3 {
+            let p = bot.position() + azalea::Vec3::new(parts[0], parts[1], parts[2]);
+            bot.goto(azalea::pathfinder::goals::BlockPosGoal(azalea::BlockPos::new(
+                p.x as i32,
+                p.y as i32,
+                p.z as i32,
+            )));
+        }
+    }
+    if let Ok(cps) = std::env::var("AUTOCLICK_CPS") {
+        let cps: u64 = cps.parse().unwrap_or(5);
+        tokio::spawn(autoclick_loop(bot.clone(), cps));
+    }
+}
+
 fn park_mode() -> bool {
     std::env::var("CAPTCHA_PARK").ok().as_deref() == Some("1")
 }
@@ -262,28 +340,17 @@ fn join_opts_from_env() -> azalea::JoinOpts {
 
 async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
-        Event::Spawn => {
-            if !park_mode() {
-                if let Ok(cmds) = std::env::var("JOIN_CMD") {
-                    for cmd in cmds.split(';').filter(|c| !c.is_empty()) {
-                        bot.chat(cmd);
-                    }
-                }
-                if let (Ok(msgs), Ok(secs)) =
-                    (std::env::var("SPAM_MESSAGES"), std::env::var("SPAM_SECS"))
-                {
-                    let messages: Vec<String> =
-                        msgs.split('|').map(|s| s.to_string()).collect();
-                    if !messages.is_empty() {
-                        tokio::spawn(spam_loop(bot.clone(), messages, secs));
-                    }
-                }
-            }
-        }
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
             if !park_mode() {
                 bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+                // 0.11.0 has no Event::Spawn; wait 2 s after Login so the bot
+                // is in the world before running spawn-time features.
+                let bot2 = bot.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    on_spawned(bot2).await;
+                });
             }
             if std::env::var("ANTIAFK").ok().as_deref() == Some("1") {
                 tokio::spawn(antiafk_loop(bot));
