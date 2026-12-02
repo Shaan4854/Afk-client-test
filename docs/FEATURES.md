@@ -40,3 +40,22 @@ Note: stop condition 'log out if hit' triggers on ANY health loss (fall, fire, s
 - Community macro sharing: share codes (afkmacro1:...) plus a library folder community-macros/ filled by pull request. There is NO hosted community server and no download from the internet. Every import is re-validated.
 - Spawner-farm macros: 2 more official macros (grinder, loot sell). They are generic macros; no real spawner was tested (vanilla test server), the attack click path is tested on a live mob.
 - Autoclicker/mouse left click hit a live mob: verified (mouse test).
+
+## Final test table (CI run https://github.com/Shaan4854/Afk-client-test/actions/runs/46806504919, commit 375ba0d)
+
+All tests run on an own local Paper server inside the CI runner. No third-party servers.
+
+| Feature | Test | Result |
+| --- | --- | --- |
+| Core client, manager API, auth, validators, saved, toggles, schedule | smoke.js, manager.test.js, edge-*.js, saved.js, toggles.js, schedule*.js | PASS |
+| Proxy, join command, auto-eat, spam chat/click, stop webhook | proxy*.js, joincmd.js, autoeat-toggle.js, spam-chat-click.js, stop-webhook.js | PASS |
+| Inventory, GUI join (name, slot, missing item), goto step, /sell macro, spawner macros, grinder | inventory-live.js, plugin-live.js | PASS |
+| 3D viewer, tracers, zoom, free-fly freecam, dashboard | viewer.js + screenshots in the ci-out artifact | PASS |
+| Sonar map captcha: bot parks and waits for a human, never solves it | captcha-park.js in the sonar-captcha job | PASS |
+| Discord webhook against a local receiver | stop-webhook.js | PASS |
+| Real Discord delivery | none | UNTESTABLE (only a local receiver was tested) |
+| Captcha answered by a human | captcha-live.js | MANUAL ONLY, not in CI |
+| Spawner farms on third-party servers | none | UNTESTABLE (own server only) |
+| 3D view on 1.21.8 | none | NOT SUPPORTED (viewer library supports 1.21.1 and 1.21.4) |
+
+Freecam limits: it only shows chunks the bot has loaded. Turning it off needs a reload of the 3D page.
