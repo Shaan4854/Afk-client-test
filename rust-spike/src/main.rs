@@ -43,7 +43,7 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn antiafk_loop(bot: Client) {
+async fn antiafk_loop(mut bot: Client) {
     let secs: u64 = std::env::var("ANTIAFK_SECS")
         .ok()
         .and_then(|s| s.parse().ok())
