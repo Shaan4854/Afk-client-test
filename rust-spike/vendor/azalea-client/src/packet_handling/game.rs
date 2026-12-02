@@ -1541,7 +1541,22 @@ pub fn process_packet_events(ecs: &mut World) {
             ClientboundGamePacket::SetCamera(_) => {}
             ClientboundGamePacket::SetDisplayObjective(_) => {}
             ClientboundGamePacket::SetObjective(_) => {}
-            ClientboundGamePacket::SetPassengers(_) => {}
+            ClientboundGamePacket::SetPassengers(p) => {
+                // Instinct patch: track when the local player starts/stops riding.
+                let own_id = ecs.get::<MinecraftEntityId>(player_entity).map(|i| i.0);
+                let mine = own_id.map(|id| p.passengers.contains(&id)).unwrap_or(false);
+                if mine {
+                    ecs.entity_mut(player_entity)
+                        .insert(crate::movement::Riding::new(p.vehicle));
+                } else if ecs
+                    .get::<crate::movement::Riding>(player_entity)
+                    .map(|r| r.vehicle == p.vehicle)
+                    .unwrap_or(false)
+                {
+                    ecs.entity_mut(player_entity)
+                        .remove::<crate::movement::Riding>();
+                }
+            }
             ClientboundGamePacket::SetPlayerTeam(_) => {}
             ClientboundGamePacket::SetScore(_) => {}
             ClientboundGamePacket::SetSimulationDistance(_) => {}

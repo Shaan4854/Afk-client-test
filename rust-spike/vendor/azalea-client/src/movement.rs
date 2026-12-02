@@ -3,12 +3,14 @@ use std::backtrace::Backtrace;
 use azalea_core::position::Vec3;
 use azalea_core::tick::GameTick;
 use azalea_entity::{metadata::Sprinting, Attributes, Jumping};
-use azalea_entity::{InLoadedChunk, LastSentPosition, LookDirection, Physics, Position};
+use azalea_entity::{EntityKind, InLoadedChunk, LastSentPosition, LookDirection, Physics, Position};
 use azalea_physics::{ai_step, PhysicsSet};
 use azalea_protocol::packets::game::ServerboundPlayerCommand;
 use azalea_protocol::packets::{
     game::{
         s_client_tick_end::ServerboundClientTickEnd,
+        s_move_vehicle::ServerboundMoveVehicle,
+        s_paddle_boat::ServerboundPaddleBoat,
         s_move_player_pos::ServerboundMovePlayerPos,
         s_move_player_pos_rot::ServerboundMovePlayerPosRot,
         s_move_player_rot::ServerboundMovePlayerRot,
@@ -18,7 +20,7 @@ use azalea_protocol::packets::{
 };
 use azalea_world::{MinecraftEntityId, MoveEntityError};
 use bevy_app::{App, Plugin, Update};
-use bevy_ecs::prelude::{Event, EventWriter};
+use bevy_ecs::prelude::{Commands, Event, EventWriter, Without};
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::{
     component::Component, entity::Entity, event::EventReader, query::With,
@@ -69,6 +71,7 @@ impl Plugin for PlayerMovePlugin {
                         .before(ai_step),
                     send_sprinting_if_needed.after(azalea_entity::update_in_loaded_chunk),
                     send_position.after(PhysicsSet),
+                    send_riding,
                 )
                     .chain(),
             );
@@ -154,7 +157,7 @@ pub fn send_position(
             &mut Physics,
             &mut LastSentLookDirection,
         ),
-        With<InLoadedChunk>,
+        (With<InLoadedChunk>, Without<Riding>),
     >,
     mut send_packet_events: EventWriter<SendPacketEvent>,
 ) {
@@ -251,6 +254,125 @@ pub fn send_position(
         // AFK-spike patch: vanilla 1.21.2+ clients send ClientTickEnd at the end of every
         // client tick, after that tick's movement packet. Upstream 0.11.0 never sends it;
         // Sonar's check requires it ("expected client tick end but got position").
+        send_packet_events.send(SendPacketEvent {
+            sent_by: entity,
+            packet: ServerboundClientTickEnd.into_variant(),
+        });
+    }
+}
+
+/// Instinct patch: the local player is riding a vehicle (set by SetPassengers).
+/// A vanilla client does not send normal position packets while riding. Per tick
+/// it sends PaddleBoat + MoveVehicle (boats), a Rot packet and ClientTickEnd.
+/// Sonar's vehicle check expects exactly that. The boat falls with vanilla
+/// gravity (motion -= 0.04 per tick) like a boat in the air.
+#[derive(Component, Debug)]
+pub struct Riding {
+    pub vehicle: u32,
+    seen: bool,
+    init: bool,
+    x: f64,
+    y: f64,
+    z: f64,
+    motion: f64,
+}
+impl Riding {
+    pub fn new(vehicle: u32) -> Self {
+        Self {
+            vehicle,
+            seen: false,
+            init: false,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            motion: 0.0,
+        }
+    }
+}
+
+#[allow(clippy::type_complexity)]
+pub fn send_riding(
+    mut commands: Commands,
+    mut query: Query<(
+        Entity,
+        &mut Riding,
+        &mut Position,
+        &LookDirection,
+        &mut Physics,
+        &crate::local_player::InstanceHolder,
+    )>,
+    kinds: Query<&EntityKind>,
+    positions: Query<&Position, Without<Riding>>,
+    mut send_packet_events: EventWriter<SendPacketEvent>,
+) {
+    for (entity, mut riding, mut position, direction, mut physics, holder) in query.iter_mut() {
+        let vehicle_ecs = holder
+            .instance
+            .read()
+            .entity_by_id
+            .get(&MinecraftEntityId(riding.vehicle))
+            .copied();
+        let Some(v) = vehicle_ecs else {
+            if riding.seen {
+                commands.entity(entity).remove::<Riding>();
+            }
+            continue;
+        };
+        riding.seen = true;
+        let kind = kinds
+            .get(v)
+            .map(|k| format!("{:?}", k))
+            .unwrap_or_default();
+        let is_boat = kind.contains("Boat") || kind.contains("Raft");
+        let Ok(vpos) = positions.get(v) else {
+            continue;
+        };
+        if !riding.init {
+            riding.x = vpos.x;
+            riding.y = vpos.y;
+            riding.z = vpos.z;
+            riding.motion = 0.0;
+            riding.init = true;
+        }
+        let (px, py, pz) = if is_boat {
+            riding.motion -= 0.03999999910593033;
+            let m = riding.motion;
+            riding.y += m;
+            (riding.x, riding.y, riding.z)
+        } else {
+            (vpos.x, vpos.y, vpos.z)
+        };
+        // the passenger sits at the vehicle
+        position.x = px;
+        position.y = py;
+        position.z = pz;
+        physics.velocity = Vec3::default();
+        if is_boat {
+            send_packet_events.send(SendPacketEvent {
+                sent_by: entity,
+                packet: ServerboundPaddleBoat {
+                    left: false,
+                    right: false,
+                }
+                .into_variant(),
+            });
+            send_packet_events.send(SendPacketEvent {
+                sent_by: entity,
+                packet: ServerboundMoveVehicle {
+                    pos: Vec3::new(px, py, pz),
+                    look_direction: *direction,
+                }
+                .into_variant(),
+            });
+        }
+        send_packet_events.send(SendPacketEvent {
+            sent_by: entity,
+            packet: ServerboundMovePlayerRot {
+                look_direction: *direction,
+                on_ground: false,
+            }
+            .into_variant(),
+        });
         send_packet_events.send(SendPacketEvent {
             sent_by: entity,
             packet: ServerboundClientTickEnd.into_variant(),
