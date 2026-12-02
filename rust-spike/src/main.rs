@@ -15,8 +15,16 @@
 //   STOP_ON_PLAYER=1  log out when a player outside our swarm appears (F3)
 //   BOT_PREFIX     bot name prefix, default "rs" (so a second process can be
 //                  given distinct names in tests)
+//   JOIN_CMD       chat/command(s) to send once fully spawned, ';'-separated (F4)
+//   SCHEDULE       online window "HH:MM-HH:MM" (system local time): waits for
+//                  the window before joining, logs out when it ends, rejoins
+//                  when it next opens (F5)
+//   SPAM_MESSAGES  '|'-separated messages for the spam timer (F7)
+//   SPAM_SECS      spam interval seconds, fixed ("5") or random range ("2-5")
+//   CHAT_LOG_DIR   directory for per-bot chat history files (F8, 5000 lines max)
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
+use chrono::{Local, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -30,6 +38,9 @@ static WEBHOOK_TX: OnceLock<tokio::sync::mpsc::UnboundedSender<String>> = OnceLo
 static OWN_NAMES: OnceLock<HashSet<String>> = OnceLock::new();
 static LAST_HEALTH: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
 static STOPPED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+static SCHED_OFF: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+static SWARM: OnceLock<Swarm> = OnceLock::new();
+static ACCOUNTS: OnceLock<Vec<Account>> = OnceLock::new();
 
 fn alert(msg: String) {
     eprintln!("alert: {msg}");
@@ -68,6 +79,136 @@ async fn webhook_consumer(url: String, mut rx: tokio::sync::mpsc::UnboundedRecei
     }
 }
 
+fn parse_window(s: &str) -> Option<(u32, u32)> {
+    let (a, b) = s.split_once('-')?;
+    let parse = |t: &str| -> Option<u32> {
+        let (h, m) = t.split_once(':')?;
+        Some(h.parse::<u32>().ok()? * 60 + m.parse::<u32>().ok()?)
+    };
+    Some((parse(a)?, parse(b)?))
+}
+
+fn now_minutes() -> u32 {
+    let n = Local::now();
+    n.hour() * 60 + n.minute()
+}
+
+fn in_window(w: (u32, u32), t: u32) -> bool {
+    if w.0 <= w.1 {
+        t >= w.0 && t < w.1
+    } else {
+        t >= w.0 || t < w.1
+    }
+}
+
+fn schedule_window() -> Option<(u32, u32)> {
+    std::env::var("SCHEDULE").ok().and_then(|s| parse_window(&s))
+}
+
+fn sched_mark_off(name: &str) {
+    SCHED_OFF
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap()
+        .insert(name.to_string());
+}
+
+fn sched_is_off(name: &str) -> bool {
+    SCHED_OFF
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap()
+        .contains(name)
+}
+
+/// Rejoin accounts whose schedule window opened again (F5).
+async fn schedule_loop(w: (u32, u32)) {
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        if !in_window(w, now_minutes()) {
+            continue;
+        }
+        let names: Vec<String> = SCHED_OFF
+            .get_or_init(|| Mutex::new(HashSet::new()))
+            .lock()
+            .unwrap()
+            .drain()
+            .collect();
+        for name in names {
+            let Some(accounts) = ACCOUNTS.get() else { break };
+            let Some(account) = accounts.iter().find(|a| a.username == name) else {
+                continue;
+            };
+            let Some(swarm) = SWARM.get() else { break };
+            if is_stopped(&name) {
+                continue;
+            }
+            eprintln!("schedule: window opened, rejoining {name}");
+            let mut swarm = swarm.clone();
+            let account = account.clone();
+            tokio::spawn(async move {
+                swarm
+                    .add_and_retry_forever_with_opts(&account, State::default(), &join_opts_from_env())
+                    .await;
+            });
+        }
+    }
+}
+
+/// Spam timer loop (F7): round-robin messages, fixed or random interval.
+async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
+    let mut i = 0usize;
+    loop {
+        let secs: u64 = if let Some((a, b)) = spec.split_once('-') {
+            let (a, b) = (a.parse().unwrap_or(5), b.parse().unwrap_or(5));
+            let span = b.saturating_sub(a) + 1;
+            let jitter = (std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.subsec_nanos() as u64)
+                .unwrap_or(0))
+                % span;
+            a + jitter
+        } else {
+            spec.parse().unwrap_or(5)
+        };
+        tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+        if is_stopped(&bot.profile.name) || sched_is_off(&bot.profile.name) {
+            return;
+        }
+        bot.chat(&messages[i % messages.len()]);
+        i += 1;
+    }
+}
+
+/// Append one line to the bot's chat history file (F8, 5000 lines max).
+fn chat_history_log(bot_name: &str, line: &str) {
+    let Ok(dir) = std::env::var("CHAT_LOG_DIR") else { return };
+    let path = format!("{dir}/{bot_name}.log");
+    let entry = format!(
+        "{} {line}\n",
+        Local::now().format("%Y-%m-%d %H:%M:%S")
+    );
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        use std::io::Write;
+        let _ = f.write_all(entry.as_bytes());
+    }
+    static COUNT: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+    let counts = COUNT.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut counts = counts.lock().unwrap();
+    let n = counts.entry(bot_name.to_string()).or_insert_with(|| {
+        std::fs::read_to_string(&path).map(|s| s.lines().count() as u64).unwrap_or(0)
+    });
+    *n += 1;
+    if *n > 5000 {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            let keep: Vec<&str> = text.lines().collect();
+            let keep = &keep[keep.len().saturating_sub(4000)..];
+            let _ = std::fs::write(&path, keep.join("\n") + "\n");
+        }
+        *n = 4000;
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let n: usize = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
@@ -83,6 +224,17 @@ async fn main() {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         WEBHOOK_TX.set(tx).ok();
         tokio::spawn(webhook_consumer(url, rx));
+    }
+    ACCOUNTS.set(accounts.clone()).ok();
+    if let Ok(dir) = std::env::var("CHAT_LOG_DIR") {
+        std::fs::create_dir_all(&dir).ok();
+    }
+    // F5: if a window is configured and it is closed right now, wait for it.
+    if let Some(w) = schedule_window() {
+        while !in_window(w, now_minutes()) {
+            eprintln!("schedule: outside the online window, waiting");
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        }
     }
     let r = SwarmBuilder::new()
         .add_accounts(accounts)
@@ -110,6 +262,24 @@ fn join_opts_from_env() -> azalea::JoinOpts {
 
 async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
+        Event::Spawn => {
+            if !park_mode() {
+                if let Ok(cmds) = std::env::var("JOIN_CMD") {
+                    for cmd in cmds.split(';').filter(|c| !c.is_empty()) {
+                        bot.chat(cmd);
+                    }
+                }
+                if let (Ok(msgs), Ok(secs)) =
+                    (std::env::var("SPAM_MESSAGES"), std::env::var("SPAM_SECS"))
+                {
+                    let messages: Vec<String> =
+                        msgs.split('|').map(|s| s.to_string()).collect();
+                    if !messages.is_empty() {
+                        tokio::spawn(spam_loop(bot.clone(), messages, secs));
+                    }
+                }
+            }
+        }
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
             if !park_mode() {
@@ -121,6 +291,7 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         }
         Event::Chat(m) => {
             let text = m.message().to_string();
+            chat_history_log(&bot.profile.name, &text);
             if park_mode() {
                 eprintln!("chat(park): {text}");
                 let l = text.to_lowercase();
@@ -148,6 +319,16 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
             }
         }
         Event::Tick => {
+            if let Some(w) = schedule_window() {
+                let name = bot.profile.name.clone();
+                if !in_window(w, now_minutes()) && !sched_is_off(&name) {
+                    eprintln!("schedule: window closed, {name} logging out");
+                    alert(format!("schedule-off: {name} logged out (window closed)"));
+                    sched_mark_off(&name);
+                    bot.disconnect();
+                    return Ok(());
+                }
+            }
             if std::env::var("STOP_ON_HIT").ok().as_deref() == Some("1") {
                 let name = bot.profile.name.clone();
                 if is_stopped(&name) {
@@ -216,9 +397,16 @@ async fn antiafk_loop(mut bot: Client) {
 async fn swarm_handle(swarm: Swarm, event: SwarmEvent, _s: SwarmState) -> anyhow::Result<()> {
     if let SwarmEvent::Disconnect(account, join_opts) = event {
         eprintln!("swarm: {} disconnected", account.username);
+        if SWARM.get().is_none() {
+            SWARM.set(swarm.clone()).ok();
+            if let Some(w) = schedule_window() {
+                tokio::spawn(schedule_loop(w));
+            }
+        }
         if std::env::var("RECONNECT").ok().as_deref() == Some("1")
             && !park_mode()
             && !is_stopped(&account.username)
+            && !sched_is_off(&account.username)
         {
             let mut swarm = swarm.clone();
             tokio::spawn(async move {
