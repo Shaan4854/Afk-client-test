@@ -70,6 +70,19 @@ def last_pos(name):
 
 failures = []
 
+# Deterministic arena: flat worlds have slime chunks and a single /kill splits
+# big slimes into smaller ones, leaving a fresh swarm that shoves the bot around
+# (F10-goto drift, F6 craft/trade misses). Disable spawning and converge kills.
+console("gamerule doMobSpawning false")
+console("gamerule doDaylightCycle false")
+console("time set midnight")
+for _ in range(10):
+    _b = len(read(SERVER_LOG))
+    console("kill @e[type=slime]")
+    time.sleep(0.7)
+    if "No entity was found" in read(SERVER_LOG)[_b:]:
+        break
+
 # Phases live in movement-phases.py (split at "# Phase X"). Each phase gets one
 # retry; the first-try result stays in the output and is listed as flaky.
 import os as _os

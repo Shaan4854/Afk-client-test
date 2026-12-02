@@ -106,8 +106,15 @@ def e_autoaim():
     console("time set midnight")
     console("gamerule doMobSpawning false")
     console("kill @e[type=zombie]")
-    console("kill @e[type=slime]")
     console("kill @e[type=!player]")
+    # /kill splits big slimes into smaller ones; repeat until a pass finds none,
+    # otherwise tiny slimes swarm the bot and soak up the click-left attacks
+    for _ in range(10):
+        b0 = len(read(LOG))
+        console("kill @e[type=slime]")
+        time.sleep(0.6)
+        if "No entity was found" in read(LOG)[b0:]:
+            break
 
     def spawn(base):
         # wait for THIS run's bot to join (the log accumulates across scenarios, so an

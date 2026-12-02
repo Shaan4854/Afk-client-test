@@ -51,13 +51,23 @@ def joins(since, who="rs0"):
     return len(re.findall(who + r" joined the game", read(LOG)[since:]))
 
 
+def clear_slimes():
+    # /kill splits big slimes into smaller ones; repeat until a pass finds none
+    for _ in range(10):
+        b0 = len(read(LOG))
+        console("kill @e[type=slime]")
+        time.sleep(0.6)
+        if "No entity was found" in read(LOG)[b0:]:
+            break
+
+
 console("scoreboard objectives add sn minecraft.custom:minecraft.sneak_time")
 console("scoreboard objectives add used minecraft.used:minecraft.snowball")
 console("gamerule sendCommandFeedback true")
 console("scoreboard objectives add snk dummy")
 console("gamerule doDaylightCycle false")
 console("gamerule doMobSpawning false")
-console("kill @e[type=slime]")
+clear_slimes()
 console("time set midnight")  # zombies burn in daylight, which would fake damage
 os.makedirs("/tmp/mc/world/datapacks/t/data/t/predicate", exist_ok=True)
 json.dump({"pack": {"pack_format": 61, "description": "t"}}, open("/tmp/mc/world/datapacks/t/pack.mcmeta", "w"))
@@ -119,7 +129,7 @@ def s1():
         {"type": "gui", "slot": 5},
     ]}])
     console("kill @e[type=zombie]")
-    console("kill @e[type=slime]")
+    clear_slimes()
     cl = run_client(m, err="/tmp/m2-s1.err")
     time.sleep(8)
     console("item replace entity rs0 hotbar.0 with snowball 16")
