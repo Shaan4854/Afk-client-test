@@ -30,6 +30,7 @@
 //   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
 //   INV_EQUIP=0..8  select that hotbar slot (F6 equip)
 //   INV_DROP_SLOT=n throw the whole stack in player-menu slot n (36 = hotbar 0) (F6 drop)
+//   INV_CRAFT=1     2x2 craft: move the hotbar-0 stack into crafting slot 1, shift-click the output (F6 craft)
 //   CHEST_TAKE=1    open the nearest chest within 5 blocks and shift-click every stack out (F6 chest)
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
@@ -344,6 +345,22 @@ async fn inv_actions(mut bot: Client) {
         }
     }
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    if std::env::var("INV_CRAFT").is_ok() {
+        // player inventory menu: 0 = craft output, 1..=4 = 2x2 grid, 36 = hotbar 0
+        match bot.open_inventory() {
+            Some(inv) => {
+                use azalea::inventory::operations::{PickupClick, QuickMoveClick};
+                inv.click(PickupClick::Left { slot: Some(36) });
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                inv.click(PickupClick::Left { slot: Some(1) });
+                tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+                inv.click(QuickMoveClick::Left { slot: 0 });
+                eprintln!("inv: craft clicks sent");
+                tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+            }
+            None => eprintln!("inv: craft - could not open inventory"),
+        }
+    }
     if let Ok(slot) = std::env::var("INV_DROP_SLOT") {
         if let Ok(slot) = slot.parse::<u16>() {
             match bot.open_inventory() {
@@ -546,6 +563,7 @@ async fn on_spawned(bot: Client) {
     if std::env::var("INV_EQUIP").is_ok()
         || std::env::var("INV_DROP_SLOT").is_ok()
         || std::env::var("CHEST_TAKE").is_ok()
+        || std::env::var("INV_CRAFT").is_ok()
     {
         tokio::spawn(inv_actions(bot.clone()));
     }

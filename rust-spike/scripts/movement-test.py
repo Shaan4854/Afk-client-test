@@ -160,6 +160,22 @@ print(_json.dumps({"test": "F11-macros", "chat_seen": chat[-5:], "slot": slot_va
 if not f11:
     failures.append("F11-macros")
 
+# Phase E: F6 2x2 craft - oak logs in hotbar.0 become planks via the crafting grid.
+console("clear rs0")
+p = run_client({"INV_CRAFT": "1", "INV_DELAY": "12"})
+time.sleep(6)
+console("item replace entity rs0 hotbar.0 with oak_log 4")
+for _ in range(30):
+    time.sleep(1)
+    console("data get entity rs0 Inventory")
+    time.sleep(0.4)
+stop(p)
+inv_lines = [l for l in read(SERVER_LOG).splitlines() if "rs0 has the following entity data: [" in l and "id:" in l]
+planks = any("minecraft:oak_planks" in l for l in inv_lines)
+print(json.dumps({"test": "F6-craft", "inv_samples": len(inv_lines), "planks": planks, "ok": planks}))
+if not planks:
+    failures.append("F6-craft")
+
 if failures:
     print("FAILED: " + ", ".join(failures), file=sys.stderr)
     sys.exit(1)
