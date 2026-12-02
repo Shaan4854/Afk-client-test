@@ -12,7 +12,9 @@ const FIFO = process.env.MC_FIFO || '/tmp/mc/in.fifo'; const con = (c) => fs.wri
   const name = 'F3' + (Date.now() % 10000);
   const bot = (await call('POST', '/bots', { name: 'F3', host: '127.0.0.1', port: 25565, username: name, version: process.env.MC_VERSION || '1.21.4' })).body;
   await call('POST', `/bots/${bot.id}/start`); const ses = sessions.get(bot.id);
-  for (let i = 0; i < 40 && !ses.status.connected; i++) await sleep(500); assert(ses.status.connected, 'no join'); await sleep(2000); con('kill @e[type=!player]'); await sleep(1500);
+  for (let i = 0; i < 40 && !ses.status.connected; i++) await sleep(500); assert(ses.status.connected, 'no join'); await sleep(2000); con('kill @e[type=!player]'); await sleep(500);
+  // a closed stone room around the bot: no water, no hostile mobs wandering in, same spot on every machine
+  con(`execute at ${name} run fill ~-4 ~-1 ~-4 ~4 ~5 ~4 minecraft:stone hollow`); con(`execute at ${name} run fill ~-3 ~ ~-3 ~3 ~4 ~3 minecraft:air`); con(`execute at ${name} run fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:stone`); await sleep(2500);
   const inv = (op, b) => call('POST', `/bots/${bot.id}/inv/${op}`, b || {});
   // tracers without 3D view is a clean 400
   assert.equal((await inv('tracers', { on: true })).status, 400);
