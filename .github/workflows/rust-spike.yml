@@ -106,6 +106,28 @@ jobs:
       - name: Sonar server log tail
         if: always()
         run: tail -40 /tmp/mc-sonar/log.txt || true
+  sonar-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -20
+      - name: Start local Paper + Sonar (gravity+vehicle checks ON, captcha OFF, own server)
+        run: SONAR_MODE=checks bash rust-spike/scripts/start-sonar-paper.sh
+      - name: Sonar gravity + vehicle probe (verdict in output)
+        run: set -o pipefail; python3 rust-spike/scripts/sonar-checks-test.py rust-spike/target/release/azalea-spike | tee sonar-checks.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sonar-checks-out, path: "sonar-checks.jsonl\n/tmp/sonar-checks.err\n/tmp/mc-sonar/log.txt", if-no-files-found: warn }
+      - name: Sonar server log tail
+        if: always()
+        run: tail -40 /tmp/mc-sonar/log.txt || true
   proxy:
     runs-on: ubuntu-latest
     timeout-minutes: 20

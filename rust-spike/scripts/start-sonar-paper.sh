@@ -23,16 +23,19 @@ P
 run() { rm -f in.fifo log.txt; mkfifo in.fifo; setsid nohup bash -c 'tail -f in.fifo | java -Xmx1G -jar paper.jar --nogui > log.txt 2>&1' >/dev/null 2>&1 & for i in $(seq 120); do grep -q "Done (" log.txt 2>/dev/null && return 0; sleep 2; done; tail -30 log.txt; return 1; }
 run; echo stop > in.fifo; sleep 10; pkill -f paper.jar || true; sleep 2
 CFG=plugins/Sonar/config.yml; test -f $CFG
-DIR=$DIR python3 - <<'PY'
+DIR=$DIR SONAR_MODE=${SONAR_MODE:-captcha} python3 - <<'PY'
 import re
 import os
 p=os.environ['DIR']+'/plugins/Sonar/config.yml'; s=open(p).read()
 # other Sonar checks (collision, vehicle) off: this job is only about the map captcha
-s=re.sub(r'(collision:\n(?:.*\n)*?\s+timing: )\w+', r'\1NEVER', s, count=1)
-s=re.sub(r'(vehicle:\n(?:.*\n)*?\s+timing: )\w+', r'\1NEVER', s, count=1)
-s=re.sub(r'(map-captcha:\n(?:.*\n)*?\s+timing: )\w+', r'\1ALWAYS', s, count=1)
+mode=os.environ.get('SONAR_MODE','captcha')
+# captcha: only the map captcha. checks: only collision (gravity) + vehicle (boat), captcha off.
+on,off=('ALWAYS','NEVER')
+s=re.sub(r'(collision:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(on if mode=='checks' else off), s, count=1)
+s=re.sub(r'(vehicle:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(on if mode=='checks' else off), s, count=1)
+s=re.sub(r'(map-captcha:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(off if mode=='checks' else on), s, count=1)
 s=re.sub(r'max-duration: \d+', 'max-duration: 20000', s, count=1)
 open(p,'w').write(s)
 PY
-grep -n "timing: ALWAYS\|max-duration" $CFG | head
+grep -n "timing:\|max-duration\|^  [a-z-]*:$" $CFG | head -40
 run; echo "Paper $V + Sonar (captcha ALWAYS) is up"

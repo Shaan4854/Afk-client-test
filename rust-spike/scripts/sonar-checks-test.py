@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# Sonar gravity (collision) + vehicle (boat) checks, map captcha OFF. Own local
+# Paper + Sonar only. Question: does the Rust bot pass them and reach the real
+# server? A probe: prints the verdict and exits 0 either way (the verdict is the
+# answer, not a CI gate). Sonar blacklists an IP after failures, so one run per server.
+import subprocess, sys, time, os, json
+
+BIN = sys.argv[1]
+LOG = "/tmp/mc-sonar/log.txt"
+ERR = "/tmp/sonar-checks.err"
+subprocess.run("pkill -x azalea-spike || true", shell=True)
+time.sleep(2)
+p = subprocess.Popen([BIN, "1"], stdout=subprocess.DEVNULL, stderr=open(ERR, "w"), env=dict(os.environ))
+time.sleep(50)
+alive = p.poll() is None
+if alive:
+    p.kill()
+time.sleep(1)
+err = open(ERR, errors="ignore").read()
+log = open(LOG, errors="ignore").read() if os.path.exists(LOG) else ""
+joined = "rs0 joined the game" in log
+chatted = "<rs0> hello from rust bot" in log
+kicked = [l for l in log.splitlines() if "rs0" in l and ("lost connection" in l or "Disconnect" in l or "Sonar" in l)][-6:]
+print(json.dumps(dict(test="sonar-gravity-vehicle", joined_real_server=joined, chatted=chatted,
+                      still_connected=alive, panicked="panicked" in err,
+                      verdict="PASS" if joined and chatted else "FAIL", sonar_lines=kicked)), flush=True)
+sys.stdout.write("--- client stderr tail ---\n" + err[-1500:] + "\n")
+sys.exit(0)
