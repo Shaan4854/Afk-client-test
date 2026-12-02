@@ -85,11 +85,11 @@ console("kill @e[type=zombie]")
 time.sleep(1)
 p = run_client({"AUTOCLICK_CPS": "5"})
 time.sleep(10)
-console("execute at rs0 run summon zombie ~1 ~ ~ {NoAI:1b}")
+console("execute at rs0 run summon zombie ~1 ~ ~ {NoAI:1b,Tags:["rs9"]}")
 deadline = time.time() + 45
 f9 = False
 while time.time() < deadline:
-    console("data get entity @e[type=zombie,limit=1] Health")
+    console("data get entity @e[type=zombie,tag=rs9,limit=1] Health")
     time.sleep(4)
     tail = read(SERVER_LOG)[-3000:]
     if "No entity was found" in tail:
