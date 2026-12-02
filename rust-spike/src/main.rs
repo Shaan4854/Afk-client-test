@@ -684,7 +684,7 @@ fn tmacro_steps<'a>(
                 "sneak" => {
                     use azalea::protocol::packets::game::s_player_input::ServerboundPlayerInput;
                     let on = s.get("on").and_then(|v| v.as_bool()).unwrap_or(false);
-                    let _ = bot.write_packet(ServerboundPlayerInput {
+                    let r = bot.write_packet(ServerboundPlayerInput {
                         forward: false,
                         backward: false,
                         left: false,
@@ -693,7 +693,11 @@ fn tmacro_steps<'a>(
                         shift: on,
                         sprint: false,
                     });
-                    eprintln!("tmacro: sneak {on}");
+                    eprintln!("tmacro: sneak {on} (packet write ok: {})", r.is_ok());
+                    if on {
+                        // keep the shift state alive for the next ticks like a held key
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    }
                 }
                 "click" => {
                     use azalea::protocol::packets::game::s_interact::InteractionHand;

@@ -16,6 +16,7 @@ simulation-distance=4
 difficulty=easy
 max-players=100
 P
+if [ -n "$FLAT" ]; then echo 'level-type=minecraft\:flat' >> server.properties; fi
 rm -f in.fifo; mkfifo in.fifo
 setsid nohup bash -c 'tail -f in.fifo | java -Xmx1G -jar paper.jar --nogui > log.txt 2>&1' >/dev/null 2>&1 &
 for i in $(seq 120); do grep -q "Done (" log.txt 2>/dev/null && { echo "Paper $V is up"; exit 0; }; sleep 2; done

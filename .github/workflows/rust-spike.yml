@@ -217,7 +217,7 @@ jobs:
         working-directory: rust-spike
         run: cargo build --release 2>&1 | tail -20
       - name: Start local Paper 1.21.4 (own server inside the runner)
-        run: bash rust-spike/scripts/start-paper.sh
+        run: FLAT=1 bash rust-spike/scripts/start-paper.sh
       - name: F10 goto pathfinding + F9 autoclicker on a live mob
         run: set -o pipefail; python3 rust-spike/scripts/movement-test.py rust-spike/target/release/azalea-spike | tee movement.jsonl
       - uses: actions/upload-artifact@v4
@@ -236,7 +236,7 @@ jobs:
         working-directory: rust-spike
         run: cargo build --release 2>&1 | tail -30
       - name: Start local Paper 1.21.4 (own server inside the runner)
-        run: bash rust-spike/scripts/start-paper.sh
+        run: FLAT=1 bash rust-spike/scripts/start-paper.sh
       - name: F11c macro steps and conditions (Node parity)
         run: set -o pipefail; python3 rust-spike/scripts/macros2-test.py rust-spike/target/release/azalea-spike | tee macros2.jsonl
       - uses: actions/upload-artifact@v4
