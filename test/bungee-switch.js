@@ -16,7 +16,7 @@ const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < m
   const mark = L().length; s.command('/server lifesteal');
   await sleep(30000);
   const after = L().slice(mark); console.log('--- bot log after /server lifesteal ---\n' + after.join('\n'));
-  try { console.log('--- proxy log tail ---\n' + fs.readFileSync('/tmp/bc/log.txt', 'utf8').split('\n').slice(-25).join('\n')); } catch {}
+  try { console.log('--- proxy log tail ---\n' + fs.readFileSync('/tmp/bc/log.txt', 'utf8').split('\n').filter((x) => !/plugin|module|extract|Extraction/i.test(x)).slice(-25).join('\n')); } catch {}
   const kicked = after.filter((l) => /Kicked|Disconnected/.test(l));
   assert.equal(kicked.length, 0, 'bot was kicked/disconnected by the server switch: ' + kicked.join(' | '));
   assert(s.status.connected !== false, 'bot not connected after the switch');
