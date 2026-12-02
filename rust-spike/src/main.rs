@@ -3,6 +3,9 @@
 //   RECONNECT=1    auto-reconnect with backoff after a disconnect (B3)
 //   ANTIAFK=1      periodic movement so the bot is not idle-kicked (B4)
 //   ANTIAFK_SECS   anti-AFK interval in seconds (default 45)
+//   CAPTCHA_PARK=1 verification mode (B5): never chat (a chat line could be
+//                  read as a captcha answer), log a park line when a captcha
+//                  prompt arrives, and never auto-reconnect after the kick
 use azalea::prelude::*;
 use azalea::swarm::prelude::*;
 
@@ -27,12 +30,27 @@ async fn main() {
     eprintln!("swarm ended: {:?}", r.err());
 }
 
+fn park_mode() -> bool {
+    std::env::var("CAPTCHA_PARK").ok().as_deref() == Some("1")
+}
+
 async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
         Event::Login => {
-            bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+            if !park_mode() {
+                bot.chat(&format!("hello from rust bot {}", bot.profile.name));
+            }
             if std::env::var("ANTIAFK").ok().as_deref() == Some("1") {
                 tokio::spawn(antiafk_loop(bot));
+            }
+        }
+        Event::Chat(m) => {
+            let text = m.message().to_string();
+            if park_mode() {
+                let l = text.to_lowercase();
+                if l.contains("captcha") || l.contains("verif") || l.contains("code") {
+                    eprintln!("[Human] Parked: verification challenge detected; waiting for a human");
+                }
             }
         }
         Event::Disconnect(reason) => {
@@ -63,7 +81,7 @@ async fn antiafk_loop(mut bot: Client) {
 async fn swarm_handle(swarm: Swarm, event: SwarmEvent, _s: SwarmState) -> anyhow::Result<()> {
     if let SwarmEvent::Disconnect(account, join_opts) = event {
         eprintln!("swarm: {} disconnected", account.username);
-        if std::env::var("RECONNECT").ok().as_deref() == Some("1") {
+        if std::env::var("RECONNECT").ok().as_deref() == Some("1") && !park_mode() {
             let mut swarm = swarm.clone();
             tokio::spawn(async move {
                 swarm
