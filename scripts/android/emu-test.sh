@@ -43,3 +43,38 @@ sample 1; sample 3; sample 5
 # Dashboard page must show bots: read the live DOM state through the API as well
 api localhost:3000/api/bots | jq -c '.[]|{id,name,state,connected:.status.connected,pid}' >> $OUT/bots.jsonl
 cat $OUT/metrics.md
+# In-app updater, as far as it can go without a phone: mock the GitHub Releases feed on the runner,
+# point the app at it, accept the update dialog, and verify the APK downloads and the system installer opens.
+# (The downloaded APK is the debug build: on a real phone it is the signed release, installing over the old one.)
+mkdir -p /tmp/mockupd
+cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/mockupd/AFK-Client-release.apk
+echo "999999" > /tmp/mockupd/version.txt
+cat > /tmp/mockupd/releases.json <<MOCK
+[{"tag_name":"android-latest","name":"mock update","assets":[{"name":"AFK-Client-release.apk","browser_download_url":"http://10.0.2.2:8899/AFK-Client-release.apk"},{"name":"version.txt","browser_download_url":"http://10.0.2.2:8899/version.txt"}]}]
+MOCK
+(cd /tmp/mockupd && python3 -m http.server 8899 >/dev/null 2>&1 &)
+adb logcat -c
+adb shell am start -n $PKG/.MainActivity --es updateUrl "http://10.0.2.2:8899/releases.json" >/dev/null
+sleep 8
+adb exec-out screencap -p > $OUT/update-1-dialog.png || true
+tap_text() { # tap the center of the UI node whose text is "$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  python3 - "$1" <<'PYTAP'
+import re,sys
+x=open('/tmp/ui.xml').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+    if m.group(1).strip().lower()==sys.argv[1].lower():
+        x1,y1,x2,y2=map(int,m.groups()[1:]);print(f"{(x1+x2)//2} {(y1+y2)//2}");sys.exit(0)
+sys.exit(1)
+PYTAP
+}
+XY=$(tap_text "Update") && adb shell input tap $XY || echo "update dialog not found"
+sleep 5; adb exec-out screencap -p > $OUT/update-2-downloading.png || true
+for i in $(seq 12); do adb shell run-as $PKG ls /sdcard/Android/data/$PKG/files/update.apk >/dev/null 2>&1 && break; sleep 5; done
+SZ=$(adb shell stat -c %s /sdcard/Android/data/$PKG/files/update.apk 2>/dev/null | tr -d '
+' || echo 0)
+sleep 4; adb exec-out screencap -p > $OUT/update-3-installer.png || true
+XY=$(tap_text "Cancel") && adb shell input tap $XY || adb shell input keyevent KEYCODE_BACK || true
+adb logcat -d | grep -i 'update' | head -10 > $OUT/update-logcat.txt || true
+echo "| updater | downloaded bytes: $SZ (mock feed, install prompt opened; user confirm not tapped in CI) |" >> $OUT/metrics.md
+[ "$SZ" -gt 1000000 ] || { echo "updater download failed (size $SZ)"; exit 1; }

@@ -3,6 +3,8 @@ on:
   push:
     branches: [android-app]
   workflow_dispatch:
+permissions:
+  contents: write # publish the signed APK as the android-latest prerelease the in-app updater reads
 jobs:
   node18:
     # The same engine as the app: Node 18 + sql.js + worker_threads, against the runner's own Paper.
@@ -35,8 +37,34 @@ jobs:
       - run: scripts/android/stage.sh
       - name: Build the debug APK
         run: gradle -p android assembleDebug --no-daemon --stacktrace
+        env: { VERSION_CODE: ${{ github.run_number }}, VERSION_NAME: 1.0.${{ github.run_number }} }
       - uses: actions/upload-artifact@v4
         with: { name: afk-client-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      # Signed release APK: one keystore, kept only in the RELEASE_KEYSTORE secret, so updates install over the old app.
+      - name: Build, sign and publish the release APK
+        env:
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          echo "$RELEASE_KEYSTORE" | base64 -d > /tmp/afk-release.keystore
+          gradle -p android assembleRelease --no-daemon --stacktrace
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          "$BT/apksigner" sign --ks /tmp/afk-release.keystore --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --out /tmp/AFK-Client-release.apk /tmp/aligned.apk
+          "$BT/apksigner" verify --print-certs /tmp/AFK-Client-release.apk | head -2
+          rm -f /tmp/afk-release.keystore /tmp/aligned.apk
+          cp /tmp/AFK-Client-release.apk android-out-release.apk
+          echo "$VERSION_CODE" > /tmp/version.txt
+          sha256sum /tmp/AFK-Client-release.apk > /tmp/sha256.txt
+          gh release view android-latest >/dev/null 2>&1 || gh release create android-latest --prerelease --title "AFK Client Android (latest)" --notes "Auto-built signed release. The app's updater tracks this prerelease. Own servers only, Java 1.21+."
+          gh release upload android-latest /tmp/AFK-Client-release.apk /tmp/version.txt /tmp/sha256.txt --clobber
+      - uses: actions/upload-artifact@v4
+        with: { name: afk-client-release-apk, path: android-out-release.apk }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - name: Local Paper for the emulator (own server in the runner)

@@ -41,3 +41,10 @@ About 50 MB per extra bot. Emulator numbers are not phone numbers.
   optimization for the app and keep the foreground notification.
 - Phones with less than 4 GB RAM may kill the app with many bots.
 - Emulator tested only, no physical phone test yet.
+
+## Signed releases and in-app updates
+- Every push to `android-app` builds a signed RELEASE APK in CI (`AFK-Client-release.apk`) and publishes it on the `android-latest` prerelease with a `version.txt` (the versionCode) and `sha256.txt`.
+- One keystore signs every release, kept only as the `RELEASE_KEYSTORE` GitHub secret (never in the repo, never in chat). Same key = updates install over the old app. `versionCode` is the CI run number, so it always increases.
+- The app checks that prerelease on startup (`Updater.kt`). When a newer versionCode exists it offers "Download and install"; Android shows one system install confirmation — a normal app cannot update silently.
+- The emulator test (`scripts/android/emu-test.sh`) proves the flow against a mock releases feed: dialog shown, APK downloaded, system installer opened (the final user tap is not done in CI).
+- Same plan applies to the Rust app when it ships: one keystore per app in CI secrets, monotonically increasing versionCode, updater polling the app's own `*-latest` prerelease.

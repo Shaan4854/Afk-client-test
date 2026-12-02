@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AFK Client</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{margin:0;height:100%;background:#0e1116;color:#dfe6ee;font:14px system-ui,sans-serif;overflow:hidden}
+#root{display:flex;flex-direction:column;height:100%}
+header{display:flex;gap:6px;align-items:center;padding:6px 8px;background:#161b22;border-bottom:1px solid #263041}
+header select,header button{background:#222b38;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;padding:6px 8px;font-size:13px}
+header select{flex:1;min-width:0}
+#live{font-size:11px;color:#7f7;margin-left:auto}
+#tabs{display:flex;background:#161b22;border-bottom:1px solid #263041}
+#tabs button{flex:1;padding:10px 0;background:none;border:0;color:#9aa8bb;font-size:14px;border-bottom:3px solid transparent}
+#tabs button.on{color:#fff;border-bottom-color:#4ea1ff}
+main{flex:1;min-height:0;overflow:auto;padding:8px}
+.pane{display:none;height:100%}.pane.on{display:block}
+#log{height:calc(100% - 92px);overflow:auto;background:#0a0d12;border:1px solid #263041;border-radius:6px;padding:6px;font:12px ui-monospace,monospace;word-break:break-word}
+#log div{margin:1px 0}.chat{color:#8fd}.error{color:#f77}.sonar{color:#fc6}.auth{color:#9cf}.system{color:#bbb}.mc{color:#ccf}
+.row{display:flex;gap:6px;margin:6px 0;align-items:center}
+input,select.f{background:#0a0d12;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;padding:9px;font-size:14px}
+input.grow{flex:1;min-width:0}
+button.b{background:#2b6cb0;color:#fff;border:0;border-radius:6px;padding:9px 12px;font-size:14px}
+button.g{background:#2a3446;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;padding:8px 10px;font-size:13px}
+.macros{display:flex;gap:6px;flex-wrap:wrap}
+.grid{display:grid;gap:3px}
+.slot{aspect-ratio:1;border:1px solid #33415a;border-radius:4px;background:#161b22;position:relative;display:flex;align-items:center;justify-content:center;font-size:10px;text-align:center;overflow:hidden;line-height:1.05;color:#fff;user-select:none}
+.slot.sel{outline:2px solid #4ea1ff}.slot.held{outline:2px solid #fc3}
+.slot .n{position:absolute;right:2px;bottom:1px;font-size:11px;font-weight:700;text-shadow:0 0 3px #000}
+h4{margin:10px 0 4px;font-size:12px;color:#9aa8bb;font-weight:600;text-transform:uppercase}
+#mapwrap{display:flex;flex-direction:column;align-items:center}
+#map{width:100%;max-width:420px;aspect-ratio:1;background:#000;border:1px solid #263041;border-radius:6px;image-rendering:pixelated}
+#ctl{background:#161b22;border-top:1px solid #263041;padding:6px 8px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,38px);gap:3px}
+#dpad button,#side button{background:#2a3446;color:#fff;border:1px solid #3a4a66;border-radius:8px;font-size:15px;padding:0}
+#dpad button:active,#side button:active,.hold{background:#2b6cb0!important}
+#side{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1}
+#side button{height:36px;font-size:12px}
+#side button.tg.on{background:#2b6cb0}
+#follow{display:flex;gap:4px;grid-column:1/4}
+#follow select{flex:1;min-width:0;background:#0a0d12;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;font-size:12px}
+#msg{font-size:12px;color:#fc6;min-height:16px}
+#drawer{display:none;position:absolute;inset:0;background:#0e1116;z-index:10;overflow:auto;padding:10px}
+#drawer.on{display:block}
+label.f{display:block;font-size:12px;color:#9aa8bb;margin:6px 0 2px}
+</style></head><body>
+<div id="root">
+<header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
+<div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button></div>
+<main>
+ <section class="pane on" id="p-console">
+  <div id="log"></div>
+  <div class="row"><input id="cmd" class="grow" placeholder="Chat, /command or .command (.help)" autocomplete="off"><button class="b" id="send">Send</button></div>
+  <div class="macros" id="macros"></div>
+ </section>
+ <section class="pane" id="p-inv">
+  <div class="row"><button class="g" id="openchest">Open nearest chest</button><button class="g" id="useitem">Use held item</button><button class="g" id="closewin">Close window</button></div>
+  <div id="msg"></div>
+  <div id="winbox" style="display:none"><h4 id="wintitle">Window</h4><div class="row"><label><input type="checkbox" id="shift"> Shift-click</label><span style="font-size:11px;color:#9aa8bb">long-press = right click</span></div><div id="wingrid" class="grid"></div></div>
+  <div id="invbox"><h4>Armor</h4><div id="armor" class="grid" style="grid-template-columns:repeat(5,1fr);max-width:300px"></div>
+  <h4>Inventory</h4><div id="invgrid" class="grid" style="grid-template-columns:repeat(9,1fr)"></div>
+  <h4>Hotbar</h4><div id="hotbar" class="grid" style="grid-template-columns:repeat(9,1fr)"></div>
+  <div id="itembar" class="row" style="display:none"><span id="itemname" style="flex:1"></span><button class="g" id="ihold">Hold</button><button class="g" id="idrop">Drop</button></div></div>
+ </section>
+ <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
+</main>
+<div id="ctl">
+ <div id="dpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="stopbtn">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div>
+ <div id="side">
+  <button data-k="jump">Jump</button><button class="tg" id="tsprint">Sprint</button><button class="tg" id="tsneak">Sneak</button>
+  <button id="turnl">⟲ Turn</button><button id="turnr">Turn ⟳</button><button id="clickb">Hit</button>
+  <div id="follow"><select id="players"><option value="">Follow player...</option></select><button id="followb" class="g">Follow</button></div>
+ </div>
+</div>
+<div id="drawer"><button class="g" id="closedrawer">✕ Close</button>
+ <h4>Add bot</h4>
+ <label class="f">Name</label><input id="n_name" class="grow" style="width:100%">
+ <label class="f">Server host (your own server)</label><input id="n_host" style="width:100%" placeholder="10.0.2.2 or your server">
+ <label class="f">Port</label><input id="n_port" value="25565" style="width:100%">
+ <label class="f">Username</label><input id="n_user" style="width:100%">
+ <label class="f">Version</label><input id="n_ver" value="1.21.4" style="width:100%">
+ <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="delbot">Delete selected</button></div>
+ <div id="dmsg" style="color:#fc6;font-size:12px"></div>
+ <h4>Mode</h4><div style="font-size:12px;color:#9aa8bb">Local = this phone runs the bots. Own servers only, Java 1.21+.</div>
+ <div class="row"><a id="classic" style="color:#8cf" href="/index.html">Classic dashboard</a></div>
+</div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let tok=((location.hash.match(/t=([\w-]+)/)||[])[1])||sessionStorage.getItem('tok')||'';
+if(tok)sessionStorage.setItem('tok',tok);
+let sock,bots=[],sel=null,tab='console',winOpen=null,pick=null;
+const api=(m,p,b)=>fetch('/api'+p,{method:m,headers:{'content-type':'application/json','x-admin-token':tok},body:b?JSON.stringify(b):undefined}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j});
+const inv=(op,b)=>sel?api('POST',`/bots/${sel}/inv/${op}`,b||{}):Promise.reject(new Error('select a bot first'));
+const say=t=>{$('msg').textContent=t||''};
+const color=n=>{if(!n)return'#161b22';const b=String(n).split('@')[0];let h=0;for(const c of b)h=(h*31+c.charCodeAt(0))>>>0;return`hsl(${h%360},40%,${30+h%20}%)`};
+const short=l=>String(l||'').replace(/_/g,' ').split(' ').map(w=>w[0]||'').join('').slice(0,3).toUpperCase();
+// ---- tabs
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='inv')loadInv();if(tab==='map')loadMap()});
+// ---- bots + socket
+function connect(){sock=io({auth:{token:tok}});sock.on('connect',()=>{$('live').textContent='live';if(sel)sock.emit('subscribe',sel)});sock.on('disconnect',()=>$('live').textContent='offline');
+ sock.on('connect_error',()=>$('live').textContent='no access (token)');
+ sock.on('bots',b=>{bots=b;drawBots()});sock.on('logHistory',d=>{if(d.id===sel){$('log').innerHTML='';d.logs.forEach(addLog)}});sock.on('logBatch',d=>{if(d.id===sel)d.batch.forEach(addLog)});}
+function drawBots(){const s=$('botsel');const keep=sel;s.innerHTML='';if(!bots.length){s.innerHTML='<option value="">No bots: tap ☰ to add one</option>';sel=null}
+ bots.forEach(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=`${b.name} · ${b.state}`;s.appendChild(o)});
+ if(bots.length){if(!bots.find(b=>b.id==keep))sel=bots[0].id;s.value=sel;if(keep!=sel&&sock)sock.emit('subscribe',sel)}
+ const b=bots.find(x=>x.id==sel);$('startstop').textContent=b&&b.state!=='stopped'?'Stop':'Start'}
+$('botsel').onchange=e=>{sel=Number(e.target.value);sock.emit('subscribe',sel);$('log').innerHTML='';drawBots()};
+$('startstop').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b)return;api('POST',`/bots/${sel}/${b.state!=='stopped'?'stop':'start'}`).catch(e=>say(e.message))};
+function addLog(l){const d=document.createElement('div');d.className=l.type||'';d.textContent=(l.time?l.time.slice(-8)+' ':'')+(l.msg||'');const L=$('log');const atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-30;L.appendChild(d);while(L.childElementCount>400)L.firstChild.remove();if(atEnd)L.scrollTop=L.scrollHeight}
+// ---- console
+const sendCmd=line=>{if(!sel||!line.trim())return;api('POST',`/bots/${sel}/command`,{line}).catch(e=>addLog({type:'error',msg:e.message}))};
+$('send').onclick=()=>{sendCmd($('cmd').value);$('cmd').value=''};$('cmd').onkeydown=e=>{if(e.key==='Enter')$('send').onclick()};
+function loadMacros(){const d=$('macros');d.innerHTML='';const b=bots.find(x=>x.id==sel);(b&&b.macros||[]).forEach(m=>{const x=document.createElement('button');x.className='g';x.textContent='▶ '+m.name;x.onclick=()=>inv('macroRun',{name:m.name}).catch(e=>addLog({type:'error',msg:e.message}));d.appendChild(x)})}
+setInterval(()=>{if(tab==='console')loadMacros()},3000);
+// ---- inventory
+const cell=(it,opts={})=>{const d=document.createElement('div');d.className='slot'+(opts.cls?' '+opts.cls:'');if(it){d.style.background=color(it.name);d.title=it.label;d.textContent=String(it.label||it.name).slice(0,9);if(it.count>1){const n=document.createElement('span');n.className='n';n.textContent=it.count;d.appendChild(n)}}return d};
+function press(el,tap,long){let t=null,fired=false;el.onpointerdown=()=>{fired=false;t=setTimeout(()=>{fired=true;long&&long()},500)};el.onpointerup=()=>{clearTimeout(t);if(!fired)tap()};el.onpointerleave=()=>clearTimeout(t);el.oncontextmenu=e=>e.preventDefault()}
+function drawInv(r){if(!r)return;const by={};r.items.forEach(i=>by[i.slot]=i);
+ const ar=$('armor');ar.innerHTML='';for(const [k,s] of [['head',5],['torso',6],['legs',7],['feet',8],['offhand',45]]){const c=cell(r.armor[k]||null);if(!r.armor[k])c.textContent=k[0].toUpperCase();ar.appendChild(c)}
+ const g=$('invgrid');g.innerHTML='';for(let s=9;s<36;s++)g.appendChild(slotEl(by[s],s,false,r));
+ const h=$('hotbar');h.innerHTML='';for(let s=36;s<45;s++)h.appendChild(slotEl(by[s],s,true,r))}
+function slotEl(it,s,hot,r){const c=cell(it,{cls:(pick===s?'sel ':'')+(hot&&r.held===s-36?'held':'')});press(c,()=>{if(hot)inv('hotbar',{slot:s-36}).then(()=>loadInv()).catch(e=>say(e.message));if(it){pick=s;$('itembar').style.display='flex';$('itemname').textContent=`${it.label} x${it.count} (slot ${s})`}else{pick=null;$('itembar').style.display='none'}drawInv(r)});return c}
+$('ihold').onclick=()=>{if(pick===null)return;inv('equip',{slot:pick,destination:'hand'}).then(()=>loadInv()).catch(e=>say(e.message))};
+$('idrop').onclick=()=>{if(pick===null)return;inv('drop',{slot:pick}).then(()=>{pick=null;$('itembar').style.display='none';loadInv()}).catch(e=>say(e.message))};
+function loadInv(){if(!sel)return;inv('inventory').then(drawInv).catch(e=>say(e.message))}
+function title(t){const pretty=s=>String(s).split('.').pop().replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());const walk=j=>typeof j==='string'?j:j&&typeof j==='object'?j.translate?pretty(j.translate):[(j.text||j.value&&walk(j.value)||''),...(j.extra||[]).map(walk)].join(''):'';try{const j=JSON.parse(t);return walk(j)||'Window'}catch{return t||'Window'}}
+function drawWin(w){winOpen=w;$('winbox').style.display=w?'block':'none';$('invbox').style.display=w?'none':'block';if(!w)return;$('wintitle').textContent=title(w.title);
+ const by={};w.slots.forEach(i=>by[i.slot]=i);const start=w.inventoryStart||w.slots.reduce((m,i)=>Math.max(m,i.slot+1),0);const total=start+36;const cols=/hopper/.test(w.type||'')?5:/dispenser|dropper/.test(w.type||'')?3:9;const g=$('wingrid');g.style.gridTemplateColumns=`repeat(${cols},1fr)`;g.innerHTML='';
+ for(let s=0;s<total;s++){const c=cell(by[s]||null);const click=btn=>inv('click',{slot:s,button:btn,mode:(btn===0&&$('shift').checked)?1:0}).then(r=>{if(r.slots)drawWin({...w,slots:r.slots})}).catch(e=>say(e.message));press(c,()=>click(0),()=>click(1));g.appendChild(c);if(s===start-1&&start%cols){}}}
+$('openchest').onclick=()=>inv('openChest').then(w=>inv('window').then(drawWin)).catch(e=>say(e.message));
+$('useitem').onclick=()=>inv('useItem').then(()=>setTimeout(pollWin,700)).catch(e=>say(e.message));
+$('closewin').onclick=()=>inv('closeWindow').then(()=>{drawWin(null);loadInv()}).catch(e=>say(e.message));
+function pollWin(){if(tab!=='inv'||!sel)return;inv('window').then(w=>{if(!winOpen||JSON.stringify(w.slots)!==JSON.stringify(winOpen.slots))drawWin(w)}).catch(()=>{if(winOpen){drawWin(null);loadInv()}})}
+setInterval(pollWin,1200);setInterval(()=>{if(tab==='inv'&&!winOpen)loadInv()},4000);
+// ---- map
+let lastMap=null,dest=null;
+function loadMap(){if(!sel||tab!=='map')return;inv('minimap',{radius:20}).then(r=>{lastMap=r;drawMap()}).catch(e=>$('mapinfo').textContent=e.message)}
+function drawMap(){const r=lastMap;if(!r)return;const c=$('map'),g=c.getContext('2d'),N=r.radius*2+1,S=c.width/N;g.clearRect(0,0,c.width,c.height);
+ r.rows.forEach((row,z)=>row.forEach((n,x)=>{g.fillStyle=n?color2(n):'#000';g.fillRect(x*S,z*S,S+.5,S+.5)}));
+ r.entities.filter(e=>['player','hostile','mob','animal','passive'].includes(e.type)).forEach(e=>{g.fillStyle=e.type==='player'?'#ff0':'#f55';g.beginPath();g.arc((e.dx+r.radius+.5)*S,(e.dz+r.radius+.5)*S,S*.4,0,7);g.fill()});
+ if(dest){g.strokeStyle='#4ea1ff';g.lineWidth=3;g.beginPath();g.arc((dest.x-r.center.x+r.radius+.5)*S,(dest.z-r.center.z+r.radius+.5)*S,S*.7,0,7);g.stroke()}
+ const cx=(r.radius+.5)*S,cz=(r.radius+.5)*S,yaw=r.yaw*Math.PI/180,dx=-Math.sin(yaw),dz=-Math.cos(yaw);g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.moveTo(cx+dx*S*1.6,cz+dz*S*1.6);g.lineTo(cx-dx*S*.8-dz*S*.9,cz-dz*S*.8+dx*S*.9);g.lineTo(cx-dx*S*.8+dz*S*.9,cz-dz*S*.8-dx*S*.9);g.closePath();g.fill();g.stroke();
+ $('mapinfo').textContent=`You: ${r.center.x}, ${r.center.y}, ${r.center.z}. Tap the map to walk there. Yellow = player, red = mob.`}
+const color2=n=>{const b=n.split('@')[0];const m={grass_block:'#4c8a30',water:'#2a4bd0',sand:'#d8cc8a',stone:'#777',dirt:'#7a5a3a',oak_log:'#6b4f2a',oak_leaves:'#2f6b24',snow:'#eee',lava:'#e25a10',bedrock:'#222',gravel:'#8a8584',netherrack:'#6a2a2a'};if(m[b])return m[b];return color(b)};
+$('map').onclick=e=>{const r=lastMap;if(!r)return;const c=$('map'),b=c.getBoundingClientRect(),N=r.radius*2+1;const x=Math.floor((e.clientX-b.left)/b.width*N),z=Math.floor((e.clientY-b.top)/b.height*N);const cell=(r.rows[z]||[])[x];const dy=cell?Number(cell.split('@')[1]):0;
+ dest={x:r.center.x+x-r.radius,y:r.center.y+dy+1,z:r.center.z+z-r.radius};inv('goto',dest).then(()=>$('mapinfo').textContent=`Walking to ${dest.x}, ${dest.y}, ${dest.z}`).catch(er=>$('mapinfo').textContent=er.message);drawMap()};
+setInterval(loadMap,1500);
+// ---- controls (hold = key held; refreshed every 700 ms because the server releases keys 2 s after the last command)
+const held=new Set();let hold=null;
+const sendKey=(k,on)=>inv('control',{key:k,on}).catch(e=>say(e.message));
+function holdOn(k){if(held.has(k))return;held.add(k);sendKey(k,true);if(!hold)hold=setInterval(()=>held.forEach(x=>sendKey(x,true)),700)}
+function holdOff(k){if(!held.delete(k))return;sendKey(k,false);if(!held.size){clearInterval(hold);hold=null}}
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.classList.add('hold');holdOn(k)};const up=()=>{b.classList.remove('hold');holdOff(k)};b.onpointerup=up;b.onpointerleave=up;b.onpointercancel=up;b.oncontextmenu=e=>e.preventDefault()});
+for(const [id,k] of [['tsprint','sprint'],['tsneak','sneak']])$(id).onclick=()=>{const on=!held.has(k);$(id).classList.toggle('on',on);on?holdOn(k):holdOff(k)};
+$('stopbtn').onclick=()=>{[...held].forEach(holdOff);$('tsprint').classList.remove('on');$('tsneak').classList.remove('on');inv('stopGoto').then(()=>inv('follow',{stop:true})).catch(e=>say(e.message))};
+$('turnl').onclick=()=>inv('lookDelta',{dx:-45,dy:0}).catch(e=>say(e.message));$('turnr').onclick=()=>inv('lookDelta',{dx:45,dy:0}).catch(e=>say(e.message));
+$('clickb').onclick=()=>inv('mouse',{button:'left'}).catch(e=>say(e.message));
+$('players').onfocus=()=>inv('players').then(r=>{const s=$('players'),cur=s.value;s.innerHTML='<option value="">Follow player...</option>'+r.players.map(p=>`<option value="${p.name.replace(/[^\w]/g,'')}">${p.name}${p.dist!=null?' ('+p.dist+'m)':''}</option>`).join('');s.value=cur}).catch(()=>{});
+$('followb').onclick=()=>{const n=$('players').value;if(!n){inv('follow',{stop:true}).catch(e=>say(e.message));return}inv('follow',{name:n}).then(r=>say('Following '+r.following)).catch(e=>say(e.message))};
+// ---- drawer: add/delete bots
+$('menu').onclick=()=>$('drawer').classList.add('on');$('closedrawer').onclick=()=>$('drawer').classList.remove('on');
+$('classic').href='/index.html#t='+tok;
+$('addbot').onclick=()=>{api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
+$('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).catch(e=>$('dmsg').textContent=e.message)};
+connect();
+</script></body></html>

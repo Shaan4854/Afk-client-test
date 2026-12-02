@@ -2,6 +2,30 @@
 // Inventory, container and villager-trade operations, exposed to the dashboard through a small RPC.
 const bus = require('./bus'), state = require('./state'), logger = require('./logger');
 
+const titleText = (t) => {
+  if (typeof t === 'string') return t;
+  const pretty = (s) => String(s).split('.').pop().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const walk = (j) => {
+    if (typeof j === 'string') return j;
+    if (!j || typeof j !== 'object') return '';
+    if (j.translate) return pretty(j.translate);
+    if (j.json) { const s = walk(j.json); if (s) return s; }
+    return (j.text || (j.value && walk(j.value)) || '') + (j.extra || []).map(walk).join('');
+  };
+  try { const s = walk(t); if (s) return s; } catch {}
+  try { const s = walk(JSON.parse(JSON.stringify(t))); if (s) return s; } catch {}
+  try { const x = t && t.toString && t.toString(); if (x && x !== '[object Object]') return x; } catch {}
+  return 'Window';
+};
+// On 1.21.x the window title can arrive as the literal string "[Object Object]" (chat-component
+// NBT that prismarine did not decode). When that happens, name the window from its type instead.
+const TITLE_BY_TYPE = { 'minecraft:generic_9x3': 'Chest', 'minecraft:generic_9x6': 'Large Chest', 'minecraft:hopper': 'Hopper', 'minecraft:dispenser': 'Dispenser', 'minecraft:dropper': 'Dropper', 'minecraft:crafting': 'Crafting Table', 'minecraft:furnace': 'Furnace', 'minecraft:blast_furnace': 'Blast Furnace', 'minecraft:smoker': 'Smoker', 'minecraft:anvil': 'Anvil', 'minecraft:enchantment': 'Enchanting Table', 'minecraft:villager': 'Villager', 'minecraft:merchant': 'Merchant', 'minecraft:shulker_box': 'Shulker Box', 'minecraft:beacon': 'Beacon', 'minecraft:brewing_stand': 'Brewing Stand', 'minecraft:loom': 'Loom', 'minecraft:stonecutter': 'Stonecutter', 'minecraft:grindstone': 'Grindstone', 'minecraft:cartography_table': 'Cartography Table', 'minecraft:smithing': 'Smithing Table' };
+const windowTitle = (win) => {
+  const t = titleText(win.title);
+  if (t && !/\[object object\]/i.test(t)) return t;
+  if (TITLE_BY_TYPE[win.type]) return TITLE_BY_TYPE[win.type];
+  return String(win.type || 'window').split(':').pop().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+};
 const item = (it) => it && { slot: it.slot, name: it.name, label: it.displayName, count: it.count };
 const slots = (arr) => arr.map(item).filter(Boolean);
 let win = null, villager = null;
@@ -22,6 +46,9 @@ let timer = null;
 function publish() { clearTimeout(timer); timer = setTimeout(() => { const s = snapshot(); if (s) bus.emit('status', { inventory: s }); }, 400); }
 function attach(bot) {
   bot.once('spawn', () => { bot.inventory.on('updateSlot', publish); publish(); });
+  // A menu opened by the server (e.g. a compass right-click) becomes the current window, so the app can show it and click its slots.
+  bot.on('windowOpen', (w) => { win = w; });
+  bot.on('windowClose', (w) => { if (win === w) win = null; });
 }
 
 const num = (v, name) => { if (!Number.isInteger(v) || v < 0 || v > 200) throw new Error(name + ' must be a slot number'); return v; };
@@ -54,9 +81,9 @@ async function rpc(op, a = {}) {
       if (!blk) throw new Error('no container within reach (5 blocks)');
       const tmo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('container did not open')), ms))]);
       try { win = await tmo(bot.openContainer(blk), 5000); } catch { try { bot.closeWindow(bot.currentWindow); } catch {} win = await tmo(bot.openContainer(blk), 5000); }
-      return { title: String(win.title), slots: slots(win.containerItems()), inventoryStart: win.inventoryStart };
+      return { title: windowTitle(win), slots: slots(win.containerItems()), inventoryStart: win.inventoryStart, type: win.type };
     }
-    case 'window': { if (!win) throw new Error('no window open'); return { title: String(win.title), slots: slots(win.slots) }; }
+    case 'window': { if (!win) throw new Error('no window open'); return { title: windowTitle(win), slots: slots(win.slots), inventoryStart: win.inventoryStart, type: win.type }; }
     case 'click': {
       if (!win) throw new Error('no window open');
       const mode = [0, 1].includes(a.mode) ? a.mode : 0, button = [0, 1].includes(a.button) ? a.button : 0;
@@ -94,6 +121,22 @@ async function rpc(op, a = {}) {
       const x = Number(a.x), y = Number(a.y), z = Number(a.z); if (![x, y, z].every(Number.isFinite)) throw new Error('x, y, z required');
       bot.pathfinder.setGoal(new goals.GoalNear(x, y, z, 1)); return { ok: true, going: { x, y, z } };
     }
+    case 'players': { const me = bot.entity.position; return { players: Object.values(bot.players).filter((p) => p.username !== bot.username).map((p) => ({ name: p.username, dist: p.entity ? +p.entity.position.distanceTo(me).toFixed(1) : null, ping: p.ping })) }; }
+    case 'vitals': {
+      const p = bot.entity && bot.entity.position;
+      return { health: bot.health, food: bot.food, saturation: +(bot.foodSaturation || 0).toFixed(1), xp: bot.experience ? bot.experience.level : 0,
+        pos: p && { x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) },
+        dimension: (bot.game && bot.game.dimension || '').replace('minecraft:', ''), ping: bot.player ? bot.player.ping : null,
+        time: bot.time ? bot.time.timeOfDay : null };
+    }
+    case 'follow': {
+      if (!bot.pathfinder) throw new Error('pathfinder not loaded'); const { goals } = require('mineflayer-pathfinder');
+      if (a.stop || !a.name) { bot.pathfinder.setGoal(null); return { ok: true, following: null }; }
+      const p = bot.players[String(a.name)]; if (!p || !p.entity) throw new Error(String(a.name) + ' is not within view distance');
+      bot.pathfinder.setGoal(new goals.GoalFollow(p.entity, 2), true); return { ok: true, following: p.username };
+    }
+    case 'hotbar': { const n = Number(a.slot); if (!Number.isInteger(n) || n < 0 || n > 8) throw new Error('slot must be 0-8'); bot.setQuickBarSlot(n); return { ok: true, held: n }; }
+    case 'useItem': { bot.activateItem(); return { ok: true }; }
     case 'stopGoto': if (bot.pathfinder) bot.pathfinder.setGoal(null); for (const k of ['forward', 'back', 'left', 'right', 'jump', 'sprint']) bot.setControlState(k, false); return { ok: true };
     case 'position': { const p = bot.entity.position; return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +(bot.entity.yaw * 180 / Math.PI).toFixed(1), pitch: +(bot.entity.pitch * 180 / Math.PI).toFixed(1), sneaking: !!bot.controlState.sneak }; }
     case 'minimap': {

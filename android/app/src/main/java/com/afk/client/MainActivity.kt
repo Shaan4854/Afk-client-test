@@ -36,10 +36,14 @@ class MainActivity : Activity() {
     private fun remote() = prefs().getString("mode", "local") == "remote" && !prefs().getString("rurl", "").isNullOrBlank()
 
     private fun load() {
+        // CI screenshots can deep-link a page+tab: am start --es url "http://127.0.0.1:3000/app.html#t=<tok>&tab=map"
+        intent.getStringExtra("url")?.let { web.loadUrl(it); return }
         modeBtn.text = if (remote()) "Mode: Remote (VPS)" else "Mode: Local (this phone)"
+        // Auto-update: check GitHub Releases in the background. --es updateUrl overrides the feed (CI emulator test).
+        intent.getStringExtra("updateUrl")?.let { Updater.check(this, it) } ?: Updater.check(this)
         if (remote()) {
             val u = prefs().getString("rurl", "")!!.trimEnd('/')
-            web.loadUrl("$u/#t=" + prefs().getString("rtoken", ""))
+            web.loadUrl("$u/app.html#t=" + prefs().getString("rtoken", ""))
             return
         }
         startForegroundService(Intent(this, NodeService::class.java))
@@ -49,7 +53,7 @@ class MainActivity : Activity() {
                 try { if ((URL("http://127.0.0.1:3000/api/health").openConnection() as HttpURLConnection).responseCode == 200) break } catch (_: Exception) {}
                 Thread.sleep(500)
             }
-            runOnUiThread { web.loadUrl("http://127.0.0.1:3000/#t=$tok") }
+            runOnUiThread { web.loadUrl("http://127.0.0.1:3000/app.html#t=$tok") }
         }.start()
     }
 
