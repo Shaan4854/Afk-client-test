@@ -1,0 +1,2 @@
+/* Sample theme proving the picker plumbing end to end. The 10 real themes come from Stitch and replace this list. */
+:root{--bg:#000;--panel:#0a0a0a;--panel2:#141414;--ctl2:#181818;--line:#1f1f1f;--line2:#262626;--line3:#2e2e2e;--logbg:#050505;--txt:#e8e8e8;--dim:#8a8a8a;--accent:#4ea1ff;--accent2:#2b6cb0}

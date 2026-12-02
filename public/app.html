@@ -3,47 +3,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AFK Client</title>
 <style>
+:root{--bg:#0e1116;--panel:#161b22;--panel2:#222b38;--ctl2:#2a3446;--line:#263041;--line2:#33415a;--line3:#3a4a66;--logbg:#0a0d12;--txt:#dfe6ee;--dim:#9aa8bb;--accent:#4ea1ff;--accent2:#2b6cb0;--ok:#7f7;--warn:#fc6;--err:#f77;--chat:#8fd;--auth:#9cf;--mc:#ccf;--link:#8cf}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-html,body{margin:0;height:100%;background:#0e1116;color:#dfe6ee;font:14px system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px system-ui,sans-serif;overflow:hidden}
 #root{display:flex;flex-direction:column;height:100%}
-header{display:flex;gap:6px;align-items:center;padding:6px 8px;background:#161b22;border-bottom:1px solid #263041}
-header select,header button{background:#222b38;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;padding:6px 8px;font-size:13px}
+header{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+header select,header button{background:var(--panel2);color:var(--txt);border:1px solid var(--line2);border-radius:6px;padding:6px 8px;font-size:13px}
 header select{flex:1;min-width:0}
-#live{font-size:11px;color:#7f7;margin-left:auto}
-#tabs{display:flex;background:#161b22;border-bottom:1px solid #263041}
-#tabs button{flex:1;padding:10px 0;background:none;border:0;color:#9aa8bb;font-size:14px;border-bottom:3px solid transparent}
-#tabs button.on{color:#fff;border-bottom-color:#4ea1ff}
+#live{font-size:11px;color:var(--ok);margin-left:auto}
+#tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line)}
+#tabs button{flex:1;padding:10px 0;background:none;border:0;color:var(--dim);font-size:14px;border-bottom:3px solid transparent}
+#tabs button.on{color:var(--txt);border-bottom-color:var(--accent)}
 main{flex:1;min-height:0;overflow:auto;padding:8px}
 .pane{display:none;height:100%}.pane.on{display:block}
-#log{height:calc(100% - 92px);overflow:auto;background:#0a0d12;border:1px solid #263041;border-radius:6px;padding:6px;font:12px ui-monospace,monospace;word-break:break-word}
-#log div{margin:1px 0}.chat{color:#8fd}.error{color:#f77}.sonar{color:#fc6}.auth{color:#9cf}.system{color:#bbb}.mc{color:#ccf}
+#log{height:calc(100% - 92px);overflow:auto;background:var(--logbg);border:1px solid var(--line);border-radius:6px;padding:6px;font:12px ui-monospace,monospace;word-break:break-word}
+#log div{margin:1px 0}.chat{color:var(--chat)}.error{color:var(--err)}.sonar{color:var(--warn)}.auth{color:var(--auth)}.system{color:var(--dim)}.mc{color:var(--mc)}
 .row{display:flex;gap:6px;margin:6px 0;align-items:center}
-input,select.f{background:#0a0d12;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;padding:9px;font-size:14px}
+input,select.f{background:var(--logbg);color:var(--txt);border:1px solid var(--line2);border-radius:6px;padding:9px;font-size:14px}
 input.grow{flex:1;min-width:0}
-button.b{background:#2b6cb0;color:#fff;border:0;border-radius:6px;padding:9px 12px;font-size:14px}
-button.g{background:#2a3446;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;padding:8px 10px;font-size:13px}
+button.b{background:var(--accent2);color:#fff;border:0;border-radius:6px;padding:9px 12px;font-size:14px}
+button.g{background:var(--ctl2);color:var(--txt);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:13px}
 .macros{display:flex;gap:6px;flex-wrap:wrap}
 .grid{display:grid;gap:3px}
-.slot{aspect-ratio:1;border:1px solid #33415a;border-radius:4px;background:#161b22;position:relative;display:flex;align-items:center;justify-content:center;font-size:10px;text-align:center;overflow:hidden;line-height:1.05;color:#fff;user-select:none}
-.slot.sel{outline:2px solid #4ea1ff}.slot.held{outline:2px solid #fc3}
+.slot{aspect-ratio:1;border:1px solid var(--line2);border-radius:4px;background:var(--panel);position:relative;display:flex;align-items:center;justify-content:center;font-size:10px;text-align:center;overflow:hidden;line-height:1.05;color:#fff;user-select:none}
+.slot.sel{outline:2px solid var(--accent)}.slot.held{outline:2px solid var(--warn)}
 .slot .n{position:absolute;right:2px;bottom:1px;font-size:11px;font-weight:700;text-shadow:0 0 3px #000}
-h4{margin:10px 0 4px;font-size:12px;color:#9aa8bb;font-weight:600;text-transform:uppercase}
+h4{margin:10px 0 4px;font-size:12px;color:var(--dim);font-weight:600;text-transform:uppercase}
 #mapwrap{display:flex;flex-direction:column;align-items:center}
-#map{width:100%;max-width:420px;aspect-ratio:1;background:#000;border:1px solid #263041;border-radius:6px;image-rendering:pixelated}
-#ctl{background:#161b22;border-top:1px solid #263041;padding:6px 8px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#map{width:100%;max-width:420px;aspect-ratio:1;background:#000;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated}
+#ctl{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,38px);gap:3px}
-#dpad button,#side button{background:#2a3446;color:#fff;border:1px solid #3a4a66;border-radius:8px;font-size:15px;padding:0}
-#dpad button:active,#side button:active,.hold{background:#2b6cb0!important}
+#dpad button,#side button{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3);border-radius:8px;font-size:15px;padding:0}
+#dpad button:active,#side button:active,.hold{background:var(--accent2)!important}
 #side{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1}
 #side button{height:36px;font-size:12px}
-#side button.tg.on{background:#2b6cb0}
+#side button.tg.on{background:var(--accent2)}
 #follow{display:flex;gap:4px;grid-column:1/4}
-#follow select{flex:1;min-width:0;background:#0a0d12;color:#dfe6ee;border:1px solid #33415a;border-radius:6px;font-size:12px}
-#msg{font-size:12px;color:#fc6;min-height:16px}
-#drawer{display:none;position:absolute;inset:0;background:#0e1116;z-index:10;overflow:auto;padding:10px}
+#follow select{flex:1;min-width:0;background:var(--logbg);color:var(--txt);border:1px solid var(--line2);border-radius:6px;font-size:12px}
+#msg{font-size:12px;color:var(--warn);min-height:16px}
+#drawer{display:none;position:absolute;inset:0;background:var(--bg);z-index:10;overflow:auto;padding:10px}
 #drawer.on{display:block}
-label.f{display:block;font-size:12px;color:#9aa8bb;margin:6px 0 2px}
-</style></head><body>
+label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
+</style><script>try{const t=localStorage.getItem('afk-theme');if(t&&/^[\w-]+$/.test(t)){const l=document.createElement('link');l.rel='stylesheet';l.id='themelink';l.href='/themes/'+t+'.css';document.head.appendChild(l)}}catch(e){}</script>
+</head><body>
 <div id="root">
 <header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
 <div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button></div>
@@ -81,7 +83,8 @@ label.f{display:block;font-size:12px;color:#9aa8bb;margin:6px 0 2px}
  <label class="f">Version</label><input id="n_ver" value="1.21.4" style="width:100%">
  <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="delbot">Delete selected</button></div>
  <div id="dmsg" style="color:#fc6;font-size:12px"></div>
- <h4>Mode</h4><div style="font-size:12px;color:#9aa8bb">Local = this phone runs the bots. Own servers only, Java 1.21+.</div>
+ <h4>Theme</h4><select id="themesel" class="f" style="width:100%"></select><div style="font-size:11px;color:var(--dim);margin-top:2px">Saved on this device. More themes are on the way.</div>
+ <h4>Mode</h4><div style="font-size:12px;color:var(--dim)">Local = this phone runs the bots. Own servers only, Java 1.21+.</div>
  <div class="row"><a id="classic" style="color:#8cf" href="/index.html">Classic dashboard</a></div>
 </div>
 </div>
@@ -94,7 +97,7 @@ let sock,bots=[],sel=null,tab='console',winOpen=null,pick=null;
 const api=(m,p,b)=>fetch('/api'+p,{method:m,headers:{'content-type':'application/json','x-admin-token':tok},body:b?JSON.stringify(b):undefined}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j});
 const inv=(op,b)=>sel?api('POST',`/bots/${sel}/inv/${op}`,b||{}):Promise.reject(new Error('select a bot first'));
 const say=t=>{$('msg').textContent=t||''};
-const color=n=>{if(!n)return'#161b22';const b=String(n).split('@')[0];let h=0;for(const c of b)h=(h*31+c.charCodeAt(0))>>>0;return`hsl(${h%360},40%,${30+h%20}%)`};
+const color=n=>{if(!n)return getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()||'#161b22';const b=String(n).split('@')[0];let h=0;for(const c of b)h=(h*31+c.charCodeAt(0))>>>0;return`hsl(${h%360},40%,${30+h%20}%)`};
 const short=l=>String(l||'').replace(/_/g,' ').split(' ').map(w=>w[0]||'').join('').slice(0,3).toUpperCase();
 // ---- tabs
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='inv')loadInv();if(tab==='map')loadMap()});
@@ -164,5 +167,9 @@ $('menu').onclick=()=>$('drawer').classList.add('on');$('closedrawer').onclick=(
 $('classic').href='/index.html#t='+tok;
 $('addbot').onclick=()=>{api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
 $('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).catch(e=>$('dmsg').textContent=e.message)};
-connect();
+// ---- themes: the 10 Stitch themes land as /themes/<id>.css files (variables only); the picker lists themes/index.json
+function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.remove();return}if(!l){l=document.createElement('link');l.rel='stylesheet';l.id='themelink';document.head.appendChild(l)}l.href='/themes/'+id+'.css'}
+function loadThemes(){fetch('/themes/index.json').then(r=>r.json()).then(list=>{const cur=localStorage.getItem('afk-theme')||'';const s=$('themesel');s.innerHTML='<option value="">Classic dark (default)</option>'+list.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');s.value=cur}).catch(()=>{$('themesel').innerHTML='<option value="">Classic dark (default)</option>'})}
+$('themesel').onchange=e=>{const id=e.target.value;if(id&&!/^[\w-]+$/.test(id))return;id?localStorage.setItem('afk-theme',id):localStorage.removeItem('afk-theme');applyTheme(id)};
+connect();loadThemes();
 </script></body></html>

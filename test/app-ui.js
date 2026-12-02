@@ -15,6 +15,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const needle of ['data-t="console"', 'data-t="inv"', 'data-t="map"', 'data-k="forward"', 'id="clickb"', 'id="players"', 'id="wingrid"']) assert(page.body.includes(needle), 'app.html missing ' + needle);
   console.log('[PASS] /app.html served with console, inventory and map tabs plus the control bar');
 
+  const tj = await fetch(base + '/themes/index.json'); assert.equal(tj.status, 200);
+  const themes = await tj.json(); assert(Array.isArray(themes) && themes.length >= 1 && themes[0].id && themes[0].name);
+  const tc = await fetch(base + '/themes/' + themes[0].id + '.css'); assert.equal(tc.status, 200); assert((await tc.text()).includes('--bg'));
+  assert(page.body.includes('id="themesel"') && page.body.includes("afk-theme"), 'theme picker missing from app.html');
+  console.log('[PASS] theme architecture: index.json lists ' + themes.length + ' theme(s), the css serves, picker + persisted choice wired');
+
   const bot = (await call('POST', '/bots', { name: 'AppUI', host: '127.0.0.1', port: 25565, username: 'AppB' + (Date.now() % 1000), version: process.env.MC_VERSION || '1.21.4' })).body;
   await call('POST', `/bots/${bot.id}/start`); const ses = sessions.get(bot.id);
   for (let i = 0; i < 40 && !ses.status.connected; i++) await sleep(500); assert(ses.status.connected); await sleep(3500);
