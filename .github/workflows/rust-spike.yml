@@ -223,6 +223,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: movement-out, path: "movement.jsonl\n/tmp/mv-*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
+  macros2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -30
+      - name: Start local Paper 1.21.4 (own server inside the runner)
+        run: bash rust-spike/scripts/start-paper.sh
+      - name: F11c macro steps and conditions (Node parity)
+        run: set -o pipefail; python3 rust-spike/scripts/macros2-test.py rust-spike/target/release/azalea-spike | tee macros2.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: macros2-out, path: "macros2.jsonl\n/tmp/m2*.err\n/tmp/mc/log.txt", if-no-files-found: warn }
   gui-join:
     runs-on: ubuntu-latest
     timeout-minutes: 20

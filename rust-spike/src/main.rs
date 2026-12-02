@@ -423,6 +423,107 @@ fn tmacro_spawn(bot: Client, m: serde_json::Value) {
     });
 }
 
+static CHAT_TX: OnceLock<tokio::sync::broadcast::Sender<(String, String)>> = OnceLock::new();
+/// Every received chat line as (bot name, text); waitChat subscribes to it.
+fn chat_tx() -> &'static tokio::sync::broadcast::Sender<(String, String)> {
+    CHAT_TX.get_or_init(|| tokio::sync::broadcast::channel(512).0)
+}
+
+/// CamelCase registry name -> minecraft item name ("OakLog" -> "oak_log").
+fn item_snake(kind: &azalea::registry::Item) -> String {
+    let d = format!("{:?}", kind);
+    let mut o = String::new();
+    for (i, ch) in d.chars().enumerate() {
+        if ch.is_uppercase() && i > 0 {
+            o.push('_');
+        }
+        o.extend(ch.to_lowercase());
+    }
+    o
+}
+
+/// The player's own main inventory + hotbar (menu slots 9..=44), like mineflayer items().
+fn inv_slots(bot: &Client) -> Vec<azalea::inventory::ItemStack> {
+    let inv = bot.component::<azalea::inventory::Inventory>();
+    inv.inventory_menu
+        .slots()
+        .into_iter()
+        .enumerate()
+        .filter(|(i, _)| (9..=44).contains(i))
+        .map(|(_, st)| st)
+        .collect()
+}
+
+fn inv_items(bot: &Client) -> Vec<(String, i32)> {
+    inv_slots(bot)
+        .into_iter()
+        .filter_map(|st| match st {
+            azalea::inventory::ItemStack::Present(d) => Some((item_snake(&d.kind), d.count)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Other players known on the tab list, as names.
+fn other_players(bot: &Client) -> Vec<String> {
+    let me = bot.profile.name.clone();
+    let mut v: Vec<String> = bot
+        .tab_list()
+        .values()
+        .map(|p| p.profile.name.clone())
+        .filter(|n| !n.is_empty() && *n != me)
+        .collect();
+    v.sort();
+    v.truncate(50);
+    v
+}
+
+fn player_near(bot: &Client, dist: f64, name: Option<&str>) -> bool {
+    let me = bot.position();
+    let tab = bot.tab_list();
+    let mut ecs = bot.ecs.lock();
+    let mut q = ecs.query_filtered::<(&azalea::entity::EntityUuid, &Position), (
+        With<azalea::entity::metadata::Player>,
+        Without<LocalEntity>,
+    )>();
+    for (uuid, pos) in q.iter(&ecs) {
+        if me.distance_to(pos) > dist {
+            continue;
+        }
+        if let Some(want) = name {
+            let got = tab.get(&**uuid).map(|p| p.profile.name.as_str()).unwrap_or("");
+            if got != want {
+                continue;
+            }
+        }
+        return true;
+    }
+    false
+}
+
+fn nearest_entity_within(bot: &Client, max: f64) -> Option<MinecraftEntityId> {
+    let me = bot.eye_position();
+    let inst = bot.component::<InstanceName>();
+    let mut best: Option<MinecraftEntityId> = None;
+    let mut best_d = f64::INFINITY;
+    let mut ecs = bot.ecs.lock();
+    let mut q = ecs.query_filtered::<(&MinecraftEntityId, &Position, &InstanceName), (
+        Without<LocalEntity>,
+        Without<Dead>,
+    )>();
+    for (&id, pos, i) in q.iter(&ecs) {
+        if i != &inst {
+            continue;
+        }
+        let d = me.distance_to(pos);
+        if d < max && d < best_d {
+            best = Some(id);
+            best_d = d;
+        }
+    }
+    best
+}
+
 fn tmacro_tpl(t: &str, vars: &HashMap<String, String>) -> String {
     let mut o = t.to_string();
     for (k, v) in vars {
@@ -444,6 +545,19 @@ fn tmacro_cond(bot: &Client, c: Option<&serde_json::Value>, vars: &HashMap<Strin
                 == c.get("value").and_then(|v| v.as_str()).unwrap_or("")
         }
         "var_set" => vars.get(var).map(|v| !v.is_empty()).unwrap_or(false),
+        "has_item" => {
+            let want = c.get("name").and_then(|v| v.as_str()).unwrap_or("");
+            let min = c.get("min").and_then(|v| v.as_f64()).unwrap_or(1.0);
+            let total: i32 = inv_items(bot).iter().filter(|(nm, _)| nm.as_str() == want).map(|(_, cnt)| *cnt).sum();
+            total as f64 >= min
+        }
+        "inventory_full" => inv_slots(bot)
+            .iter()
+            .all(|st| matches!(st, azalea::inventory::ItemStack::Present(_))),
+        "player_near" => {
+            let d = c.get("dist").and_then(|v| v.as_f64()).unwrap_or(16.0);
+            player_near(bot, d, c.get("name").and_then(|v| v.as_str()))
+        }
         _ => false,
     };
     if c.get("not").and_then(|v| v.as_bool()).unwrap_or(false) {
@@ -503,6 +617,139 @@ fn tmacro_steps<'a>(
                 }
                 "jump" => {
                     bot.jump();
+                }
+                "waitChat" => {
+                    let want = tmacro_tpl(s.get("match").and_then(|v| v.as_str()).unwrap_or(""), vars).to_lowercase();
+                    let sec = s.get("timeoutSec").and_then(|v| v.as_f64()).unwrap_or(60.0).clamp(1.0, 3600.0);
+                    let me = bot.profile.name.clone();
+                    let mut rx = chat_tx().subscribe();
+                    let got = tokio::time::timeout(std::time::Duration::from_millis((sec * 1000.0) as u64), async {
+                        loop {
+                            match rx.recv().await {
+                                Ok((n, t)) => {
+                                    if n == me && t.to_lowercase().contains(&want) {
+                                        return true;
+                                    }
+                                }
+                                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                                Err(_) => return false,
+                            }
+                        }
+                    })
+                    .await
+                    .unwrap_or(false);
+                    eprintln!("tmacro: waitChat {}", if got { "matched" } else { "timed out" });
+                }
+                "look" => {
+                    let g = |k: &str| s.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    bot.look_at(azalea::Vec3::new(g("x"), g("y"), g("z")));
+                    eprintln!("tmacro: look");
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                }
+                "goto" => {
+                    let g = |k: &str| s.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let target = azalea::Vec3::new(g("x"), g("y"), g("z"));
+                    eprintln!("tmacro: goto {target:?}");
+                    bot.goto(azalea::pathfinder::goals::RadiusGoal { pos: target, radius: 1.5 });
+                    let mut last = bot.position();
+                    let mut still = 0;
+                    for i in 0..240 {
+                        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                        let p = bot.position();
+                        if p.distance_to(&target) <= 2.0 {
+                            break;
+                        }
+                        if p.distance_to(&last) < 0.02 {
+                            still += 1;
+                        } else {
+                            still = 0;
+                        }
+                        if i >= 4 && still >= 6 {
+                            break;
+                        }
+                        last = p;
+                    }
+                    eprintln!("tmacro: goto done at {:?}", bot.position());
+                }
+                "sneak" => {
+                    use azalea::protocol::packets::game::s_player_input::ServerboundPlayerInput;
+                    let on = s.get("on").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let _ = bot.write_packet(ServerboundPlayerInput {
+                        forward: false,
+                        backward: false,
+                        left: false,
+                        right: false,
+                        jump: false,
+                        shift: on,
+                        sprint: false,
+                    });
+                    eprintln!("tmacro: sneak {on}");
+                }
+                "click" => {
+                    use azalea::protocol::packets::game::s_interact::InteractionHand;
+                    let right = s.get("button").and_then(|v| v.as_str()) == Some("right");
+                    if right {
+                        let look = bot.component::<azalea::entity::LookDirection>();
+                        let _ = bot.write_packet(azalea::protocol::packets::game::s_use_item::ServerboundUseItem {
+                            hand: InteractionHand::MainHand,
+                            sequence: 1,
+                            yaw: look.y_rot,
+                            pitch: look.x_rot,
+                        });
+                        eprintln!("tmacro: click right (use item)");
+                    } else if let Some(id) = nearest_entity_within(bot, 3.5) {
+                        bot.attack(id);
+                        eprintln!("tmacro: click left (attack {id:?})");
+                    } else {
+                        let _ = bot.write_packet(azalea::protocol::packets::game::s_swing::ServerboundSwing {
+                            hand: InteractionHand::MainHand,
+                        });
+                        eprintln!("tmacro: click left (swing, no entity)");
+                    }
+                }
+                "gui" => {
+                    let slot = s.get("slot").and_then(|v| v.as_u64()).unwrap_or(0) as u16;
+                    match bot.get_open_container() {
+                        Some(h) => {
+                            h.click(azalea::inventory::operations::PickupClick::Left { slot: Some(slot) });
+                            eprintln!("tmacro: gui clicked slot {slot}");
+                        }
+                        None => eprintln!("tmacro: gui: no window open"),
+                    }
+                }
+                "forEachPlayer" => {
+                    if depth < 3 {
+                        if let Some(inner) = s.get("steps") {
+                            for n in other_players(bot) {
+                                vars.insert("player".to_string(), n);
+                                tmacro_steps(bot, inner, vars, depth + 1).await;
+                            }
+                        }
+                    }
+                }
+                "forEachItem" => {
+                    if depth < 3 {
+                        if let Some(inner) = s.get("steps") {
+                            let mut items = inv_items(bot);
+                            items.truncate(50);
+                            for (n, cnt) in items {
+                                vars.insert("item".to_string(), n);
+                                vars.insert("count".to_string(), cnt.to_string());
+                                tmacro_steps(bot, inner, vars, depth + 1).await;
+                            }
+                        }
+                    }
+                }
+                "logout" => {
+                    eprintln!("tmacro: logout");
+                    mark_stopped(&bot.profile.name);
+                    bot.disconnect();
+                    return;
+                }
+                "reconnect" => {
+                    eprintln!("tmacro: reconnect");
+                    bot.disconnect();
+                    return;
                 }
                 "runMacro" => {
                     let want = s.get("name").and_then(|v| v.as_str()).unwrap_or("");
@@ -938,6 +1185,7 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         Event::Chat(m) => {
             let text = m.message().to_string();
             chat_history_log(&bot.profile.name, &text);
+            let _ = chat_tx().send((bot.profile.name.clone(), text.clone()));
             if std::env::var("CHAT_STDERR").ok().as_deref() == Some("1") {
                 eprintln!("chat: {text}");
             }
