@@ -32,10 +32,10 @@ static LAST_HEALTH: OnceLock<Mutex<HashMap<String, f32>>> = OnceLock::new();
 static STOPPED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
 fn alert(msg: String) {
+    eprintln!("alert: {msg}");
     if let Some(tx) = WEBHOOK_TX.get() {
         let _ = tx.send(msg);
     }
-    eprintln!("alert: {msg}");
 }
 
 fn mark_stopped(name: &str) {
