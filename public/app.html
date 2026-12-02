@@ -43,7 +43,7 @@ h4{margin:10px 0 4px;font-size:12px;color:var(--dim);font-weight:600;text-transf
 #msg{font-size:12px;color:var(--warn);min-height:16px}
 #drawer{display:none;position:absolute;inset:0;background:var(--bg);z-index:10;overflow:auto;padding:10px}
 #drawer.on{display:block}
-#human{display:none;margin:6px 8px;padding:8px;border:2px solid var(--warn);border-radius:8px;background:var(--panel)}#human img{display:none;width:100%;max-width:360px;image-rendering:pixelated;background:#000;border-radius:6px;margin:6px auto 0}#human.on{display:block}
+#p-ctl #ctl{flex-direction:column;gap:16px;border:0;background:none;padding:4px}#p-ctl #dpad{grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,64px);gap:6px}#p-ctl #side{width:100%;gap:8px}#p-ctl #side button{height:54px;font-size:14px}#p-ctl #follow select{font-size:14px;height:48px}#mapdpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,52px);gap:5px;margin:10px auto 0;width:max-content}#mapdpad button{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3);border-radius:8px;font-size:18px;padding:0}#mapdpad button.hold{background:var(--accent2)}#human{display:none;margin:4px 8px;padding:8px;border:2px solid var(--warn);border-radius:8px;background:var(--panel)}#human{flex:none;max-height:40vh;overflow:auto}#human img{display:none;width:auto;max-width:100%;max-height:22vh;image-rendering:pixelated;background:#000;border-radius:6px;margin:6px auto 0}#human img.big{max-height:none;width:100%}#msa{flex:none}#ctl{flex:none}header,#tabs{flex:none}#human.on{display:block}
 #p-set input[type=text],#p-set input:not([type]){width:100%}.tgl{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
 label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 </style><script>try{const t=localStorage.getItem('afk-theme');if(t&&/^[\w-]+$/.test(t)){const l=document.createElement('link');l.rel='stylesheet';l.id='themelink';l.href='/themes/'+t+'.css';document.head.appendChild(l)}}catch(e){}</script>
@@ -51,8 +51,8 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 <div id="root">
 <header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
 <div id="msa" style="display:none;margin:6px 8px;padding:8px;border:2px solid var(--accent);border-radius:8px;background:var(--panel);font-size:13px"></div>
-<div id="human"><b style="color:var(--warn)">Needs a human: captcha</b><div style="font-size:12px;color:var(--dim)">The server wants a map captcha. Read the image and type the answer. The bot never solves it itself. Own servers only.</div><img id="cimg" alt="captcha map"><div class="row" style="margin-top:6px"><input id="cans" class="grow" maxlength="16" placeholder="Answer" autocomplete="off" autocapitalize="off"><button class="b" id="csub">Submit</button></div><div id="cmsg" style="font-size:12px;color:var(--warn)"></div></div>
-<div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
+<div id="human"><b style="color:var(--warn)">Needs a human: captcha</b><div style="font-size:12px;color:var(--dim)">The server wants a map captcha. Read the image and type the answer. The bot never solves it itself. Own servers only.</div><img id="cimg" alt="captcha map" title="tap to enlarge"><div class="row" style="margin-top:6px"><input id="cans" class="grow" maxlength="16" placeholder="Answer" autocomplete="off" autocapitalize="off"><button class="b" id="csub">Submit</button></div><div id="cmsg" style="font-size:12px;color:var(--warn)"></div></div>
+<div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="ctl">Controls</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
 <main>
  <section class="pane on" id="p-console">
   <div id="log"></div>
@@ -68,7 +68,13 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
   <h4>Hotbar</h4><div id="hotbar" class="grid" style="grid-template-columns:repeat(9,1fr)"></div>
   <div id="itembar" class="row" style="display:none"><span id="itemname" style="flex:1"></span><button class="g" id="ihold">Hold</button><button class="g" id="idrop">Drop</button></div></div>
  </section>
- <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
+ <section class="pane" id="p-ctl">
+  <h4>Chat / command</h4>
+  <div class="row"><input id="cmd2" class="grow" placeholder="Chat, /command or .command (.help)" autocomplete="off"><button class="b" id="send2">Send</button></div>
+  <h4>Move and act</h4>
+  <div id="ctlhome"></div>
+ </section>
+ <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mapstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div></div></section>
  <section class="pane" id="p-set">
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
@@ -151,13 +157,13 @@ const say=t=>{$('msg').textContent=t||''};
 const color=n=>{if(!n)return getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()||'#161b22';const b=String(n).split('@')[0];let h=0;for(const c of b)h=(h*31+c.charCodeAt(0))>>>0;return`hsl(${h%360},40%,${30+h%20}%)`};
 const short=l=>String(l||'').replace(/_/g,' ').split(' ').map(w=>w[0]||'').join('').slice(0,3).toUpperCase();
 // ---- tabs
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='inv')loadInv();if(tab==='map')loadMap();if(tab==='set')drawSettings(true);if(tab==='more')drawMore(true)});
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='inv')loadInv();if(tab==='map')loadMap();if(tab==='set')drawSettings(true);if(tab==='more')drawMore(true);placeCtl()});
 
 // ---- captcha (human only: the app shows the map image, the person types the answer)
 function msaShow(st){const m=st&&st.status&&st.status.msa,d=$('msa');if(m){d.style.display='block';d.textContent='Microsoft login: open '+m.uri+' and enter code '+m.code}else d.style.display='none'}
 function human(st){msaShow(st);const h=$('human'),x=(st&&st.status)||{};const on=x.needsHuman==='captcha';h.classList.toggle('on',on);const png=x.captcha&&x.captcha.png;const im=$('cimg');if(png){im.src='data:image/png;base64,'+png;im.style.display='block'}else if(!on){im.style.display='none';im.removeAttribute('src')}}
 const sendCap=()=>{const a=$('cans').value.trim();if(!sel||!a)return;api('POST',`/bots/${sel}/captcha`,{answer:a}).then(()=>{$('cans').value='';$('cmsg').textContent='Sent'}).catch(e=>$('cmsg').textContent=e.message)};
-$('csub').onclick=sendCap;$('cans').onkeydown=e=>{if(e.key==='Enter')sendCap()};
+$('cimg').onclick=()=>$('cimg').classList.toggle('big');$('csub').onclick=sendCap;$('cans').onkeydown=e=>{if(e.key==='Enter')sendCap()};
 // ---- settings
 const TOG=[['autoEatEnabled','Auto eat'],['antiAfkEnabled','Anti-AFK'],['autoRespawnEnabled','Auto respawn'],['cameraEnabled','Look around']];
 let setBot=null;
@@ -195,6 +201,8 @@ M('m_vil').onclick=()=>inv('openVillager').then(r=>{const d=M('m_trades');d.inne
 {const m=M('m_pad');let last=null,moved=0,lt=null,lf=false;m.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;lf=false;lt=setTimeout(()=>{lf=true;inv('mouse',{button:'right'}).catch(()=>{})},600);m.setPointerCapture(e.pointerId)};m.onpointermove=e=>{if(!last)return;const dx=(e.clientX-last[0])*.4,dy=(e.clientY-last[1])*.4;last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);inv('lookDelta',{dx,dy}).catch(()=>{})};m.onpointerup=()=>{clearTimeout(lt);if(!lf&&moved<2)inv('mouse',{button:'left'}).catch(()=>{});last=null};m.oncontextmenu=e=>e.preventDefault()}
 M('m_schem').onclick=()=>{const a=M('m_sa').value.split(',').map(Number),b=M('m_sb').value.split(',').map(Number);inv('schematic',{x1:a[0],y1:a[1],z1:a[2],x2:b[0],y2:b[1],z2:b[2]}).then(r=>{const bin=atob(r.base64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u]));l.download=r.name;l.click();mmsg('m_drvmsg',`${r.blocks} blocks, ${r.palette} block types${r.unloadedBlocks?`, ${r.unloadedBlocks} not loaded (air)`:''}`)}).catch(e=>mmsg('m_drvmsg',e.message))};
 M('m_tr1').onclick=()=>inv('tracers',{on:true}).then(()=>mmsg('m_drvmsg','tracers on (needs 3D view)')).catch(e=>mmsg('m_drvmsg',e.message));M('m_tr0').onclick=()=>inv('tracers',{on:false}).then(()=>mmsg('m_drvmsg','tracers off')).catch(e=>mmsg('m_drvmsg',e.message));
+function placeCtl(){const c=$('ctl');if(tab==='ctl'){$('ctlhome').appendChild(c)}else if(c.parentNode.id==='ctlhome'){$('root').appendChild(c)}}
+$('send2').onclick=()=>{sendCmd($('cmd2').value);$('cmd2').value=''};$('cmd2').onkeydown=e=>{if(e.key==='Enter')$('send2').onclick()};
 // ---- bots + socket
 function connect(){sock=io({auth:{token:tok}});sock.on('connect',()=>{$('live').textContent='live';if(sel)sock.emit('subscribe',sel)});sock.on('disconnect',()=>$('live').textContent='offline');
  sock.on('connect_error',()=>$('live').textContent='no access (token)');
@@ -252,6 +260,7 @@ function holdOff(k){if(!held.delete(k))return;sendKey(k,false);if(!held.size){cl
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.classList.add('hold');holdOn(k)};const up=()=>{b.classList.remove('hold');holdOff(k)};b.onpointerup=up;b.onpointerleave=up;b.onpointercancel=up;b.oncontextmenu=e=>e.preventDefault()});
 for(const [id,k] of [['tsprint','sprint'],['tsneak','sneak']])$(id).onclick=()=>{const on=!held.has(k);$(id).classList.toggle('on',on);on?holdOn(k):holdOff(k)};
 $('stopbtn').onclick=()=>{[...held].forEach(holdOff);$('tsprint').classList.remove('on');$('tsneak').classList.remove('on');inv('stopGoto').then(()=>inv('follow',{stop:true})).catch(e=>say(e.message))};
+$('mapstop').onclick=()=>$('stopbtn').onclick();
 $('turnl').onclick=()=>inv('lookDelta',{dx:-45,dy:0}).catch(e=>say(e.message));$('turnr').onclick=()=>inv('lookDelta',{dx:45,dy:0}).catch(e=>say(e.message));
 $('clickb').onclick=()=>inv('mouse',{button:'left'}).catch(e=>say(e.message));
 $('players').onfocus=()=>inv('players').then(r=>{const s=$('players'),cur=s.value;s.innerHTML='<option value="">Follow player...</option>'+r.players.map(p=>`<option value="${p.name.replace(/[^\w]/g,'')}">${p.name}${p.dist!=null?' ('+p.dist+'m)':''}</option>`).join('');s.value=cur}).catch(()=>{});

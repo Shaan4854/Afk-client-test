@@ -28,3 +28,5 @@ Status: DONE (tested), UI-GAP (backend works, new app UI does not show it yet; t
 | Captcha answered by a human | MANUAL | | |
 
 Details and test table: docs/FEATURES.md. Tests live in test/.
+
+Layout (app UI): Controls tab (chat box, large d-pad, Jump/Sprint/Sneak/Turn/Hit/Follow), Map tab with its own d-pad, compact controls bar kept at the bottom on Console, Inventory and Map. The captcha banner is capped in height (image tap to enlarge) so controls and the answer box stay on screen. Checked by test/app-layout.js at 390x844, 360x640, 320x568.
