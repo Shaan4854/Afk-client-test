@@ -1,0 +1,24 @@
+# Rules, decisions and limits
+
+## Hard rules (from the owner)
+- Minecraft Java 1.21+ only. No Bedrock.
+- Own local server only for all tests. No third-party servers.
+- No payments, no hosting.
+- No automatic captcha solver. A captcha is shown to a human and the bot parks (needs-human) until answered.
+- Secrets (tokens, keystore, passwords, webhooks, proxy URLs) never go in the repo, chat, logs or docs.
+- Git: plain pushes to a feature branch only. No force-push, no deletes, never push main, no merge to main until the owner says "merge" explicitly. PR #2 (phase2-features to main) is open and unmerged.
+- Never push failing work. After every push report: commit, one-line summary, CI link, honest test status, real screenshots (never fake).
+
+## Decisions
+- Main client: Rust (owner's choice, 2 Dec). The Node client stays stable and is built in parallel (owner approved).
+- Design: the owner has not picked a design. All 10 Stitch themes ship as a user-selectable picker (variables-only CSS in public/themes, choice saved per device).
+- Android release: one signing key kept only as a CI secret, same key always, versionCode = CI run number, APKs are arm64-v8a only (x86_64 is built in CI only for the emulator test).
+- Auto-update: the app checks the android-latest GitHub prerelease. Android still needs a one-tap install confirm (no silent route without root or device owner).
+- Stop condition "log out if hit" fires on any health loss, by design.
+
+## Known limits
+- Real Discord delivery, spawner farms on third-party servers, and a human-answered captcha in CI are untestable or manual only.
+- 3D view supports 1.21.1 and 1.21.4 only. It is orbit, not free-fly.
+- Themes change colors and fonts only, not layout.
+- Headless Chrome cannot prove WebGL (3D) screenshots.
+- Node on Android uses about 130-150 MB per bot. Rust is far lighter.
