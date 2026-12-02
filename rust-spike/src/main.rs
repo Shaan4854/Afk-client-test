@@ -862,6 +862,27 @@ fn tmacro_steps<'a>(
                         eprintln!("tmacro: click right (use item)");
                     } else {
                         let aim = s.get("aim").and_then(|v| v.as_bool()).unwrap_or(true);
+                        // Debug: dump what the client currently sees nearby, so a CI
+                        // failure shows exactly which entity was (not) targeted.
+                        {
+                            let eye = bot.eye_position();
+                            let look = bot.component::<azalea::entity::LookDirection>();
+                            eprintln!("tmacro: click-left eye=({:.2},{:.2},{:.2}) yaw={:.1} pitch={:.1}", eye.x, eye.y, eye.z, look.y_rot, look.x_rot);
+                            let inst = bot.component::<InstanceName>();
+                            let me = bot.position();
+                            let mut ecs = bot.ecs.lock();
+                            let mut q = ecs.query_filtered::<(&MinecraftEntityId, &Position, &azalea::entity::EntityKind, &InstanceName, Option<&Health>), (
+                                Without<LocalEntity>,
+                                Without<Dead>,
+                            )>();
+                            for (&id, pos, kind, i, hp) in q.iter(&ecs) {
+                                if i != &inst { continue; }
+                                let d = me.distance_to(pos);
+                                if d <= 6.0 {
+                                    eprintln!("tmacro: click-left candidate id={id:?} kind={:?} pos=({:.2},{:.2},{:.2}) d={d:.2} hp={:?}", kind.0, pos.x, pos.y, pos.z, hp.map(|h| h.0));
+                                }
+                            }
+                        }
                         let mut target = entity_at_cursor(bot, 3.5);
                         let mut aimed = false;
                         if target.is_none() && aim {

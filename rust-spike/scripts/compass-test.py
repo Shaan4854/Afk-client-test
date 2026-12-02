@@ -32,7 +32,7 @@ def run_macro(steps, tag, prefix="Cmp", wait=20, extra=None, env_extra=None):
     base = len(read(LOG))
     p = subprocess.Popen([BINARY, "1", "127.0.0.1"], env=env, stdout=subprocess.DEVNULL, stderr=open(err, "w"))
     if extra:
-        extra()
+        extra(base)
     time.sleep(wait)
     p.terminate()
     try:
@@ -109,18 +109,20 @@ def e_autoaim():
     console("kill @e[type=slime]")
     console("kill @e[type=!player]")
 
-    def spawn():
-        # wait for the bot to actually join, then spawn behind it (default yaw faces +z);
-        # a fixed sleep raced slow joins on loaded runners
+    def spawn(base):
+        # wait for THIS run's bot to join (the log accumulates across scenarios, so an
+        # unscoped check passes instantly on old join lines and summons before the new
+        # bot is online), then spawn behind it (default yaw faces +z)
         t0 = time.time()
         while time.time() - t0 < 40:
-            if "Cmp0 joined the game" in read(LOG):
+            if "Cmp0 joined the game" in read(LOG)[base:]:
                 break
             time.sleep(1)
         time.sleep(1)
         console("execute at Cmp0 run summon zombie ~ ~ ~-2.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"cz\"]}")
         time.sleep(1)
         console("data get entity @e[tag=cz,limit=1] Health")
+        console("data get entity @e[tag=cz,limit=1] Pos")
     base, err = run_macro([{"type": "wait", "sec": 18},
                            {"type": "click", "button": "left"},
                            {"type": "wait", "sec": 1},
@@ -133,7 +135,7 @@ def e_autoaim():
 
 
 def f_autoeat():
-    def drain():
+    def drain(_base):
         time.sleep(7)
         console("item replace entity rs0 hotbar.2 with bread 5")
         console("effect give rs0 minecraft:hunger 20 255 true")
