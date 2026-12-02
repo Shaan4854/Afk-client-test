@@ -10,7 +10,16 @@ URL=$(curl -fsS "https://fill.papermc.io/v3/projects/paper/versions/$V/builds" |
 curl -fsSL -o paper.jar "$URL"
 curl -fsSL -o plugins/Sonar.jar "https://github.com/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar"
 echo "eula=true" > eula.txt
-printf 'online-mode=false\nserver-ip=${SERVER_IP:-127.0.0.1}\nserver-port=25565\nview-distance=4\nsimulation-distance=4\n' > server.properties
+cat > server.properties <<P
+online-mode=false
+server-ip=${SERVER_IP:-127.0.0.1}
+server-port=25565
+spawn-protection=0
+view-distance=4
+simulation-distance=4
+difficulty=easy
+max-players=100
+P
 run() { rm -f in.fifo log.txt; mkfifo in.fifo; setsid nohup bash -c 'tail -f in.fifo | java -Xmx1G -jar paper.jar --nogui > log.txt 2>&1' >/dev/null 2>&1 & for i in $(seq 120); do grep -q "Done (" log.txt 2>/dev/null && return 0; sleep 2; done; tail -30 log.txt; return 1; }
 run; echo stop > in.fifo; sleep 10; pkill -f paper.jar || true; sleep 2
 CFG=plugins/Sonar/config.yml; test -f $CFG
