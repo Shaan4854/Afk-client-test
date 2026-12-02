@@ -23,6 +23,8 @@
 //   SPAM_SECS      spam interval seconds, fixed ("5") or random range ("2-5")
 //   CHAT_LOG_DIR   directory for per-bot chat history files (F8, 5000 lines max)
 //   GOTO_REL=dx,dy,dz  pathfind to spawn-position + offset after joining (F10)
+//   MACRO_FILE=path  JSON array of steps run once after spawn (F11): {"chat":"text"},
+//                  {"wait_ms":n}, {"equip":slot}, {"goto_rel":[dx,dy,dz]}, {"repeat":n,"steps":[...]}
 //   INV_DELAY=secs  (default 12) wait before the F6 inventory actions below
 //   INV_EQUIP=0..8  select that hotbar slot (F6 equip)
 //   INV_DROP_SLOT=n throw the whole stack in player-menu slot n (36 = hotbar 0) (F6 drop)
@@ -188,6 +190,77 @@ async fn spam_loop(bot: Client, messages: Vec<String>, spec: String) {
         bot.chat(&messages[i % messages.len()]);
         i += 1;
     }
+}
+
+/// Macros engine (F11): run a JSON list of steps once. Steps: chat, wait_ms,
+/// equip (hotbar slot), goto_rel (relative to the bot's position when the
+/// step runs), repeat{n, steps}. Parsed with serde_json::Value, no new deps.
+async fn macro_run(mut bot: Client, path: String) {
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("macro: cannot read {path}: {e}");
+            return;
+        }
+    };
+    let steps: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("macro: bad JSON in {path}: {e}");
+            return;
+        }
+    };
+    eprintln!("macro: start");
+    macro_steps(&mut bot, &steps, 0).await;
+    eprintln!("macro: done");
+}
+
+fn macro_steps<'a>(
+    bot: &'a mut Client,
+    steps: &'a serde_json::Value,
+    depth: u32,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+    Box::pin(async move {
+        let Some(list) = steps.as_array() else {
+            return;
+        };
+        for step in list {
+            if let Some(t) = step.get("chat").and_then(|v| v.as_str()) {
+                bot.chat(t);
+                eprintln!("macro: chat {t}");
+            } else if let Some(ms) = step.get("wait_ms").and_then(|v| v.as_u64()) {
+                tokio::time::sleep(std::time::Duration::from_millis(ms.min(600_000))).await;
+            } else if let Some(slot) = step.get("equip").and_then(|v| v.as_u64()) {
+                let entity = bot.entity;
+                bot.ecs.lock().send_event(azalea::inventory::SetSelectedHotbarSlotEvent {
+                    entity,
+                    slot: slot.min(8) as u8,
+                });
+                eprintln!("macro: equip {slot}");
+            } else if let Some(d) = step.get("goto_rel").and_then(|v| v.as_array()) {
+                let n: Vec<f64> = d.iter().filter_map(|x| x.as_f64()).collect();
+                if n.len() == 3 {
+                    let p = bot.position() + azalea::Vec3::new(n[0], n[1], n[2]);
+                    eprintln!("macro: goto {p:?}");
+                    bot.goto(azalea::pathfinder::goals::BlockPosGoal(azalea::BlockPos::new(
+                        p.x as i32,
+                        p.y as i32,
+                        p.z as i32,
+                    )));
+                }
+            } else if let Some(n) = step.get("repeat").and_then(|v| v.as_u64()) {
+                if depth < 3 {
+                    if let Some(inner) = step.get("steps") {
+                        for _ in 0..n.min(100) {
+                            macro_steps(bot, inner, depth + 1).await;
+                        }
+                    }
+                }
+            } else {
+                eprintln!("macro: unknown step {step}");
+            }
+        }
+    })
 }
 
 /// Inventory actions (F6): equip hotbar slot, drop a stack, take everything
@@ -399,6 +472,9 @@ async fn on_spawned(bot: Client) {
                 p.z as i32,
             )));
         }
+    }
+    if let Ok(path) = std::env::var("MACRO_FILE") {
+        tokio::spawn(macro_run(bot.clone(), path));
     }
     if std::env::var("INV_EQUIP").is_ok()
         || std::env::var("INV_DROP_SLOT").is_ok()

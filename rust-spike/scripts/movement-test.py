@@ -141,6 +141,25 @@ print(json.dumps({"test": "F6-inventory", "slot_samples": len(slot_vals), "inv_s
 if not all(f6.values()):
     failures.append("F6-inventory")
 
+# Phase D: F11 macros - chat steps, wait, repeat, equip run in order.
+import json as _json
+_json.dump([{"chat": "macro-one"}, {"wait_ms": 500},
+            {"repeat": 3, "steps": [{"chat": "macro-rep"}, {"wait_ms": 300}]},
+            {"equip": 5}, {"chat": "macro-end"}], open("/tmp/macro.json", "w"))
+p = run_client({"MACRO_FILE": "/tmp/macro.json"})
+time.sleep(14)
+console("data get entity rs0 SelectedItemSlot")
+time.sleep(2)
+stop(p)
+txt = read(SERVER_LOG)
+chat = [m for m in re.findall(r"<rs0> (macro-[a-z]+)", txt)]
+slot_vals = re.findall(r"rs0 has the following entity data: (\d+)\s*$", txt, re.M)
+order_ok = chat[-5:] == ["macro-one", "macro-rep", "macro-rep", "macro-rep", "macro-end"]
+f11 = order_ok and bool(slot_vals) and slot_vals[-1] == "5"
+print(_json.dumps({"test": "F11-macros", "chat_seen": chat[-5:], "slot": slot_vals[-1:] , "ok": f11}))
+if not f11:
+    failures.append("F11-macros")
+
 if failures:
     print("FAILED: " + ", ".join(failures), file=sys.stderr)
     sys.exit(1)
