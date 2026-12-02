@@ -37,7 +37,9 @@ jobs:
       - run: scripts/android/stage.sh
       - name: Build the debug APK
         run: gradle -p android assembleDebug --no-daemon --stacktrace
-        env: { VERSION_CODE: ${{ github.run_number }}, VERSION_NAME: 1.0.${{ github.run_number }} }
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with: { name: afk-client-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
       # Signed release APK: one keystore, kept only in the RELEASE_KEYSTORE secret, so updates install over the old app.
