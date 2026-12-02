@@ -9,11 +9,24 @@ cd $B
 URL=$(curl -fsS "https://fill.papermc.io/v3/projects/paper/versions/$V/builds" | jq -r '[.[]|select(.channel=="STABLE")][0].downloads["server:default"].url')
 curl -fsSL -o paper.jar "$URL"
 curl -fsSL -o proxy/BungeeCord.jar "https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/artifact/bootstrap/target/BungeeCord.jar"
+if [ "$PACK" = "1" ]; then
+  # Forced resource pack on both backends (Bungee re-config + resource pack regression test):
+  # minimal valid pack served over local HTTP; require-resource-pack=true so a client that
+  # never reports SUCCESSFULLY_LOADED is kicked.
+  mkdir -p $B/packsrc
+  printf '{"pack":{"pack_format":34,"description":"afk-test-pack"}}' > $B/packsrc/pack.mcmeta
+  python3 -c "import zipfile; z=zipfile.ZipFile('$B/pack.zip','w'); z.write('$B/packsrc/pack.mcmeta','pack.mcmeta'); z.close()"
+  (cd $B && setsid nohup python3 -m http.server 8077 --bind 127.0.0.1 > /dev/null 2>&1 < /dev/null &)
+  sleep 1
+fi
 for s in lobby:25601 two:25602; do
   n=${s%%:*}; p=${s##*:}
   cp paper.jar $n/paper.jar
   echo "eula=true" > $n/eula.txt
   printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=%s\nview-distance=4\nsimulation-distance=4\nspawn-protection=0\n' $p > $n/server.properties
+  if [ "$PACK" = "1" ]; then
+    printf 'resource-pack=http://127.0.0.1:8077/pack.zip\nrequire-resource-pack=true\n' >> $n/server.properties
+  fi
   printf 'settings:\n  bungeecord: true\n' > $n/spigot.yml
   mkdir -p $n/config
   printf 'proxies:\n  bungee-cord:\n    online-mode: false\n' > $n/config/paper-global.yml

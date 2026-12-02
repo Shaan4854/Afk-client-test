@@ -147,7 +147,7 @@ jobs:
         working-directory: rust-spike
         run: cargo build --release 2>&1 | tail -20
       - name: Start own BungeeCord + 2 Paper backends
-        run: bash rust-spike/scripts/start-bungee.sh
+        run: PACK=1 bash rust-spike/scripts/start-bungee.sh
       - name: BungeeCord server switch probe
         run: set -o pipefail; python3 rust-spike/scripts/bungee-test.py rust-spike/target/release/azalea-spike | tee bungee.out
       - uses: actions/upload-artifact@v4
