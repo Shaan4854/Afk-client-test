@@ -6,6 +6,9 @@ mkdir -p /tmp/mc && cd /tmp/mc
 URL=$(curl -fsS "https://fill.papermc.io/v3/projects/paper/versions/$V/builds" | jq -r '[.[]|select(.channel=="STABLE")][0].downloads["server:default"].url')
 curl -fsSL -o paper.jar "$URL"
 echo "eula=true" > eula.txt
+# generate the patched server jar first, so the test plugin can be compiled against it
+java -Dpaperclip.patchonly=true -jar paper.jar >/dev/null 2>&1 || true
+"$(dirname "$0")/build-plugin.sh" 2>/dev/null || "$GITHUB_WORKSPACE/scripts/ci/build-plugin.sh"
 cat > server.properties <<P
 online-mode=false
 server-ip=127.0.0.1
