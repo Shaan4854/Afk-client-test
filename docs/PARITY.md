@@ -60,7 +60,7 @@ dashboard UI) are N/A for Rust, not PASS.
 | Per-bot proxy (SOCKS5) | PASS | PASS | F1: PROXY=ip:port per process; JoinOpts::proxy persists on reconnect; local stub proves traffic flows through it. HTTP CONNECT not supported by azalea 0.11.0 (SOCKS5 only) |
 | Discord webhook alerts | PASS | PASS | F2: joined/disconnected/parked/stop alerts, 1/s rate limit; CI uses a local receiver, real Discord delivery untestable (same as Node) |
 | Stop conditions (hit / player near) | PASS | PASS | F3: any health loss or an outside player in the tab list logs the bot out and blocks auto-reconnect (manual restart = Start) |
-| Inventory / equip / drop / craft / chests / trading | PASS | PARTIAL | F6: equip hotbar slot, drop stack, 2x2 craft (logs -> planks), take-all from nearest chest PASS (run 46882138091). Villager trading TODO |
+| Inventory / equip / drop / craft / chests / trading | PASS | PASS | F6: equip hotbar slot, drop stack, 2x2 craft (logs -> planks), take-all from nearest chest, villager trading (1 emerald -> 3 bread via ServerboundInteract + SelectTrade) all PASS (run 46885803276) |
 | Auto GUI join | PASS | PASS | F12: GUI_STEPS=name:X;slot:N; same test-only AfkTestKit plugin as Node (copied unchanged to rust-spike/testplugin); CI: click by name, by slot, missing item clicks nothing (run 46875209532) |
 | Macros engine | PASS | PARTIAL | F11: MACRO_FILE JSON steps chat/wait_ms/equip/goto_rel/repeat PASS (run 46869545357). Node trigger-based steps (on chat, on health, etc.) not ported |
 | Spam timer + saved messages | PASS | PASS | F7: SPAM_MESSAGES + SPAM_SECS loop |
@@ -95,4 +95,3 @@ not a phone; network KB/s not measured on Rust yet.
 
 ## Next milestones (Rust track, in order)
 
-7. F6 remainder: villager trading (needs ServerboundSelectTrade; feasibility in azalea 0.11.0 being checked).
