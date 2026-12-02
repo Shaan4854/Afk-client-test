@@ -1,0 +1,2 @@
+[PASS] Rejected invalid schemes, empty hosts, bad ports (0/65536), CRLF, and oversized strings
+[PASS] Accepted valid socks5:// and http:// test proxies and verified credential masking

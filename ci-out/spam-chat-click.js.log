@@ -1,0 +1,6 @@
+(node:3601) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] bad spam settings rejected
+[PASS] autoclicker start/stop, limits 1-20/s enforced
+[PASS] spam timer sent the message repeatedly
+[PASS] chat history stored and readable via API (7 lines)

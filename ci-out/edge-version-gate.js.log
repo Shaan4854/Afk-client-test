@@ -1,0 +1,7 @@
+(node:2965) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] Missing admin token returns 401 on GET /api/bots
+[PASS] Rejected invalid and pre-1.21 versions with HTTP 400
+[PASS] Missing, empty and bare 1.21 versions are accepted by design
+[PASS] Accepted 1.21.x versions and cleaned up test bots
+[PASS] Manager remains healthy after invalid version requests

@@ -1,0 +1,8 @@
+(node:3104) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] inventory view (API + live status) shows items given on the server
+[PASS] equip: iron helmet moved to the head slot
+[PASS] drop: 5 diamonds -> 3 after dropping 2
+[PASS] craft: oak_planks from logs (2x2)
+[PASS] chest: opened, listed 7 emeralds, shift-click moved them to the inventory
+[PASS] villager trade (repeat like shift-click): 7 emeralds -> 9 bread (3 trades), at most 1 emerald left

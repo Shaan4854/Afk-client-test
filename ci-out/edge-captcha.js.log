@@ -1,0 +1,4 @@
+(node:2862) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] POST /captcha rejects missing token with 401
+[PASS] Empty, wrong, oversized, and newline captcha answers handled without crashing manager

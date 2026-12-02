@@ -1,0 +1,5 @@
+(node:3295) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] look + walk forward 1.2 s moved 4.4 blocks
+[PASS] sneak toggle
+[PASS] pathfinding goto reached the target

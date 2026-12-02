@@ -1,0 +1,5 @@
+(node:2847) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] GET /api/health succeeds without token
+[PASS] All /api routes reject missing, invalid, and CRLF-injected tokens with 401
+[PASS] Valid admin token grants access to GET /api/bots

@@ -1,0 +1,6 @@
+(node:2888) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] ops on a bot that is not connected return 400; unknown op returns 400
+[PASS] missing chest, bad slots, bad trade, bad goto, huge minimap radius: clean 200/400, bot stays connected
+[PASS] self-recursive macro stops at the depth cap (4 runs)
+[PASS] stop, delete, then start on a deleted bot is refused

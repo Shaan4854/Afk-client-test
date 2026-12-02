@@ -1,0 +1,4 @@
+[PASS] all 6 official macros validate; bad variable names and conditions rejected
+(node:3203) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] variables + {{templating}}, runMacro shares variables, if/else on var and inventory, forEachItem (diamond x5)

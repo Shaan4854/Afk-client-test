@@ -1,0 +1,5 @@
+(node:2823) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] toggle API: validated, applied to the running bot, persisted
+[PASS] auto-eat OFF: hungry bot did not eat
+[PASS] auto-eat ON: bot ate bread when hungry (bread 10 -> 9)

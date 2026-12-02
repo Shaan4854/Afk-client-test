@@ -1,0 +1,5 @@
+(node:2943) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] POST /toggle rejects missing token with 401
+[PASS] Rejected unknown toggle keys, empty/null/CRLF/huge keys, and non-boolean values
+[PASS] Two concurrent /toggle requests completed without crashing manager

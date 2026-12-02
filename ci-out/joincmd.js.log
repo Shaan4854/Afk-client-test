@@ -1,0 +1,3 @@
+(node:3147) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] join command saved via PATCH and sent once after join

@@ -1,0 +1,7 @@
+[PASS] macro validation rejects bad triggers, unknown steps, newlines, deep nesting, too many macros
+(node:3176) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] join macro ran: chat, wait, repeat x2, chat
+[PASS] chat-trigger macro fired on a matching server message
+[PASS] timer macro fired
+[PASS] manual run via API works, unknown macro rejected

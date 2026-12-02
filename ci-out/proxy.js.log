@@ -1,0 +1,1 @@
+[PASS] SOCKS5 (auth ok/bad) and HTTP CONNECT proxies route traffic; bad URLs rejected; mask hides password

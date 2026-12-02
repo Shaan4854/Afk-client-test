@@ -1,0 +1,4 @@
+(node:3271) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] minimap 21x21 around the bot, 436 known columns, e.g. stone@-1
+[PASS] waypoints saved and listed; bad names rejected

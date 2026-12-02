@@ -1,0 +1,6 @@
+(node:3016) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] WASD: holding forward moved the bot 3.2 blocks
+[PASS] WASD failsafe: keys release by themselves 2 s after the last command
+[PASS] mouse look turns the bot, junk rejected
+[FAIL] AssertionError [ERR_ASSERTION]: no click landed on the mob: [[{"dx":4,"dz":-1.5,"type":"other","name":"item"},{"dx":0.1,"dz":1.1,"type":"other","name":"item"},{"dx":-6,"dz":-3.8,"type":"other","name":"item"},{"dx":-5.8,"dz":-3.8,"type":"other","name":"item"},{"dx":-5.4,"dz":-0.4,"type":"other","name":"item"},{"dx":1.5,"dz":10,"type":"other","name":"item"},{"dx":1.2,"dz":-1.9,"type":"animal","name":"chicken"},{"dx":0.8,"dz":-0.8,"type":"hostile","name":"creeper"},{"dx":-3.1,"dz":-2.4,"type":"ambient","name":"bat"},{"dx":-3.2,"dz":-5.6,"type":"hostile","name":"skeleton"}],{"x":4.71,"y":108,"z":-11.7,"yaw":-32.2,"pitch":-30,"sneaking":false},-24.7] |     at /tmp/afk/test/features3.js:45:3 |     at process.processTicksAndRejections (node:internal/process/task_queues:103:5)

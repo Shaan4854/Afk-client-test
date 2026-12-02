@@ -1,0 +1,3 @@
+[GUI] Menu "Menu": clicking slot 12
+[GUI] Menu "Menu": clicking slot 4
+[PASS] GUI join: clicked item by name, then by slot, ignored later windows (logic test with a fake bot; no live menu plugin on the test server)

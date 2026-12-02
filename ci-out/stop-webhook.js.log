@@ -1,0 +1,6 @@
+(node:3731) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] bad webhook host rejected, webhook URL not exposed by API
+[PASS] joined alert reached the webhook
+[PASS] stop-on-hit: logged out, alert sent, no reconnect
+[PASS] stop-on-player: watcher logged out when another player appeared

@@ -1,0 +1,4 @@
+(node:2873) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] GET /api/bots/:id/chat rejects missing token with 401
+[PASS] Chat limit boundary and malformed query strings handled without crashing manager

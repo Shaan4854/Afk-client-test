@@ -1,0 +1,9 @@
+(node:3424) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] GUI join: server menu opened after join, bot clicked "Survival" (slot 13) by name
+[PASS] GUI join by slot: clicked slot 11 (Creative) and nothing else
+[PASS] GUI join with a missing item: no click, bot stays connected, manager healthy
+[PASS] macro goto step: bot walked 6 blocks to the target through the pathfinder
+[PASS] official "Sell menu" macro: inventory full, bot ran /sell all, the plugin sold the items
+[PASS] spawner placed by command on the local server spawned zombies
+[FAIL] AssertionError [ERR_ASSERTION]: frozen zombie not in place: [{"dx":0.3,"dz":-0.7,"type":"player","name":"CtlBot"},{"dx":-0.6,"dz":-4.6,"type":"other","name":"item"},{"dx":-2.3,"dz":-4,"type":"other","name":"item"},{"dx":5.6,"dz":3.3,"type":"other","name":"item"},{"dx":-1,"dz":-4.1,"type":"other","name":"item"},{"dx":-0.9,"dz":-3.7,"type":"other","name":"item"},{"dx":2.1,"dz":2.6,"type":"hostile","name":"creeper"},{"dx":0.4,"dz":-3.8,"type":"hostile","name":"skeleton"},{"dx":-0.2,"dz":-4.5,"type":"hostile","name":"skeleton"},{"dx":3,"dz":-6,"type":"hostile","name":"creeper"},{"dx":-1.7,"dz":-3,"type":"hostile","name":"creeper"},{"dx":-3.6,"dz":-3.4,"type":"other","name":"item"},{"dx":-4.1,"dz":0.7,"type":"other","name":"item"},{"dx":2,"dz":-2.8,"type":"hostile","name":"zombie"},{"dx":-5.7,"dz":-0.7,"type":"hostile","name":"zombie"},{"dx":-2.6,"dz":1.3,"type":"hostile","name":"skeleton"},{"dx":4.8,"dz":0.2,"type":"hostile","name":"skeleton"},{"dx":0,"dz":0,"type":"hostile","name":"zombie"}] |     at /tmp/afk/test/plugin-live.js:66:10 |     at process.processTicksAndRejections (node:internal/process/task_queues:103:5)

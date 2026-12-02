@@ -1,0 +1,34 @@
+| test | result | PASS lines |
+|---|---|---|
+| app-ui.js | pass | 7 |
+| autoeat-toggle.js | pass | 3 |
+| edge-auth.js | pass | 3 |
+| edge-captcha.js | pass | 2 |
+| edge-chat-history.js | pass | 2 |
+| edge-live.js | pass | 4 |
+| edge-macros.js | pass | 4 |
+| edge-proxy.js | pass | 2 |
+| edge-toggles.js | pass | 3 |
+| edge-validators.js | pass | 7 |
+| edge-version-gate.js | pass | 5 |
+| features3.js | **FAIL** | 3 |
+| guijoin-api.js | pass | 1 |
+| guijoin.js | pass | 1 |
+| inventory-live.js | pass | 6 |
+| joincmd.js | pass | 1 |
+| macros.js | pass | 5 |
+| macros2.js | pass | 2 |
+| manager.test.js | pass | 11 |
+| minimap.js | pass | 2 |
+| movement.js | pass | 3 |
+| plugin-live.js | **FAIL** | 6 |
+| proxy-live.js | pass | 1 |
+| proxy.js | pass | 1 |
+| saved.js | pass | 1 |
+| schedule-live.js | pass | 1 |
+| schedule.js | pass | 2 |
+| smoke.js | pass | 9 |
+| spam-chat-click.js | pass | 4 |
+| stop-webhook.js | pass | 4 |
+| toggles.js | pass | 1 |
+| viewer.js | pass | 3 |

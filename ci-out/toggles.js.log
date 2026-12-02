@@ -1,0 +1,3 @@
+[PASS] toggles persist, unknown/invalid keys dropped
+(node:3776) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

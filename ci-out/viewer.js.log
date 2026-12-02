@@ -1,0 +1,5 @@
+(node:3786) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] 3D viewer page served on 127.0.0.1:32951 (loopback only)
+[PASS] tracers toggle on and off with the 3D view running
+[PASS] free-fly camera: moved 5.0 blocks, up 3, turned 90 degrees, and the 3D page's socket received the camera packets

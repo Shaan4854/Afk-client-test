@@ -1,0 +1,15 @@
+(node:3231) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] API rejects missing/wrong token
+[PASS] rejects version below 1.21
+[PASS] socket without token refused
+[PASS] validation: bad port/host/auth/empty command rejected
+[PASS] create 2 bots; password never returned, stored encrypted
+[PASS] both bots join server in separate processes
+[PASS] socket room isolation: only subscribed bot logs arrive
+[PASS] command reaches bot (chat appears in log history)
+[PASS] crash recovery: killed worker is restarted and rejoins
+[PASS] empty command rejected
+[PASS] stop works, worker gone
+
+All manager tests passed

@@ -1,0 +1,4 @@
+[PASS] All 6 official macros passed validate()
+[PASS] Rejected macro list exceeding max count of 10
+[PASS] Rejected unknown trigger/step, newline/CR chat text, oversized chat text, and repeat nesting > 3
+[PASS] Completed macro edge-case suite

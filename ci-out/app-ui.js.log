@@ -1,0 +1,9 @@
+(node:2799) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] /app.html served with console, inventory, map and server tabs plus the control bar
+[PASS] vitals: health 20, food 20, at 9,116,5 (overworld)
+[PASS] players list answers and excludes the bot (1 others online)
+[PASS] hotbar op switches the held slot and rejects slot 9
+[PASS] useItem activates the held item without an error
+[PASS] follow reports an absent player and stops cleanly
+[PASS] unknown ops are still rejected

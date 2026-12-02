@@ -1,0 +1,7 @@
+[PASS] schedule: invalid times/tz/CRLF/huge rejected, midnight crossing and boundaries (start inclusive, end exclusive), IST window
+[PASS] spam: empty/newline/NUL/oversized text, interval and jitter bounds, max 3 entries, string numbers coerced, trimmed
+[PASS] webhook: only https discord hosts and paths; lookalike hosts, userinfo tricks, http and local IPs rejected; send with bad input does not throw
+[PASS] guiJoin: bad slots/names/shapes rejected, boundaries 0 and 90 accepted, names lowercased, max 5
+[PASS] clicker: bad button, cps outside 1..20, or no bot connected is rejected; stop when idle is safe
+[PASS] proxy: oversized host/url rejected
+[PASS] macros: a macro that calls itself validates fine (run-time depth cap is 3, see test/edge-macro-recursion-live.js)

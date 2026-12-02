@@ -1,0 +1,3 @@
+(node:3503) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[PASS] bot joined through the SOCKS5 proxy (proxy hits: 1), password not exposed in API/status/logs

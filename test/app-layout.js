@@ -34,25 +34,25 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   const tab = async (t) => { await ev(`document.querySelector('[data-t=${t}]').click()`); await sleep(500); };
   await tab('inv'); assert(await vis('#ctl'), 'controls bar not visible on Inventory');
   console.log('[PASS] Inventory tab shows the movement/action controls bar'); await shot('layout-inventory.png', ['#ctl']);
-  await tab('map'); assert(await vis('#mapdpad'), 'map has no own d-pad'); assert(await vis('#ctl'), 'bar missing on Map');
-  console.log('[PASS] Map tab has its own d-pad plus the controls bar'); await shot('layout-map.png', ['#mapdpad', '#ctl']);
+  await tab('map'); assert(!(await vis('#ctl')) && !(await ev(`!!document.getElementById('mapdpad')`)), 'Map must have no d-pad');
+  console.log('[PASS] Map tab has no d-pad'); await shot('layout-map.png', ['#map']);
   await tab('ctl');
   assert.equal(await ev(`document.getElementById('ctl').parentNode.id`), 'ctlhome'); assert(await vis('#dpad') && await vis('#cmd2') && await vis('#follow'));
   const w = await ev(`document.querySelector('#dpad button').getBoundingClientRect().width`); assert(w >= 70, 'controls not enlarged: ' + w);
   console.log('[PASS] Controls tab: chat box + large d-pad + Jump/Sprint/Sneak/Turn/Hit/Follow in their own section'); await shot('layout-controls.png', ['#p-ctl']);
   await ev(`document.getElementById('cmd2').value='hi';document.getElementById('send2').click()`); await sleep(500);
-  await tab('console'); assert.equal(await ev(`document.getElementById('ctl').parentNode.id`), 'root'); assert(await vis('#ctl'));
+  await tab('console'); assert(!(await vis('#ctl')), 'Console must have no d-pad'); assert(await vis('#cmd'), 'console chat box missing');
   console.log('[PASS] controls bar returns to the bottom on the other tabs');
   // captcha shown: controls must stay on screen (several phone sizes)
   ses.status = { needsHuman: 'captcha', captcha: { png: png(W, W, rgb).toString('base64') } }; ses.emit('state');
   await until(() => ev(`document.getElementById('cimg').naturalWidth>0`));
   for (const [vw, vh] of [[390, 844], [360, 640], [320, 568]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 2, mobile: true }); await sleep(400);
-    for (const tb of ['console', 'inv', 'map']) { await tab(tb);
-      assert(await vis('#ctl'), `controls hidden by captcha on ${tb} at ${vw}x${vh}`);
+    for (const tb of ['console', 'inv', 'map', 'ctl']) { await tab(tb);
+      const want = tb === 'inv'; if (tb === 'ctl') { assert(await vis('#cmd2'), 'Controls chat box hidden by captcha at ' + vw + 'x' + vh); continue; } assert.equal(await vis('#ctl'), want, `d-pad ${want ? 'hidden by captcha' : 'must not show'} on ${tb} at ${vw}x${vh}`);
       const mh = await ev(`document.querySelector('main').getBoundingClientRect().height`); assert(mh >= 80, `content area squeezed to ${mh}px on ${tb} at ${vw}x${vh}`); }
-    assert(await vis('#cans') && await vis('#csub'), `answer box not reachable at ${vw}x${vh}`);
-    await tab('console'); await shot(`layout-captcha-${vw}x${vh}.png`, ['#human', '#ctl']);
+    await tab('console'); assert(await vis('#cans') && await vis('#csub'), `answer box not reachable at ${vw}x${vh}`);
+    await tab('inv'); await shot(`layout-captcha-${vw}x${vh}.png`, ['#human', '#ctl']);
   }
   console.log('[PASS] with the captcha image showing, controls, answer box and content area stay visible at 390x844, 360x640, 320x568');
   chrome.kill(); process.exit(0);

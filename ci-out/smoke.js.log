@@ -1,0 +1,26 @@
+[GUI] Dashboard → http://localhost:34567
+[PASS] dashboard HTML serves with 200
+[PASS] dashboard contains expected markup
+[PASS] status payload never includes the password field
+[PASS] toggles payload reflects default feature state
+[GUI] Command: .help
+[!] Not connected — command ignored.
+[PASS] GUI-issued command reaches the shared command bus
+[Version] Server ping failed (connect ECONNREFUSED 127.0.0.1:25599) — using fallback 1.20.4.
+[*] Connecting to 127.0.0.1:25599 as 'TestBot' (offline) · MC 1.20.4...
+Error: connect ECONNREFUSED 127.0.0.1:25599
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 25599
+}
+[!] Error: connect ECONNREFUSED 127.0.0.1:25599
+[!] Disconnected: socketClosed (attempt #1) — reconnecting in 8.5 s...
+[PASS] a refused connection does not crash the process
+[PASS] a failed connection still schedules a reconnect
+[PASS] bot reference is cleared after disconnect
+[INFO] late post-disconnect error event observed: false
+
+ALL SMOKE TESTS PASSED
