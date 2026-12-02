@@ -31,6 +31,7 @@
 //   INV_EQUIP=0..8  select that hotbar slot (F6 equip)
 //   INV_DROP_SLOT=n throw the whole stack in player-menu slot n (36 = hotbar 0) (F6 drop)
 //   INV_CRAFT=1     2x2 craft: move the hotbar-0 stack into crafting slot 1, shift-click the output (F6 craft)
+//   VILLAGER_TRADE=n  open the nearest villager within 5 blocks, pick trade n, shift-click the result (F6 trading)
 //   CHEST_TAKE=1    open the nearest chest within 5 blocks and shift-click every stack out (F6 chest)
 //   AUTOCLICK_CPS=1..20  attack the nearest monster within 4 blocks at this
 //                  rate, respecting the attack cooldown (F9)
@@ -328,6 +329,58 @@ fn macro_steps<'a>(
     })
 }
 
+/// Villager trading (F6): interact with the nearest villager (ServerboundInteract,
+/// there is no Client::entity_interact in 0.11.0), wait for the merchant menu,
+/// select trade `idx` (ServerboundSelectTrade makes the server fill the payment
+/// slots from our inventory) and shift-click the result slot (menu slot 2).
+async fn villager_trade(bot: &mut Client, idx: u32) {
+    use azalea::entity::metadata::Villager;
+    use azalea::protocol::packets::game::s_interact::{ActionType, InteractionHand, ServerboundInteract};
+    use azalea::protocol::packets::game::s_select_trade::ServerboundSelectTrade;
+    let mut target: Option<MinecraftEntityId> = None;
+    let mut best = f64::INFINITY;
+    {
+        let me = bot.position();
+        let mut ecs = bot.ecs.lock();
+        let mut q = ecs.query_filtered::<(&MinecraftEntityId, &Position), With<Villager>>();
+        for (&id, pos) in q.iter(&ecs) {
+            let d = me.distance_to(pos);
+            if d < 5.0 && d < best {
+                best = d;
+                target = Some(id);
+            }
+        }
+    }
+    let Some(id) = target else {
+        eprintln!("trade: no villager within 5 blocks");
+        return;
+    };
+    let _ = bot.write_packet(ServerboundInteract {
+        entity_id: *id,
+        action: ActionType::Interact { hand: InteractionHand::MainHand },
+        using_secondary_action: false,
+    });
+    let mut menu = None;
+    for _ in 0..20 {
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        if let Some(h) = bot.get_open_container() {
+            menu = Some(h);
+            break;
+        }
+    }
+    let Some(h) = menu else {
+        eprintln!("trade: merchant menu did not open");
+        return;
+    };
+    eprintln!("trade: merchant menu open, selecting trade {idx}");
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let _ = bot.write_packet(ServerboundSelectTrade { item: idx });
+    tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    h.click(azalea::inventory::operations::QuickMoveClick::Left { slot: 2 });
+    eprintln!("trade: result shift-clicked");
+    tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+}
+
 /// Inventory actions (F6): equip hotbar slot, drop a stack, take everything
 /// out of the nearest chest. All verified against azalea 0.11.0 sources:
 /// SetSelectedHotbarSlotEvent (azalea-client inventory.rs), ThrowClick and
@@ -359,6 +412,11 @@ async fn inv_actions(mut bot: Client) {
                 tokio::time::sleep(std::time::Duration::from_millis(800)).await;
             }
             None => eprintln!("inv: craft - could not open inventory"),
+        }
+    }
+    if let Ok(idx) = std::env::var("VILLAGER_TRADE") {
+        if let Ok(idx) = idx.parse::<u32>() {
+            villager_trade(&mut bot, idx).await;
         }
     }
     if let Ok(slot) = std::env::var("INV_DROP_SLOT") {
@@ -582,6 +640,7 @@ async fn on_spawned(bot: Client) {
         || std::env::var("INV_DROP_SLOT").is_ok()
         || std::env::var("CHEST_TAKE").is_ok()
         || std::env::var("INV_CRAFT").is_ok()
+        || std::env::var("VILLAGER_TRADE").is_ok()
     {
         tokio::spawn(inv_actions(bot.clone()));
     }

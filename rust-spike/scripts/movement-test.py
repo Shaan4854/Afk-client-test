@@ -176,6 +176,23 @@ print(json.dumps({"test": "F6-craft", "inv_samples": len(inv_lines), "planks": p
 if not planks:
     failures.append("F6-craft")
 
+# Phase F: F6 villager trading - 1 emerald buys 3 bread from a NoAI villager.
+console("clear rs0")
+p = run_client({"VILLAGER_TRADE": "0", "INV_DELAY": "12"}, err_path="/tmp/mv-trade.err")
+time.sleep(6)
+console("execute at rs0 run summon villager ~1 ~ ~ {NoAI:1b,Offers:{Recipes:[{buy:{id:\"minecraft:emerald\",count:1},sell:{id:\"minecraft:bread\",count:3},maxUses:9999}]}}")
+console("item replace entity rs0 hotbar.0 with emerald 5")
+for _ in range(30):
+    time.sleep(1)
+    console("data get entity rs0 Inventory")
+    time.sleep(0.4)
+stop(p)
+inv_lines = [l for l in read(SERVER_LOG).splitlines() if "rs0 has the following entity data: [" in l and "id:" in l]
+bread = any("minecraft:bread" in l for l in inv_lines)
+print(json.dumps({"test": "F6-trading", "inv_samples": len(inv_lines), "bread": bread, "ok": bread}))
+if not bread:
+    failures.append("F6-trading")
+
 if failures:
     print("FAILED: " + ", ".join(failures), file=sys.stderr)
     sys.exit(1)
