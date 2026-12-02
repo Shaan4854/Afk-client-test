@@ -26,7 +26,7 @@ jobs:
       - name: Local BungeeCord in front of it
         run: scripts/ci/start-bungee.sh
       - name: Bot joins via proxy and runs /server lifesteal
-        run: MC_VERSION=1.21.4 DEBUG=minecraft-protocol node test/bungee-switch.js 2>&1 | tee bungee-full.log | grep -v '^  *minecraft-protocol' > bungee.log; grep -n 'start_configuration\|configuration_acknowledged\|finish_configuration\|teleport\|Kicked\|respawn\|login ' bungee-full.log | head -80 >> bungee.log; tail -5 bungee.log; ! grep -q '^\[FAIL\]' bungee.log
+        run: MC_VERSION=1.21.4 AFK_PKTTRACE=1 node test/bungee-switch.js 2>&1 | tee bungee-full.log > bungee.log; tail -5 bungee.log; ! grep -q '^\[FAIL\]' bungee.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

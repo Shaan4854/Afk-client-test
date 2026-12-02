@@ -13,7 +13,7 @@ const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < m
   assert(await until(() => L().some((l) => /Spawned as/.test(l)), 40000), 'bot did not spawn through the proxy');
   console.log('[PASS] bot joined through BungeeCord');
   await sleep(4000);
-  const mark = L().length; s.command('/server lifesteal');
+  const mark = L().length; s.sys('--- /server lifesteal sent ---'); s.command('/server lifesteal');
   await sleep(30000);
   const after = L().slice(mark); console.log('--- bot log after /server lifesteal ---\n' + after.join('\n'));
   try { console.log('--- proxy log tail ---\n' + fs.readFileSync('/tmp/bc/log.txt', 'utf8').split('\n').filter((x) => !/plugin|module|extract|Extraction/i.test(x)).slice(-25).join('\n')); } catch {}

@@ -254,6 +254,12 @@ async function connect() {
       return origWrite(name, params);
     };
   }
+  // Debug only (AFK_PKTTRACE=1): log every packet sent and the config/respawn/teleport packets received, with the client state, to find protocol-order bugs against a proxy.
+  if (process.env.AFK_PKTTRACE === '1') {
+    const c = bot._client, w0 = c.write.bind(c);
+    c.write = (n, p) => { if (!/^(position|position_look|look|flying|keep_alive|tick_end|arm_animation)$/.test(n)) logger.rawLog(`[trace] > ${n} (state ${c.state})`); return w0(n, p); };
+    c.on('packet', (d, m) => { if (/configuration|respawn|login|teleport|position|finish|reconfig|transfer|disconnect|resource|known_packs|registry|tags|ping/.test(m.name) && !/^(entity_|update_)/.test(m.name)) logger.rawLog(`[trace] < ${m.name} (state ${m.state})`); });
+  }
   if (process.env.AFK_FROUND_WIDTH === '1') bot.once('spawn', () => { try { bot.physics.playerHalfWidth = Math.fround(0.6) / 2; } catch {} });
   // Sonar expects exact double fall motion (vy = (vy - 0.08) * 0.98); prismarine-physics uses a float32 airdrag, which makes dy off by 1.5e-9 and fails Sonar.
   if (process.env.AFK_DOUBLE_GRAVITY !== '0') bot._client.on('login', () => { try { bot.physics.gravity = 0.08; bot.physics.airdrag = 0.98; } catch {} });
