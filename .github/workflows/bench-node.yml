@@ -71,7 +71,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - name: Start local Paper + Sonar 2.1.53 (collision and vehicle checks ALWAYS, map captcha NEVER, own server in the runner)
-        run: SONAR_MODE=checks scripts/ci/start-sonar-paper.sh
+        run: SONAR_MODE=checks bash -x scripts/ci/start-sonar-paper.sh 2>&1 | tail -60
       - name: Sonar gravity and vehicle probe (verdict printed, not a gate)
         run: set -o pipefail; MC_VERSION=1.21.4 node test/sonar-checks.js 2>&1 | grep -v -i warning | tee sonar-checks.log
       - uses: actions/upload-artifact@v4
