@@ -259,7 +259,11 @@ async function connect() {
   // So after the ack, hold every packet for a short moment and send them in order. Plain servers are unaffected (it only runs on a re-configuration).
   {
     const c = bot._client, w1 = c.write.bind(c); let held = null;
+    const PLAY_ONLY = new Set(['position', 'position_look', 'look', 'flying', 'tick_end', 'arm_animation', 'entity_action', 'held_item_slot', 'abilities', 'steer_vehicle', 'block_dig', 'use_item', 'block_place', 'use_entity', 'chat_command', 'chat_message', 'chat']);
     c.write = (n, p) => {
+      // Mineflayer's physics tick keeps writing play packets (tick_end is an empty one) while a proxy has put us back in the configuration state.
+      // On the wire they carry id 0x00 with no body, which BungeeCord reads as client_information and kicks us. Play-only packets are dropped until we are back in play.
+      if ((c.state === 'configuration' || held) && PLAY_ONLY.has(n)) return;
       if (held) { if (n !== 'settings') held.push([n, p]); return; } // the proxy already has our client settings from the first join; re-sending them during a switch is what it chokes on
       const r = w1(n, p);
       if (n === 'configuration_acknowledged') {
