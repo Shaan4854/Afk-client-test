@@ -1,0 +1,31 @@
+name: Public servers probe (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      seed: { description: 'random order seed (blank = random)', required: false }
+  push:
+    branches: [android-app]
+    paths: ['test/public-servers.js', 'test/public-servers.txt', '.github/workflows/public-servers.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: One ping and one offline login per public server, random order (owner-requested, no chat, no captcha answers, no retries)
+        env: { SEED: '${{ github.event.inputs.seed }}' }
+        run: |
+          set -o pipefail
+          node test/public-servers.js | tee public-servers.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-servers
+          path: |
+            public-servers.log
+            public-servers-table.md
+            public-servers.json
+            captcha-out/
