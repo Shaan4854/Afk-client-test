@@ -477,7 +477,14 @@ impl Client {
                         account.username, p.game_profile.name
                     ));
                     conn.write(ServerboundLoginAcknowledged {}).await?;
-                    break (conn.configuration(), p.game_profile);
+                    // Some anti-bot limbos (Sonar on battlepie) answer login
+                    // with a fake profile name ("Sonar") instead of echoing
+                    // ours. Keep the account username as our identity so the
+                    // app's per-bot tracking (keyed on the name it chose)
+                    // stays correct; the server-sent uuid is kept as-is.
+                    let mut game_profile = p.game_profile;
+                    game_profile.name = account.username.clone();
+                    break (conn.configuration(), game_profile);
                 }
                 ClientboundLoginPacket::LoginDisconnect(p) => {
                     debug!("Got disconnect {:?}", p);

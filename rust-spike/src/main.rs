@@ -1262,6 +1262,17 @@ pub(crate) fn stack_json(i: usize, st: &azalea::inventory::ItemStack) -> Option<
 
 /// Window (or the player inventory when none is open) as JSON for the app.
 fn ctrl_snapshot(bot: &Client) -> serde_json::Value {
+    // azalea panics when inventory/health components are read while the
+    // client sits in an anti-bot limbo (they only exist in a real world).
+    // A limbo bot must keep its state push alive, so fall back to a minimal
+    // snapshot instead of letting the task die.
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ctrl_snapshot_inner(bot))) {
+        Ok(v) => v,
+        Err(_) => serde_json::json!({"bot": bot.profile.name, "window": 0, "title": "Inventory", "limbo": true}),
+    }
+}
+
+fn ctrl_snapshot_inner(bot: &Client) -> serde_json::Value {
     let (wid, menu, clen) = match bot.get_open_container() {
         Some(h) => (h.id(), h.menu(), h.contents().map(|c| c.len()).unwrap_or(0)),
         None => (0, Some(bot.component::<azalea::inventory::Inventory>().inventory_menu.clone()), 0),
