@@ -77,9 +77,6 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  </section>
  <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mapstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div></div></section>
  <section class="pane" id="p-set">
-  <h4>Edit bot</h4>
-  <label class="f">Username (account name; stop the bot to change)</label><input id="s_user" placeholder="Cmp0">
-  <label class="f">Server</label><input id="s_host" placeholder="host:port">
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
   <label class="tgl"><input type="checkbox" id="s_hit"> Log out if hit (any health loss)</label>
@@ -132,7 +129,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  <div id="invact" style="display:none"><button data-m="sel">Select</button><button data-m="l">Left click</button><button data-m="r">Right click</button><button data-m="s">Shift-click</button><button id="adrop">Drop held</button></div>
 </div>
 <div id="drawer"><button class="g" id="closedrawer">✕ Close</button>
- <h4>Add bot</h4>
+ <h4 id="dtitle">Add bot</h4>
  <label class="f">Name</label><input id="n_name" class="grow" style="width:100%">
  <label class="f">Server host (your own server)</label><input id="n_host" style="width:100%" placeholder="10.0.2.2 or your server">
  <label class="f">Port</label><input id="n_port" value="25565" style="width:100%">
@@ -143,7 +140,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  <label class="f">Join command (optional)</label><input id="n_join" style="width:100%">
  <label class="tgl"><input type="checkbox" id="n_via"> Force ViaProxy</label>
  <label class="f">Version</label><input id="n_ver" value="1.21.4" style="width:100%">
- <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="delbot">Delete selected</button></div>
+ <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="editbot">Edit selected bot</button><button class="g" id="canceledit" style="display:none">Cancel edit</button><button class="g" id="delbot">Delete selected</button></div>
  <div id="dmsg" style="color:#fc6;font-size:12px"></div>
  <h4>Theme</h4><select id="themesel" class="f" style="width:100%"></select><div style="font-size:11px;color:var(--dim);margin-top:2px">Saved on this device. More themes are on the way.</div>
  <h4>Mode</h4><div style="font-size:12px;color:var(--dim)">Local = this phone runs the bots. Own servers only, Java 1.21+.</div>
@@ -177,8 +174,8 @@ const TOG=[['autoEatEnabled','Auto eat'],['antiAfkEnabled','Anti-AFK'],['autoRes
 let setBot=null;
 function drawSettings(force){const b=bots.find(x=>x.id==sel);if(!b)return;const d=$('togs');const t=b.toggles||{};
  if(force||d.dataset.bot!=b.id||!d.contains(document.activeElement)){d.dataset.bot=b.id;d.innerHTML='';TOG.forEach(([k,l])=>{const lab=document.createElement('label');lab.className='tgl';const c=document.createElement('input');c.type='checkbox';c.checked=t[k]!==false;c.onchange=()=>api('POST',`/bots/${sel}/toggle`,{key:k,value:c.checked}).catch(e=>$('s_msg').textContent=e.message);lab.appendChild(c);lab.append(l);d.appendChild(lab)})}
- if(force||setBot!==b.id){setBot=b.id;$('s_user').value=b.username||b.name||'';$('s_host').value=b.host||'';$('s_hit').checked=!!(b.stop&&b.stop.onHit);$('s_ply').checked=!!(b.stop&&b.stop.onPlayer);$('s_join').value=b.joinCommand||'';$('s_proxy').value='';$('s_hook').value='';$('s_proxycur').textContent='Current proxy: '+(b.proxy||'none');$('s_hookcur').textContent='Webhook: '+(b.webhook?'set':'none')}}
-$('s_save').onclick=()=>{if(sel==null)return;const body={stop:{onHit:$('s_hit').checked,onPlayer:$('s_ply').checked},joinCommand:$('s_join').value};const u=$('s_user').value.trim(),sv=$('s_host').value.trim();if(u)body.username=u;if(sv)body.host=sv;const p=$('s_proxy').value.trim(),h=$('s_hook').value.trim();if(p)body.proxy=p==='-'?'':p;if(h)body.webhook=h==='-'?'':h;api('PATCH','/bots/'+sel,body).then(()=>{$('s_msg').textContent='Saved (join command applies on next connect)';setBot=null;setTimeout(()=>drawSettings(true),400)}).catch(e=>$('s_msg').textContent=e.message)};
+ if(force||setBot!==b.id){setBot=b.id;$('s_hit').checked=!!(b.stop&&b.stop.onHit);$('s_ply').checked=!!(b.stop&&b.stop.onPlayer);$('s_join').value=b.joinCommand||'';$('s_proxy').value='';$('s_hook').value='';$('s_proxycur').textContent='Current proxy: '+(b.proxy||'none');$('s_hookcur').textContent='Webhook: '+(b.webhook?'set':'none')}}
+$('s_save').onclick=()=>{if(sel==null)return;const body={stop:{onHit:$('s_hit').checked,onPlayer:$('s_ply').checked},joinCommand:$('s_join').value};const p=$('s_proxy').value.trim(),h=$('s_hook').value.trim();if(p)body.proxy=p==='-'?'':p;if(h)body.webhook=h==='-'?'':h;api('PATCH','/bots/'+sel,body).then(()=>{$('s_msg').textContent='Saved (join command applies on next connect)';setBot=null;setTimeout(()=>drawSettings(true),400)}).catch(e=>$('s_msg').textContent=e.message)};
 
 // ---- More tab (all Classic dashboard features)
 const M=id=>$(id);const mmsg=(id,t)=>{M(id).textContent=t||''};let moreBot=null,OFF=[],COM=[];
@@ -288,7 +285,19 @@ $('players').onfocus=()=>inv('players').then(r=>{const s=$('players'),cur=s.valu
 $('followb').onclick=()=>{const n=$('players').value;if(!n){inv('follow',{stop:true}).catch(e=>say(e.message));return}inv('follow',{name:n}).then(r=>say('Following '+r.following)).catch(e=>say(e.message))};
 // ---- drawer: add/delete bots
 $('menu').onclick=()=>$('drawer').classList.add('on');$('closedrawer').onclick=()=>$('drawer').classList.remove('on');
-$('addbot').onclick=()=>{api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value,password:$('n_pass').value,auth:$('n_auth').value,via:$('n_via').checked,proxy:$('n_proxy').value,joinCommand:$('n_join').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
+let editId=null;
+function setEdit(id){editId=id;const on=id!=null;const b=on?bots.find(x=>x.id==id):null;
+ $('dtitle').textContent=on?('Edit bot: '+(b&&b.name||'')):'Add bot';
+ $('addbot').textContent=on?'Save changes':'Add bot';
+ $('canceledit').style.display=on?'':'none';
+ if(on&&b){const hp=String(b.host||'').split(':');$('n_name').value=b.name||'';$('n_user').value=b.username||b.name||'';$('n_host').value=hp[0]||'';$('n_port').value=hp[1]||'25565';$('n_join').value=b.joinCommand||'';$('n_proxy').value='';$('n_pass').value='';$('dmsg').textContent='Running bot: changes apply after Stop then Start.'}}
+$('editbot').onclick=()=>{if(sel==null){$('dmsg').textContent='Select a bot first';return}setEdit(sel)};
+$('canceledit').onclick=()=>{setEdit(null);['n_name','n_host','n_user','n_pass','n_proxy','n_join'].forEach(i=>$(i).value='');$('n_port').value='25565';$('dmsg').textContent=''};
+$('addbot').onclick=()=>{if(editId!=null){const body={};const nm=$('n_name').value.trim(),un=$('n_user').value.trim(),hh=$('n_host').value.trim();
+ if(nm)body.name=nm;if(un)body.username=un;if(hh)body.host=hh+':'+(Number($('n_port').value)||25565);
+ body.joinCommand=$('n_join').value;const pr=$('n_proxy').value.trim();if(pr)body.proxy=(pr==='none'||pr==='-')?'':pr;
+ api('PATCH','/bots/'+editId,body).then(()=>{$('dmsg').textContent='Saved. Running bot: changes apply after Stop then Start.';setEdit(null);$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message);return}
+ api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value,password:$('n_pass').value,auth:$('n_auth').value,via:$('n_via').checked,proxy:$('n_proxy').value,joinCommand:$('n_join').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
 $('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).catch(e=>$('dmsg').textContent=e.message)};
 // ---- themes: the 10 Stitch themes land as /themes/<id>.css files (variables only); the picker lists themes/index.json
 function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.remove();return}if(!l){l=document.createElement('link');l.rel='stylesheet';l.id='themelink';document.head.appendChild(l)}l.href='/themes/'+id+'.css'}

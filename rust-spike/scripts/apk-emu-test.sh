@@ -202,6 +202,29 @@ curl -sf -X POST http://127.0.0.1:8765/api/bots/0/test-human -H 'Content-Type: a
 
 shot_tab $TAP_SETTINGS settings || true
 shot_tab $TAP_MORE more || true
+# Edit-bot form (visual proof): open the drawer, tap "Edit selected bot", screenshot
+HAM=$(python3 -c "print(int(22*${SCALE}),int(45*${SCALE}))")
+adb shell input tap $HAM || true
+sleep 2
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+EB=$(adb shell cat /sdcard/ui.xml 2>/dev/null | python3 -c "
+import sys,re
+x=sys.stdin.read()
+m=re.search(r'text="Edit selected bot"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+if not m: m=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*text="Edit selected bot"',x)
+print(f'{(int(m.group(1))+int(m.group(3)))//2} {(int(m.group(2))+int(m.group(4)))//2}' if m else '')")
+if [ -n "$EB" ]; then
+  adb shell input tap $EB || true
+  sleep 2
+  adb exec-out screencap -p > apk-out/app-editbot.png
+fi
+adb shell input tap $HAM || true
+sleep 1
+
+# Edit bot: renaming a RUNNING bot must be refused (the registry is keyed by name)
+curl -s -X PATCH http://127.0.0.1:8765/api/bots/0 -H 'Content-Type: application/json' -d '{"username":"ShouldNotWork"}' > apk-out/api-edit-running.json || true
+grep -q "stop the bot" apk-out/api-edit-running.json && editrun=true || editrun=false
+
 # not-newer feed: must not offer an update
 adb shell am start -n gg.afk.rust/.MainActivity --es update_api http://10.0.2.2:8099/old.json --ez update_download false
 sleep 6
@@ -209,6 +232,11 @@ sleep 6
 adb shell am start -n gg.afk.rust/.MainActivity --ez stop true
 sleep 8
 adb exec-out screencap -p > apk-out/app-stopped.png
+
+# Edit bot: on a STOPPED bot, username + host changes apply
+curl -s -X PATCH http://127.0.0.1:8765/api/bots/0 -H 'Content-Type: application/json' -d '{"username":"Cmp0Edited","host":"10.0.2.2:25565"}' > apk-out/api-edit-stopped.json || true
+grep -q '"username":"Cmp0Edited"' apk-out/api-edit-stopped.json && editstop=true || editstop=false
+
 adb logcat -d -s AFKRUST:I > apk-out/logcat.txt
 cp /tmp/mc/log.txt apk-out/mc-log.txt || true
 
@@ -239,6 +267,6 @@ notnewer=$(has "UPDATE-CHECK latest=$CUR current=$CUR newer=false")
 stopped=$(has "stop requested")
 shaok=$(has "UPDATE-SHA256-OK")
 ok=true
-for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok $apibots $apichat $apimoved $apiwin $apicap; do [ "$v" = true ] || ok=false; done
-echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"webui_bots_running\":$apibots,\"webui_chat_sent\":$apichat,\"webui_move\":$apimoved,\"webui_window_title\":$apiwin,\"webui_captcha_flag\":$apicap,\"ok\":$ok}" | tee apk-out/result.jsonl
+for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok $apibots $apichat $apimoved $apiwin $apicap $editrun $editstop; do [ "$v" = true ] || ok=false; done
+echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"webui_bots_running\":$apibots,\"webui_chat_sent\":$apichat,\"webui_move\":$apimoved,\"webui_window_title\":$apiwin,\"webui_captcha_flag\":$apicap,\"edit_running_refused\":$editrun,\"edit_stopped_works\":$editstop,\"ok\":$ok}" | tee apk-out/result.jsonl
 [ "$ok" = true ]

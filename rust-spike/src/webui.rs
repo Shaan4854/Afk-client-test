@@ -574,12 +574,27 @@ fn patch_bot(id: usize, v: serde_json::Value) -> (String, String, Vec<u8>) {
         .and_then(|x| x.as_str())
         .map(|x| x.trim().to_string())
         .filter(|x| !x.is_empty());
+    let new_name = v
+        .get("name")
+        .and_then(|x| x.as_str())
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty());
     if let Some(u) = &new_username {
         if *u != c.username {
             if live_bot(&c.name).is_some() {
                 return err("stop the bot before changing its username");
             }
             if bots().iter().any(|x| x.name == *u) {
+                return err("a bot with this name already exists");
+            }
+        }
+    }
+    if let Some(n) = &new_name {
+        if *n != c.name {
+            if live_bot(&c.name).is_some() {
+                return err("stop the bot before renaming it");
+            }
+            if bots().iter().any(|x| x.name == *n) {
                 return err("a bot with this name already exists");
             }
         }
@@ -593,13 +608,16 @@ fn patch_bot(id: usize, v: serde_json::Value) -> (String, String, Vec<u8>) {
                 }
                 cfg.username = u.clone();
             }
+            if let Some(n) = &new_name {
+                cfg.name = n.clone();
+            }
             if let Some(h) = v.get("host").and_then(|x| x.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()) {
                 cfg.host = h;
             }
             let mut s = cfg.settings.as_object().cloned().unwrap_or_default();
             if let Some(o) = v.as_object() {
                 for (k, val) in o {
-                    if k == "username" || k == "host" {
+                    if k == "username" || k == "host" || k == "name" {
                         continue;
                     }
                     if k == "macros" {
