@@ -14,7 +14,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.File;
 
@@ -30,7 +31,8 @@ public class MainActivity extends Activity {
     static final String TAG = "AFKRUST";
     static final String UI_URL = "http://127.0.0.1:8765/";
     WebView web;
-    Button updateBtn;
+    LinearLayout updateBar;
+    TextView updateTxt;
     Handler h = new Handler(Looper.getMainLooper());
     String updateApi = Updater.DEFAULT_API;
     Updater.Info pending;
@@ -39,7 +41,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = getSharedPreferences("cfg", MODE_PRIVATE);
-        FrameLayout root = new FrameLayout(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         web = new WebView(this);
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -51,13 +54,28 @@ public class MainActivity extends Activity {
                 h.postDelayed(() -> web.loadUrl(UI_URL), 800);
             }
         });
-        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        updateBtn = new Button(this);
-        updateBtn.setVisibility(View.GONE);
-        updateBtn.setOnClickListener(v -> installPending());
-        FrameLayout.LayoutParams up = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        up.bottomMargin = 96;
-        root.addView(updateBtn, up);
+        // Update notice: a dismissible banner above the WebView. It takes its own
+        // row in the layout, so it never covers the d-pad or other controls.
+        updateBar = new LinearLayout(this);
+        updateBar.setOrientation(LinearLayout.HORIZONTAL);
+        updateBar.setGravity(Gravity.CENTER_VERTICAL);
+        updateBar.setPadding(16, 4, 8, 4);
+        updateBar.setBackgroundColor(0xFF22304A);
+        updateTxt = new TextView(this);
+        updateTxt.setTextColor(0xFFFFCC66);
+        LinearLayout.LayoutParams tw = new LinearLayout.LayoutParams(0, -2, 1f);
+        updateBar.addView(updateTxt, tw);
+        Button install = new Button(this);
+        install.setText("Install");
+        install.setOnClickListener(v -> { updateBar.setVisibility(View.GONE); installPending(); });
+        updateBar.addView(install, new LinearLayout.LayoutParams(-2, -2));
+        Button dismiss = new Button(this);
+        dismiss.setText("X");
+        dismiss.setOnClickListener(v -> updateBar.setVisibility(View.GONE));
+        updateBar.addView(dismiss, new LinearLayout.LayoutParams(-2, -2));
+        updateBar.setVisibility(View.GONE);
+        root.addView(updateBar, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
         boolean stopped = handleIntent(getIntent());
         if (!stopped && !BotService.running) startBots();
@@ -116,8 +134,8 @@ public class MainActivity extends Activity {
                 if (newer) {
                     pending = inf;
                     runOnUiThread(() -> {
-                        updateBtn.setText("Install update v" + pending.code);
-                        updateBtn.setVisibility(View.VISIBLE);
+                        updateTxt.setText("Update v" + pending.code + " available");
+                        updateBar.setVisibility(View.VISIBLE);
                     });
                     if (download) {
                         File f = Updater.download(this, inf.url);
