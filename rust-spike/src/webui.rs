@@ -763,6 +763,9 @@ async fn session(err_name: &str, username: &str, host: &str, auth: &str, notify:
         Ok(Ok(st)) => {
             let motd: String = st.description.to_string().replace('\n', " ").chars().take(80).collect();
             log_push(err_name, "system", &format!("ping: server answered (version {}, players {}/{}, motd: {})", st.version.name, st.players.online, st.players.max, motd));
+        if !st.version.name.contains("1.21.4") {
+            log_push(err_name, "error", &format!("[!] Server lists version '{}'; this build speaks MC 1.21.4 only. Login still works if the server translates versions (ViaVersion), otherwise it will reject.", st.version.name));
+        }
         }
         Ok(Err(e)) => {
             log_push(err_name, "error", &format!("ping: no usable answer: {e} (server down, wrong port, or blocked; still trying login)"));

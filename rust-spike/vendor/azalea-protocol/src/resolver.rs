@@ -245,7 +245,22 @@ pub async fn resolve_address_report(
             notes,
         });
     }
-    if let Some((target, port)) = resolve_srv(&address.host, &mut notes).await {
+    // Vanilla semantics: SRV only for the default port. The UI stores a
+    // bare host as host:25565, so 25565 must keep doing SRV (SRV-only
+    // servers like play.eventmc.xyz have no A record); an explicitly typed
+    // non-default port means "this exact port", so skip SRV there.
+    if address.port != 25565 {
+        notes.push(format!(
+            "port {} given explicitly, skipping SRV",
+            address.port
+        ));
+    }
+    let srv = if address.port == 25565 {
+        resolve_srv(&address.host, &mut notes).await
+    } else {
+        None
+    };
+    if let Some((target, port)) = srv {
         return match resolve_host_a(&target, port, &mut notes).await {
             Ok(Some((addr, via))) => Ok(ResolveReport { addr, via, notes }),
             Ok(None) => {
