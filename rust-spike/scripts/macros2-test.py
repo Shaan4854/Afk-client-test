@@ -194,6 +194,10 @@ def s2():
     console("clear rs0")
     bob = run_client({}, prefix="bob", err="/tmp/m2-bob.err")
     time.sleep(12)
+    # Pin bob0 next to rs0: spawn-radius randomness otherwise makes the 16-block
+    # player_near check marginal (observed 16.55 blocks apart -> false negative).
+    console(f"tp bob0 {P[0]} {P[1]} {P[2]}")
+    time.sleep(2)
     cl = run_client(m, err="/tmp/m2-s2.err")
     time.sleep(6)
     console("item replace entity rs0 hotbar.0 with diamond 3")

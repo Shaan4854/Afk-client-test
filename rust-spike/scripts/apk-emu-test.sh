@@ -207,12 +207,15 @@ HAM=$(python3 -c "print(int(22*${SCALE}),int(45*${SCALE}))")
 adb shell input tap $HAM || true
 sleep 2
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-EB=$(adb shell cat /sdcard/ui.xml 2>/dev/null | python3 -c "
+cat > /tmp/find_editbot.py <<'PYEOF'
 import sys,re
 x=sys.stdin.read()
 m=re.search(r'text="Edit selected bot"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
 if not m: m=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*text="Edit selected bot"',x)
-print(f'{(int(m.group(1))+int(m.group(3)))//2} {(int(m.group(2))+int(m.group(4)))//2}' if m else '')")
+if m:
+    print((int(m.group(1))+int(m.group(3)))//2, (int(m.group(2))+int(m.group(4)))//2)
+PYEOF
+EB=$(adb shell cat /sdcard/ui.xml 2>/dev/null | python3 /tmp/find_editbot.py || true)
 if [ -n "$EB" ]; then
   adb shell input tap $EB || true
   sleep 2
@@ -251,14 +254,15 @@ appclick=$(grep -q "CMP-OK Cmp0 lifesteal" /tmp/mc/log.txt && echo true || echo 
 inst=$(grep -q Success apk-out/install.txt && echo true || echo false)
 apibots=$(grep -q '"name":"Cmp0"' apk-out/api-bots.json && grep -q '"state":"running"' apk-out/api-bots.json && echo true || echo false)
 apichat=$(grep -q "<Cmp0> ci-hello" /tmp/mc/log.txt && echo true || echo false)
-apimoved=$(python3 -c "
+cat > /tmp/apimoved.py <<'PYEOF'
 import json,sys
 try:
     a=json.load(open('apk-out/api-pos-before.json')); b=json.load(open('apk-out/api-pos-after.json'))
     d=abs(b.get('x',0)-a.get('x',0))+abs(b.get('z',0)-a.get('z',0))
     sys.exit(0 if d>0.5 else 1)
 except Exception: sys.exit(1)
-" && echo true || echo false)
+PYEOF
+apimoved=$(python3 /tmp/apimoved.py && echo true || echo false)
 apiwin=$(grep -q 'Game Menu' apk-out/api-window.json && echo true || echo false)
 apicap=$(grep -q '"needsHuman":"captcha"' apk-out/api-poll-captcha.json && echo true || echo false)
 newer=$(has "UPDATE-CHECK latest=$((CUR+1000)) current=$CUR newer=true")
