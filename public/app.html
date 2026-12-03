@@ -199,7 +199,7 @@ body.home #home{display:flex}
  <label class="f">Proxy (optional)</label><input id="n_proxy" style="width:100%" placeholder="socks5://host:1080">
  <label class="f">Join command (optional)</label><input id="n_join" style="width:100%">
  <label class="tgl" id="via_row"><input type="checkbox" id="n_via"> Force ViaProxy</label>
- <label class="f">Version</label><input id="n_ver" value="1.21.4" style="width:100%">
+ <label class="f">Version</label><input id="n_ver" value="auto" style="width:100%" placeholder="auto = ask the server (recommended), or e.g. 1.21.4">
  <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="delbot">Delete selected</button></div>
  <div id="dmsg" style="color:#fc6;font-size:12px"></div>
  <h4>Theme</h4><select id="themesel" class="f" style="width:100%"></select><div style="font-size:11px;color:var(--dim);margin-top:2px">Saved on this device. More themes are on the way.</div>
@@ -387,7 +387,7 @@ $('classic').href='/index.html#t='+tok;
 let editId=null;
 function setEdit(b){editId=b?b.id:null;$('dtitle').textContent=b?'Edit bot: '+b.name:'Add bot';$('addbot').textContent=b?'Save changes':'Add bot';$('canceledit').style.display=b?'':'none';$('editbot').style.display=b?'none':'';$('delbot').style.display=b?'none':'';
  if(b){$('n_name').value=b.name||'';$('n_host').value=b.host||'';$('n_port').value=b.port||25565;$('n_user').value=b.username||'';$('n_pass').value='';$('n_pass').placeholder=b.hasPassword?'(saved, leave blank to keep)':'Password (optional)';$('n_auth').value=b.auth||'offline';$('n_proxy').value='';$('n_proxy').placeholder=b.proxy?b.proxy+' (leave blank to keep, type none to remove)':'socks5://host:1080';$('n_join').value=b.joinCommand||'';$('n_via').checked=!!b.via;$('n_ver').value=b.version||'1.21.4';$('dmsg').textContent=(b.status&&b.status.connected?'Bot is running: changes apply after Stop then Start.':'')}
- else{['n_name','n_host','n_user','n_pass','n_proxy','n_join'].forEach(i=>$(i).value='');$('n_port').value='25565';$('n_ver').value='1.21.4';$('n_pass').placeholder='';$('n_proxy').placeholder='socks5://host:1080';$('dmsg').textContent=''}}
+ else{['n_name','n_host','n_user','n_pass','n_proxy','n_join'].forEach(i=>$(i).value='');$('n_port').value='25565';$('n_ver').value='auto';$('n_pass').placeholder='';$('n_proxy').placeholder='socks5://host:1080';$('dmsg').textContent=''}}
 $('editbot').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b){$('dmsg').textContent='Pick a bot at the top first';return}setEdit(b)};$('canceledit').onclick=()=>setEdit(null);
 $('addbot').onclick=()=>{const body={name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value,auth:$('n_auth').value,via:$('n_via').checked,joinCommand:$('n_join').value};
  if(editId!=null){if($('n_pass').value)body.password=$('n_pass').value;const px=$('n_proxy').value.trim();if(px)body.proxy=px.toLowerCase()==='none'?'':px;

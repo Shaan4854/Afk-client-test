@@ -79,6 +79,7 @@ function saveToggles(id, t) {
 
 // Only 1.21+ Java is supported (Shaan's rule).
 function assertVersion(v) {
+  if (v === 'auto') return;
   const m = /^1\.(\d+)(?:\.(\d+))?$/.exec(String(v));
   if (!m || Number(m[1]) < 21) throw new Error('version must be 1.21 or newer (e.g. 1.21.4)');
 }

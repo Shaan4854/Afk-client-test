@@ -30,15 +30,17 @@ const rows = [];
       console.log('PING', JSON.stringify({ v: row.version, players: row.online, motd: plain(p.description) }));
     } catch (e) { row.detail = 'ping: ' + e.message.slice(0, 60); console.log('PING FAIL', e.message); }
     if (!pingOk) { row.result = /ENOTFOUND|EAI_AGAIN/.test(row.detail) ? 'NO DNS (host does not resolve)' : /ECONNREFUSED/.test(row.detail) ? 'DOWN (connection refused)' : 'NO PING (' + row.detail.replace('ping: ', '') + ')'; rows.push(row); await sleep(1500); continue; }
-    const b = db.create({ host, port, username: 'Probe' + Math.floor(1000 + Math.random() * 9000), version: '1.21.4' });
+    const b = db.create({ host, port, username: 'Probe' + Math.floor(1000 + Math.random() * 9000), version: 'auto' });
     const s = S.get(b.id); const t0 = Date.now(); await s.start();
     let joinedAt = 0, ended = null;
-    while (Date.now() - t0 < STAY + 15000) {
+    const SOFT = /(join again|re-?join|\bverified\b|all set)/i, HARD = /captcha|bot|robot|vpn|proxy/i; let deadline = STAY + 15000, softSeen = false;
+    while (Date.now() - t0 < deadline) {
       await sleep(1000);
       const logs = s.logs.map((l) => l.msg);
       if (s.status && s.status.connected && !joinedAt) joinedAt = Date.now();
       if (s.status && s.status.needsHuman === 'captcha' && !row.captcha) { await sleep(2500); const c = (s.status.captcha || {}); row.captcha = 'DETECTED' + (c.png ? ' (map image ' + Buffer.from(c.png, 'base64').length + ' B)' : ' (text only)'); if (c.png) { fs.mkdirSync('captcha-out', { recursive: true }); fs.writeFileSync('captcha-out/' + host + '.png', Buffer.from(c.png, 'base64')); } }
-      if (!ended) ended = logs.find((l) => /Kicked:|Disconnected:|\[!\] Error/.test(l)) || null;
+      const soft = logs.some((l) => /Kicked:/.test(l) && SOFT.test(l) && !HARD.test(l)); if (soft && !softSeen) { softSeen = true; deadline += 25000; row.rejoin = 'server asked to join again'; }
+      if (!ended) ended = logs.find((l) => /Kicked:|\[!\] Error/.test(l) && !(soft && /Kicked:/.test(l) && SOFT.test(l) && !HARD.test(l))) || (soft ? null : logs.find((l) => /Disconnected:/.test(l))) || null;
       if (ended) { await sleep(1500); break; }
       if (joinedAt && Date.now() - joinedAt > STAY) break;
     }

@@ -42,6 +42,7 @@ class Session extends EventEmitter {
     if (!cfg) throw new Error('no such bot');
     this.wantRun = true; if (!this.restartTimer) this.crashes = this.crashes; this.state = 'starting'; this.emit('state');
     let host = cfg.host, port = cfg.port, version = cfg.version;
+    if (cfg.version === 'auto') { try { cfg.version = version = await require('../autoversion').autoVersion(cfg.host, cfg.port, (l) => this.sys(l)); } catch { cfg.version = version = '1.21.4'; } }
     const needVia = cfg.via || (supported.length && !supported.includes(cfg.version));
     try {
       if (needVia && cfg.auth === 'microsoft') throw new Error('Microsoft login through ViaProxy is not supported yet (the proxy would connect offline). Use a server version Mineflayer speaks natively, or an offline-mode server.');
