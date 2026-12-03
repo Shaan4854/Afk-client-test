@@ -1860,7 +1860,7 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
         }
         Event::Disconnect(reason) => {
             eprintln!("{} disconnected: {:?}", bot.profile.name, reason);
-            webui::log_push(&bot.profile.name, "system", "disconnected");
+            webui::log_push(&bot.profile.name, "error", &format!("disconnected: {reason:?}"));
             // Drop the dead client: azalea panics ("no inventory", missing
             // components) when inventory/health APIs run on a disconnected
             // client, and the web UI must get "bot is not running" instead.

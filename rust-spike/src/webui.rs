@@ -510,6 +510,7 @@ async fn spawn_bot(name: &str) {
     let host = c.host.clone();
     let username = if c.username.is_empty() { c.name.clone() } else { c.username.clone() };
     log_push(&c.name, "system", &format!("connecting to {host} as {username}"));
+    let err_name = c.name.clone();
     // start_with_opts' future is not Send (bevy App), so it gets its own
     // thread with a current-thread runtime instead of tokio::spawn.
     std::thread::spawn(move || {
@@ -524,6 +525,12 @@ async fn spawn_bot(name: &str) {
                 .set_handler(crate::handle)
                 .start_with_opts(account, host.as_str(), crate::join_opts_from_env())
                 .await;
+            if let Err(e) = &r {
+                // This is the reason a real server rejects the bot (kick
+                // message, DNS failure, refused connection). It must show in
+                // the app's Console tab, not only in logcat.
+                log_push(&err_name, "error", &format!("connect failed: {e:?}"));
+            }
             eprintln!("webui: bot task ended: {r:?}");
         });
     });
