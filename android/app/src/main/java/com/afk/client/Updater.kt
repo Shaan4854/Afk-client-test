@@ -59,7 +59,7 @@ object Updater {
                 val code = get(ver).trim().toInt()
                 val mine = act.packageManager.getPackageInfo(act.packageName, 0).longVersionCode
                 Log.i("update", "latest=$code mine=$mine")
-                if (code <= mine) { Log.i("update", "up to date"); return@Thread }
+                if (code <= mine) { Log.i("update", "up to date"); if (!quiet) act.runOnUiThread { Toast.makeText(act, "You have the latest version (v$mine)", Toast.LENGTH_SHORT).show() }; return@Thread }
                 val name = rel!!.optString("name", "v$code")
                 act.runOnUiThread {
                     AlertDialog.Builder(act).setTitle("Update available").setMessage("$name is ready. Download and install now? Android will ask once to confirm.")

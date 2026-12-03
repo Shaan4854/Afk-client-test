@@ -27,9 +27,10 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         modeBtn = Button(this).apply { setOnClickListener { chooseMode() } }
         bar.addView(modeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(Button(this).apply { text = "Update"; setOnClickListener { Updater.check(this@MainActivity, quiet = false) } })
         bar.addView(Button(this).apply { text = "Stop"; setOnClickListener { stopService(Intent(this@MainActivity, NodeService::class.java)); finish() } })
         col.addView(bar)
-        web = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true; webChromeClient = android.webkit.WebChromeClient() }
+        web = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true; webChromeClient = android.webkit.WebChromeClient(); settings.userAgentString = settings.userAgentString + " AfkAndroid" }
         col.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(col)
         load()
@@ -79,7 +80,7 @@ class MainActivity : Activity() {
         val tok = EditText(this).apply { hint = "VPS admin token"; setText(prefs().getString("rtoken", "")) }
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 20, 40, 0); addView(url); addView(tok) }
         AlertDialog.Builder(this).setTitle("Connect mode").setView(lay)
-            .setPositiveButton("Use my VPS") { _, _ -> prefs().edit().putString("mode", "remote").putString("rurl", url.text.toString()).putString("rtoken", tok.text.toString()).apply(); load() }
+            .setPositiveButton("Use my VPS") { _, _ -> prefs().edit().putString("mode", "remote").putString("rurl", url.text.toString()).putString("rtoken", tok.text.toString()).apply(); if (url.text.toString().isBlank()) { android.widget.Toast.makeText(this, "Enter your VPS address first", android.widget.Toast.LENGTH_LONG).show(); return@setPositiveButton }; load() }
             .setNegativeButton("Use this phone") { _, _ -> prefs().edit().putString("mode", "local").apply(); load() }.show()
     }
 }

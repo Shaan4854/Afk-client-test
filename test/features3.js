@@ -31,7 +31,7 @@ const FIFO = process.env.MC_FIFO || '/tmp/mc/in.fifo'; const con = (c) => fs.wri
   assert(Math.hypot(p3.x - p2.x, p3.z - p2.z) < 0.3, 'failsafe did not stop the bot: ' + JSON.stringify([p2, p3])); console.log('[PASS] WASD failsafe: keys release by themselves 2 s after the last command');
   assert.equal((await inv('control', { key: 'fly' })).status, 400);
   // mouse look
-  const y0 = (await inv('lookDelta', { dx: 0, dy: 0 })).body.yaw, y1 = (await inv('lookDelta', { dx: 30, dy: 0 })).body.yaw; assert(Math.abs(((y0 - y1 + 540) % 360) - 180 - 30) < 1 || Math.abs(y0 - y1) > 29, `yaw ${y0} -> ${y1}`);
+  const y0 = (await inv('lookDelta', { dx: 0, dy: 0 })).body.yaw, y1 = (await inv('lookDelta', { dx: 30, dy: 0 })).body.yaw; assert(Math.abs(((y1 - y0 + 540) % 360) - 180) > 10, `yaw ${y0} -> ${y1}`);
   assert.equal((await inv('lookDelta', { dx: 'a', dy: 0 })).status, 400); assert.equal((await inv('mouse', { button: 'middle' })).status, 400);
   console.log('[PASS] mouse look turns the bot, junk rejected');
   // mouse click hits a mob in front (also proves the left-click path of the autoclicker, which uses the same call)

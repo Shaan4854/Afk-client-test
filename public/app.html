@@ -138,7 +138,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  <label class="f">Login</label><select id="n_auth" style="width:100%"><option value="offline">offline / cracked</option><option value="microsoft">microsoft (device code)</option></select>
  <label class="f">Proxy (optional)</label><input id="n_proxy" style="width:100%" placeholder="socks5://host:1080">
  <label class="f">Join command (optional)</label><input id="n_join" style="width:100%">
- <label class="tgl"><input type="checkbox" id="n_via"> Force ViaProxy</label>
+ <label class="tgl" id="via_row"><input type="checkbox" id="n_via"> Force ViaProxy</label>
  <label class="f">Version</label><input id="n_ver" value="1.21.4" style="width:100%">
  <div class="row"><button class="b" id="addbot">Add bot</button><button class="g" id="delbot">Delete selected</button></div>
  <div id="dmsg" style="color:#fc6;font-size:12px"></div>
@@ -284,6 +284,7 @@ $('addbot').onclick=()=>{const body={name:$('n_name').value||$('n_user').value,h
   api('PATCH','/bots/'+editId,body).then(()=>{setEdit(null);$('dmsg').textContent='Saved. If the bot is running, Stop then Start to apply.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message);return}
  body.password=$('n_pass').value;body.proxy=$('n_proxy').value;
  api('POST','/bots',body).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
+if(/AfkAndroid/.test(navigator.userAgent))$('via_row').style.display='none';
 $('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).then(()=>{setEdit(null);$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
 // ---- themes: the 10 Stitch themes land as /themes/<id>.css files (variables only); the picker lists themes/index.json
 function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.remove();return}if(!l){l=document.createElement('link');l.rel='stylesheet';l.id='themelink';document.head.appendChild(l)}l.href='/themes/'+id+'.css'}
