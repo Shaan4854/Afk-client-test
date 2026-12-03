@@ -132,14 +132,14 @@ public class BotService extends Service {
             SharedPreferences sp = getSharedPreferences("cfg", MODE_PRIVATE);
             if (!sp.getBoolean("was_running", false)) return START_STICKY;
             host = sp.getString("host", "127.0.0.1");
-            count = Math.max(1, Integer.parseInt(sp.getString("count", "1")));
+            count = Math.max(0, Integer.parseInt(sp.getString("count", "0")));
             prefix = sp.getString("prefix", "rs");
             env = sp.getString("env", "");
             macros = sp.getString("macros", "");
             log("restarting bots after service restart");
         } else {
             host = in.getStringExtra("host") == null ? "127.0.0.1" : in.getStringExtra("host");
-            count = Math.max(1, in.getIntExtra("count", 1));
+            count = Math.max(0, in.getIntExtra("count", 0));
             prefix = in.getStringExtra("prefix");
             env = in.getStringExtra("env");
             macros = in.getStringExtra("macros");
@@ -159,6 +159,8 @@ public class BotService extends Service {
             Map<String, String> e = pb.environment();
             e.put("HOME", getFilesDir().getAbsolutePath());
             e.put("CONTROL", "1");
+            e.put("WEBUI", "1");
+            e.put("WEBUI_PORT", "8765");
             if (prefix != null && !prefix.trim().isEmpty()) e.put("BOT_PREFIX", prefix.trim());
             if (env != null) {
                 for (String l : env.split("\n")) {

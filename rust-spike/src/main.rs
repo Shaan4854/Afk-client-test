@@ -56,8 +56,10 @@ use chrono::{Local, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
+mod webui;
+
 #[derive(Default, Clone, Component)]
-struct State {}
+pub(crate) struct State {}
 
 #[derive(Default, Clone, Resource)]
 struct SwarmState {}
@@ -69,6 +71,7 @@ static STOPPED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static SCHED_OFF: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static SWARM: OnceLock<Swarm> = OnceLock::new();
 static ACCOUNTS: OnceLock<Vec<Account>> = OnceLock::new();
+static DEFAULT_HOST: OnceLock<String> = OnceLock::new();
 
 fn alert(msg: String) {
     eprintln!("alert: {msg}");
@@ -77,7 +80,7 @@ fn alert(msg: String) {
     }
 }
 
-fn mark_stopped(name: &str) {
+pub(crate) fn mark_stopped(name: &str) {
     STOPPED
         .get_or_init(|| Mutex::new(HashSet::new()))
         .lock()
@@ -85,12 +88,73 @@ fn mark_stopped(name: &str) {
         .insert(name.to_string());
 }
 
-fn is_stopped(name: &str) -> bool {
+pub(crate) fn is_stopped(name: &str) -> bool {
     STOPPED
         .get_or_init(|| Mutex::new(HashSet::new()))
         .lock()
         .unwrap()
         .contains(name)
+}
+
+pub(crate) fn unmark_stopped(name: &str) {
+    STOPPED
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap()
+        .remove(name);
+}
+
+pub(crate) fn own_name(name: &str) -> bool {
+    OWN_NAMES.get().map(|s| s.contains(name)).unwrap_or(false)
+}
+
+pub(crate) fn default_host() -> String {
+    DEFAULT_HOST.get().cloned().unwrap_or_else(|| "127.0.0.1".into())
+}
+
+/// CamelCase registry name -> minecraft block name ("OakLog" -> "oak_log").
+pub(crate) fn block_snake(b: &azalea::registry::Block) -> String {
+    let d = format!("{:?}", b);
+    let mut o = String::new();
+    for (i, ch) in d.chars().enumerate() {
+        if ch.is_uppercase() && i > 0 {
+            o.push('_');
+        }
+        o.extend(ch.to_lowercase());
+    }
+    o
+}
+
+/// Last opened window title for a bot (empty when none).
+pub(crate) fn win_title(name: &str) -> String {
+    WIN_TITLE
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .get(name)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Left click like the UI control: aim at the nearest living entity when
+/// nothing is under the crosshair, then attack; otherwise just swing.
+pub(crate) async fn click_left(bot: &mut Client) {
+    use azalea::protocol::packets::game::s_interact::InteractionHand;
+    let mut target = entity_at_cursor(bot, 3.5);
+    if target.is_none() {
+        if let Some((id, p)) = nearest_living(bot, 4.5) {
+            bot.look_at(azalea::Vec3::new(p.x, p.y + 0.9, p.z));
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            target = Some((id, 0.0, 0.0));
+        }
+    }
+    if let Some((id, _, _)) = target {
+        bot.attack(id);
+    } else {
+        let _ = bot.write_packet(azalea::protocol::packets::game::s_swing::ServerboundSwing {
+            hand: InteractionHand::MainHand,
+        });
+    }
 }
 
 async fn webhook_consumer(url: String, mut rx: tokio::sync::mpsc::UnboundedReceiver<String>) {
@@ -345,7 +409,7 @@ fn macro_steps<'a>(
 static TMACROS: OnceLock<Vec<serde_json::Value>> = OnceLock::new();
 static TMACRO_RUNNING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
-fn tmacros() -> &'static Vec<serde_json::Value> {
+pub(crate) fn tmacros() -> &'static Vec<serde_json::Value> {
     TMACROS.get_or_init(|| {
         let Ok(path) = std::env::var("MACROS_FILE") else {
             return vec![];
@@ -408,7 +472,7 @@ fn tmacro_timers(bot: &Client) {
     }
 }
 
-fn tmacro_spawn(bot: Client, m: serde_json::Value) {
+pub(crate) fn tmacro_spawn(bot: Client, m: serde_json::Value) {
     let name = m.get("name").and_then(|v| v.as_str()).unwrap_or("macro").to_string();
     let key = format!("{}/{}", bot.profile.name, name);
     let fresh = TMACRO_RUNNING
@@ -438,7 +502,7 @@ fn chat_tx() -> &'static tokio::sync::broadcast::Sender<(String, String)> {
 }
 
 /// CamelCase registry name -> minecraft item name ("OakLog" -> "oak_log").
-fn item_snake(kind: &azalea::registry::Item) -> String {
+pub(crate) fn item_snake(kind: &azalea::registry::Item) -> String {
     let d = format!("{:?}", kind);
     let mut o = String::new();
     for (i, ch) in d.chars().enumerate() {
@@ -511,7 +575,7 @@ fn player_near(bot: &Client, dist: f64, name: Option<&str>) -> bool {
 
 /// Entity under the crosshair: nearest entity whose body centre is within `max`
 /// blocks along the view ray and within ~0.9 blocks of the ray (approximate hitbox).
-fn entity_at_cursor(bot: &Client, max: f64) -> Option<(MinecraftEntityId, f64, f64)> {
+pub(crate) fn entity_at_cursor(bot: &Client, max: f64) -> Option<(MinecraftEntityId, f64, f64)> {
     let eye = bot.eye_position();
     let look = bot.component::<azalea::entity::LookDirection>();
     let yaw = (look.y_rot as f64).to_radians();
@@ -580,7 +644,7 @@ fn hotbar_find(bot: &Client, name: &str) -> Option<u8> {
 }
 
 /// Select a hotbar item by name and right-click it (use item), like pressing the number key then right mouse.
-async fn do_use_item(bot: &mut Client, item: Option<&str>) -> bool {
+pub(crate) async fn do_use_item(bot: &mut Client, item: Option<&str>) -> bool {
     use azalea::protocol::packets::game::s_interact::InteractionHand;
     if let Some(n) = item {
         match hotbar_find(bot, n) {
@@ -639,7 +703,7 @@ async fn do_gui_click(bot: &mut Client, item: Option<String>, lore: Option<Strin
 }
 
 /// Nearest living entity (has a Health component) within `max` blocks, other than ourselves.
-fn nearest_living(bot: &Client, max: f64) -> Option<(MinecraftEntityId, azalea::Vec3)> {
+pub(crate) fn nearest_living(bot: &Client, max: f64) -> Option<(MinecraftEntityId, azalea::Vec3)> {
     let me = bot.position();
     let inst = bot.component::<InstanceName>();
     let mut best: Option<(MinecraftEntityId, azalea::Vec3, f64)> = None;
@@ -1179,11 +1243,11 @@ async fn inv_actions(mut bot: Client) {
 
 /// Autoclicker (F9): attack the nearest live monster within 4 blocks.
 /// Same query pattern as azalea's own killaura example (0.11.0).
-static CTRL_BOTS: OnceLock<Mutex<HashMap<String, Client>>> = OnceLock::new();
+pub(crate) static CTRL_BOTS: OnceLock<Mutex<HashMap<String, Client>>> = OnceLock::new();
 static CTRL_STARTED: OnceLock<()> = OnceLock::new();
 static WIN_TITLE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 
-fn stack_json(i: usize, st: &azalea::inventory::ItemStack) -> Option<serde_json::Value> {
+pub(crate) fn stack_json(i: usize, st: &azalea::inventory::ItemStack) -> Option<serde_json::Value> {
     let azalea::inventory::ItemStack::Present(d) = st else { return None };
     let item = item_snake(&d.kind);
     let name = stack_custom_name(st).unwrap_or_else(|| item.clone());
@@ -1348,13 +1412,16 @@ fn pick_food(bot: &Client) -> Option<(u8, String)> {
 }
 
 /// Auto-eat (Node parity): when food is low, select a hotbar food item and use it.
-async fn autoeat_loop(mut bot: Client) {
+async fn autoeat_loop(bot: Client) {
     use azalea::protocol::packets::game::s_interact::InteractionHand;
     let below: u32 = std::env::var("AUTOEAT_BELOW").ok().and_then(|v| v.parse().ok()).unwrap_or(14);
     loop {
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
         if is_stopped(&bot.profile.name) || sched_is_off(&bot.profile.name) {
             return;
+        }
+        if !webui::toggle_get(&bot.profile.name, "autoEatEnabled") {
+            continue;
         }
         let food = bot.hunger().food as u32;
         if food >= below {
@@ -1500,6 +1567,13 @@ async fn main() {
         tokio::spawn(webhook_consumer(url, rx));
     }
     ACCOUNTS.set(accounts.clone()).ok();
+    DEFAULT_HOST.set(host.clone()).ok();
+    if std::env::var("WEBUI").ok().as_deref() == Some("1") {
+        webui::seed(accounts.iter().map(|a| (a.username.clone(), host.clone())).collect());
+        let port: u16 = std::env::var("WEBUI_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(8765);
+        tokio::spawn(webui::serve(port));
+        eprintln!("webui: serving on 127.0.0.1:{port}");
+    }
     if let Ok(dir) = std::env::var("CHAT_LOG_DIR") {
         std::fs::create_dir_all(&dir).ok();
     }
@@ -1508,6 +1582,14 @@ async fn main() {
         while !in_window(w, now_minutes()) {
             eprintln!("schedule: outside the online window, waiting");
             tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        }
+    }
+    if accounts.is_empty() {
+        // WEBUI mode with 0 startup bots: serve the UI and idle until bots
+        // are added from it (the UI spawns clients itself).
+        eprintln!("webui: no startup accounts; bots are added from the UI");
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
         }
     }
     let r = SwarmBuilder::new()
@@ -1584,7 +1666,9 @@ async fn on_spawned(bot: Client) {
             .insert(azalea::physics::NoPhysics);
         eprintln!("physics: disabled (PHYSICS=0)");
     }
-    if std::env::var("AUTOEAT").ok().as_deref() == Some("1") {
+    if std::env::var("AUTOEAT").ok().as_deref() == Some("1")
+        || std::env::var("WEBUI").ok().as_deref() == Some("1")
+    {
         tokio::spawn(autoeat_loop(bot.clone()));
     }
     if let Ok(cps) = std::env::var("AUTOCLICK_CPS") {
@@ -1597,7 +1681,7 @@ fn park_mode() -> bool {
     std::env::var("CAPTCHA_PARK").ok().as_deref() == Some("1")
 }
 
-fn join_opts_from_env() -> azalea::JoinOpts {
+pub(crate) fn join_opts_from_env() -> azalea::JoinOpts {
     let mut opts = azalea::JoinOpts::new();
     if let Ok(p) = std::env::var("PROXY") {
         let addr: std::net::SocketAddr = p.parse().expect("PROXY must be ip:port");
@@ -1607,10 +1691,11 @@ fn join_opts_from_env() -> azalea::JoinOpts {
     opts
 }
 
-async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
+pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
+            webui::log_push(&bot.profile.name, "system", "joined");
             // SINGLE_RUN=1: no hello chat, spawn features only on the first Login
             // (a proxy transfer sends a second Login), logins counted on stderr.
             let single = std::env::var("SINGLE_RUN").ok().as_deref() == Some("1");
@@ -1651,14 +1736,29 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
                     }
                 });
             }
-            if std::env::var("ANTIAFK").ok().as_deref() == Some("1") {
+            if std::env::var("ANTIAFK").ok().as_deref() == Some("1")
+                || std::env::var("WEBUI").ok().as_deref() == Some("1")
+            {
                 tokio::spawn(antiafk_loop(bot));
             }
         }
         Event::Chat(m) => {
             let text = m.message().to_string();
             chat_history_log(&bot.profile.name, &text);
+            webui::log_push(&bot.profile.name, "chat", &text);
             let _ = chat_tx().send((bot.profile.name.clone(), text.clone()));
+            {
+                // Captcha / verification challenge: flag the bot for the web
+                // UI regardless of park mode. The bot never answers itself.
+                let l = text.to_lowercase();
+                if l.contains("captcha")
+                    || l.contains("verif")
+                    || l.contains("displayed on the map")
+                    || l.contains("sonar")
+                {
+                    webui::set_needs_human(&bot.profile.name, true);
+                }
+            }
             if std::env::var("CHAT_STDERR").ok().as_deref() == Some("1") {
                 eprintln!("chat: {text}");
             }
@@ -1686,6 +1786,9 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
                     .lock()
                     .unwrap()
                     .insert(bot.profile.name.clone(), p.title.to_string());
+            }
+            if let azalea::protocol::packets::game::ClientboundGamePacket::MapItemData(p) = &*pkt {
+                webui::map_store(&bot.profile.name, p);
             }
             if std::env::var("PKT_NAMES").ok().as_deref() == Some("1") {
                 let d = format!("{:?}", pkt);
@@ -1757,6 +1860,7 @@ async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
         }
         Event::Disconnect(reason) => {
             eprintln!("{} disconnected: {:?}", bot.profile.name, reason);
+            webui::log_push(&bot.profile.name, "system", "disconnected");
             alert(format!("disconnected: {} ({:?})", bot.profile.name, reason));
             if park_mode() {
                 // Sonar kicks after max-duration; the kick reason is the last
@@ -1786,6 +1890,9 @@ async fn antiafk_loop(mut bot: Client) {
     let mut yaw: f32 = 0.0;
     loop {
         tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+        if !webui::toggle_get(&bot.profile.name, "antiAfkEnabled") {
+            continue;
+        }
         yaw = (yaw + 90.0) % 360.0;
         bot.set_direction(yaw, 0.0);
         bot.jump();
