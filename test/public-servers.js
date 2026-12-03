@@ -33,7 +33,7 @@ const rows = [];
     const b = db.create({ host, port, username: 'Probe' + Math.floor(1000 + Math.random() * 9000), version: 'auto' });
     const s = S.get(b.id); const t0 = Date.now(); await s.start();
     let joinedAt = 0, ended = null;
-    const SOFT = /(join again|re-?join|\bverified\b|all set)/i, HARD = /captcha|bot|robot|vpn|proxy/i; let deadline = STAY + 15000, softSeen = false;
+    const SOFT = /(join again|re-?join|\bverified\b|all set|join back|try again in a few|being checked|analy[sz]ing your connection)/i, HARD = /captcha|bot|robot|vpn|proxy/i; let deadline = STAY + 15000, softSeen = false;
     while (Date.now() - t0 < deadline) {
       await sleep(1000);
       const logs = s.logs.map((l) => l.msg);
