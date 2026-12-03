@@ -79,5 +79,5 @@ class NodeService : Service() {
         }, "node-main", 4 * 1024 * 1024).start()
     }
 
-    override fun onDestroy() { wake?.release(); wifi?.release(); super.onDestroy(); android.os.Process.killProcess(android.os.Process.myPid()) }
+    override fun onDestroy() { try { if (wake?.isHeld == true) wake?.release() } catch (e: Exception) {}; try { if (wifi?.isHeld == true) wifi?.release() } catch (e: Exception) {}; super.onDestroy(); android.os.Process.killProcess(android.os.Process.myPid()) }
 }

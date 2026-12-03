@@ -284,7 +284,7 @@ $('addbot').onclick=()=>{const body={name:$('n_name').value||$('n_user').value,h
   api('PATCH','/bots/'+editId,body).then(()=>{setEdit(null);$('dmsg').textContent='Saved. If the bot is running, Stop then Start to apply.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message);return}
  body.password=$('n_pass').value;body.proxy=$('n_proxy').value;
  api('POST','/bots',body).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
-$('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).catch(e=>$('dmsg').textContent=e.message)};
+$('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).then(()=>{setEdit(null);$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
 // ---- themes: the 10 Stitch themes land as /themes/<id>.css files (variables only); the picker lists themes/index.json
 function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.remove();return}if(!l){l=document.createElement('link');l.rel='stylesheet';l.id='themelink';document.head.appendChild(l)}l.href='/themes/'+id+'.css'}
 function loadThemes(){fetch('/themes/index.json').then(r=>r.json()).then(list=>{const cur=localStorage.getItem('afk-theme')||'';const s=$('themesel');s.innerHTML='<option value="">Classic dark (default)</option>'+list.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');s.value=cur}).catch(()=>{$('themesel').innerHTML='<option value="">Classic dark (default)</option>'})}

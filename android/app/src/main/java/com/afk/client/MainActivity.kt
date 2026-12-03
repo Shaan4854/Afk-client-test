@@ -17,6 +17,9 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var modeBtn: Button
 
+    @Deprecated("back goes to the previous page or closes the drawer")
+    override fun onBackPressed() { web.evaluateJavascript("(function(){var d=document.getElementById('drawer');if(d&&d.classList.contains('on')){d.classList.remove('on');return 1}return 0})()") { r -> if (r == "1") return@evaluateJavascript; if (web.canGoBack()) web.goBack() else moveTaskToBack(true) } }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -26,7 +29,7 @@ class MainActivity : Activity() {
         bar.addView(modeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(Button(this).apply { text = "Stop"; setOnClickListener { stopService(Intent(this@MainActivity, NodeService::class.java)); finish() } })
         col.addView(bar)
-        web = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true }
+        web = WebView(this).apply { settings.javaScriptEnabled = true; settings.domStorageEnabled = true; webChromeClient = android.webkit.WebChromeClient() }
         col.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(col)
         load()
