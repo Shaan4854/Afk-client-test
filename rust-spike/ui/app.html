@@ -77,6 +77,9 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  </section>
  <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mapstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div></div></section>
  <section class="pane" id="p-set">
+  <h4>Edit bot</h4>
+  <label class="f">Username (account name; stop the bot to change)</label><input id="s_user" placeholder="Cmp0">
+  <label class="f">Server</label><input id="s_host" placeholder="host:port">
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
   <label class="tgl"><input type="checkbox" id="s_hit"> Log out if hit (any health loss)</label>
@@ -174,8 +177,8 @@ const TOG=[['autoEatEnabled','Auto eat'],['antiAfkEnabled','Anti-AFK'],['autoRes
 let setBot=null;
 function drawSettings(force){const b=bots.find(x=>x.id==sel);if(!b)return;const d=$('togs');const t=b.toggles||{};
  if(force||d.dataset.bot!=b.id||!d.contains(document.activeElement)){d.dataset.bot=b.id;d.innerHTML='';TOG.forEach(([k,l])=>{const lab=document.createElement('label');lab.className='tgl';const c=document.createElement('input');c.type='checkbox';c.checked=t[k]!==false;c.onchange=()=>api('POST',`/bots/${sel}/toggle`,{key:k,value:c.checked}).catch(e=>$('s_msg').textContent=e.message);lab.appendChild(c);lab.append(l);d.appendChild(lab)})}
- if(force||setBot!==b.id){setBot=b.id;$('s_hit').checked=!!(b.stop&&b.stop.onHit);$('s_ply').checked=!!(b.stop&&b.stop.onPlayer);$('s_join').value=b.joinCommand||'';$('s_proxy').value='';$('s_hook').value='';$('s_proxycur').textContent='Current proxy: '+(b.proxy||'none');$('s_hookcur').textContent='Webhook: '+(b.webhook?'set':'none')}}
-$('s_save').onclick=()=>{if(sel==null)return;const body={stop:{onHit:$('s_hit').checked,onPlayer:$('s_ply').checked},joinCommand:$('s_join').value};const p=$('s_proxy').value.trim(),h=$('s_hook').value.trim();if(p)body.proxy=p==='-'?'':p;if(h)body.webhook=h==='-'?'':h;api('PATCH','/bots/'+sel,body).then(()=>{$('s_msg').textContent='Saved (join command applies on next connect)';setBot=null;setTimeout(()=>drawSettings(true),400)}).catch(e=>$('s_msg').textContent=e.message)};
+ if(force||setBot!==b.id){setBot=b.id;$('s_user').value=b.username||b.name||'';$('s_host').value=b.host||'';$('s_hit').checked=!!(b.stop&&b.stop.onHit);$('s_ply').checked=!!(b.stop&&b.stop.onPlayer);$('s_join').value=b.joinCommand||'';$('s_proxy').value='';$('s_hook').value='';$('s_proxycur').textContent='Current proxy: '+(b.proxy||'none');$('s_hookcur').textContent='Webhook: '+(b.webhook?'set':'none')}}
+$('s_save').onclick=()=>{if(sel==null)return;const body={stop:{onHit:$('s_hit').checked,onPlayer:$('s_ply').checked},joinCommand:$('s_join').value};const u=$('s_user').value.trim(),sv=$('s_host').value.trim();if(u)body.username=u;if(sv)body.host=sv;const p=$('s_proxy').value.trim(),h=$('s_hook').value.trim();if(p)body.proxy=p==='-'?'':p;if(h)body.webhook=h==='-'?'':h;api('PATCH','/bots/'+sel,body).then(()=>{$('s_msg').textContent='Saved (join command applies on next connect)';setBot=null;setTimeout(()=>drawSettings(true),400)}).catch(e=>$('s_msg').textContent=e.message)};
 
 // ---- More tab (all Classic dashboard features)
 const M=id=>$(id);const mmsg=(id,t)=>{M(id).textContent=t||''};let moreBot=null,OFF=[],COM=[];

@@ -217,6 +217,7 @@ fn bot_json(id: usize, c: &BotCfg) -> serde_json::Value {
     serde_json::json!({
         "id": id,
         "name": c.name,
+        "username": c.username,
         "state": if running { "running" } else { "stopped" },
         "host": c.host,
         "toggles": c.toggles,
@@ -565,12 +566,42 @@ fn toggle_bot(id: usize, v: serde_json::Value) -> (String, String, Vec<u8>) {
 
 fn patch_bot(id: usize, v: serde_json::Value) -> (String, String, Vec<u8>) {
     let Some(c) = cfg_by_id(id) else { return err("no such bot") };
+    // Edit bot: account username and server. Renaming a live bot would orphan
+    // its registry entry, so the bot must be stopped first; the host can
+    // change any time and applies on the next connect.
+    let new_username = v
+        .get("username")
+        .and_then(|x| x.as_str())
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty());
+    if let Some(u) = &new_username {
+        if *u != c.username {
+            if live_bot(&c.name).is_some() {
+                return err("stop the bot before changing its username");
+            }
+            if bots().iter().any(|x| x.name == *u) {
+                return err("a bot with this name already exists");
+            }
+        }
+    }
     {
         let mut b = bots();
         if let Some(cfg) = b.iter_mut().find(|x| x.name == c.name) {
+            if let Some(u) = &new_username {
+                if cfg.name == cfg.username || cfg.name.is_empty() {
+                    cfg.name = u.clone();
+                }
+                cfg.username = u.clone();
+            }
+            if let Some(h) = v.get("host").and_then(|x| x.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()) {
+                cfg.host = h;
+            }
             let mut s = cfg.settings.as_object().cloned().unwrap_or_default();
             if let Some(o) = v.as_object() {
                 for (k, val) in o {
+                    if k == "username" || k == "host" {
+                        continue;
+                    }
                     if k == "macros" {
                         // macros apply on next start: write them to the macros file too
                         if let Some(arr) = val.as_array() {
