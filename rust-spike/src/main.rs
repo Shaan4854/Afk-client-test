@@ -1824,6 +1824,10 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
                     || l.contains("verif")
                     || l.contains("displayed on the map")
                     || l.contains("sonar")
+                    // A wrong typed answer must bring the banner back: the
+                    // submit endpoint hides it optimistically, and without
+                    // this the bot sits in limbo with no way to retry.
+                    || l.contains("wrong answer")
                 {
                     webui::set_needs_human(&bot.profile.name, true);
                 }

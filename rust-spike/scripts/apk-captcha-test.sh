@@ -78,7 +78,10 @@ for ANS in aaa aaaa; do
   t0=$(date +%s)
   while [ $(( $(date +%s) - t0 )) -lt 25 ]; do
     curl -s "http://127.0.0.1:8765/api/poll?bot=$ID&after=0" > apk-cap/api-poll.json || true
-    if grep -q '"msg":"joined"' apk-cap/api-poll.json && ! grep -q '"needsHuman":"captcha"' apk-cap/api-poll.json; then PASS=1; break; fi
+    # Pass = the designed Sonar kick after a successful verification. The
+    # stale "joined" log line is present from the first limbo join and the
+    # banner flag clears optimistically on submit, so neither proves a pass.
+    if grep -q 'successfully passed the verification' apk-cap/api-poll.json; then PASS=1; break; fi
     sleep 2
   done
   [ $PASS -eq 1 ] && break
