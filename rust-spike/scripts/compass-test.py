@@ -135,10 +135,17 @@ def e_autoaim():
                            {"type": "wait", "sec": 1},
                            {"type": "click", "button": "left"}], "e", wait=28, extra=spawn)
     console("data get entity @e[tag=cz,limit=1] Health")
+    # Evidence for the intermittent aimed-but-no-damage failures: where the
+    # server thinks the bot and the zombie are at click time (reach desync?)
+    console("data get entity Cmp0 Pos")
+    console("data get entity @e[tag=cz,limit=1] Pos")
     time.sleep(2)
-    hs = re.findall(r"entity data: (\d+\.?\d*)f", read(LOG)[base:])
+    seg = read(LOG)[base:]
+    hs = re.findall(r"entity data: (\d+\.?\d*)f", seg)
+    poss = re.findall(r"entity data: \[([^\]]+)\]", seg)
     return {"auto_aimed": "auto-aim" in err, "health_before_after": [float(x) for x in hs[:1]] + [float(x) for x in hs[-1:]],
-            "zombie_damaged": len(hs) >= 2 and float(hs[-1]) < float(hs[0])}
+            "zombie_damaged": len(hs) >= 2 and float(hs[-1]) < float(hs[0]),
+            "positions_at_click": poss[-2:]}
 
 
 def f_autoeat():
