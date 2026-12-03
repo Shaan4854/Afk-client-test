@@ -137,6 +137,10 @@ body.home #home{display:flex}
  <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
  <section class="pane" id="p-set">
   <p style="font-size:11px;color:var(--dim)">Item icons: VoxeLibre / Pixel Perfection by XSSheep, CC BY-SA 4.0. Own servers only.</p>
+  <h4>Item textures</h4>
+  <p style="font-size:11px;color:var(--dim)" id="texinfo">Default icons are bundled (VoxeLibre). For the real Minecraft look the app can download Mojang's official client jar to this phone, or you pick a jar / resource pack you already own. Textures stay on this device, are never bundled or shared.</p>
+  <div class="row"><button class="g" id="texdl">Download from Mojang</button><label class="g" style="display:inline-block;padding:10px 14px;border-radius:10px;cursor:pointer;border:1px solid var(--line2)">Pick my own jar/zip<input type="file" id="texfile" accept=".jar,.zip" style="display:none"></label><button class="g" id="texrm">Remove</button></div>
+  <div id="texmsg" style="font-size:12px;color:var(--dim)"></div>
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
   <label class="tgl"><input type="checkbox" id="s_hit"> Log out if hit (any health loss)</label>
@@ -332,7 +336,25 @@ function mcIcon(n){if(!MCM)return null;const e=MCM.m[n];if(!e)return null;const 
  else{const face=(m,sh)=>{x.save();x.setTransform(...m);x.drawImage(t,0,0);if(sh){x.fillStyle=sh;x.fillRect(0,0,16,16)}x.restore()};
   face([1,.5,-1,.5,16,0],'rgba(255,255,255,.18)');face([1,.5,0,1,0,8],'rgba(0,0,0,.12)');face([1,-.5,0,1,16,16],'rgba(0,0,0,.38)')}
  return cv.toDataURL()}
-const icon=(n,g)=>{const k=n+(g?'#g':'');if(ICO[k])return ICO[k];let u=g?null:mcIcon(n);return ICO[k]=u||drawIcon(n,g)};
+// Vanilla textures the user imported on this device (downloaded from Mojang on demand, or their own jar/pack). Never bundled. Falls back to the VoxeLibre icons.
+let TEX={ready:false,item:new Set(),block:new Set()};const TBM={},TPEND=new Set();let tRedraw=0;
+function texStatus(){return fetch('/api/textures',{headers:{'x-admin-token':tok}}).then(r=>r.json()).then(j=>{TEX={ready:!!j.ready,item:new Set(j.names.item),block:new Set(j.names.block),meta:j};for(const k of Object.keys(TBM))delete TBM[k];for(const k in ICO)delete ICO[k];return j})}
+function texBmp(kind,name){const k=kind+'/'+name;if(TBM[k]!==undefined)return TBM[k];TBM[k]=null;fetch(`/api/textures/file/${kind}/${name}.png`,{headers:{'x-admin-token':tok}}).then(r=>r.ok?r.blob():null).then(b=>b&&createImageBitmap(b)).then(bm=>{if(!bm)return;TBM[k]=bm;delete ICO[name];clearTimeout(tRedraw);tRedraw=setTimeout(()=>{for(const q in ICO)delete ICO[q];try{loadInv();if(winOpen)drawWin(winOpen)}catch(e){}},150)}).catch(()=>{});return null}
+const TTINT=/^grass_block_top$|_leaves$|^short_grass$|^fern$|^vine$|^lily_pad$|^grass$/;
+function vanillaIcon(n){if(!TEX.ready)return null;
+ const sq=(bm)=>{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(bm,0,0,bm.width,bm.width,0,0,16,16);return c};
+ const tint=(c,nm)=>{if(!TTINT.test(nm))return c;const x=c.getContext('2d');const o=document.createElement('canvas');o.width=o.height=16;const y=o.getContext('2d');y.drawImage(c,0,0);y.globalCompositeOperation='multiply';y.fillStyle='#79c05a';y.fillRect(0,0,16,16);y.globalCompositeOperation='destination-in';y.drawImage(c,0,0);return o};
+ const opaque=(c)=>{const d=c.getContext('2d').getImageData(0,0,16,16).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return false;return true};
+ const out=document.createElement('canvas');out.width=out.height=32;const x=out.getContext('2d');x.imageSmoothingEnabled=false;
+ if(TEX.item.has(n)){const b=texBmp('item',n);if(!b)return undefined;x.drawImage(tint(sq(b),n),0,0,32,32);return out.toDataURL()}
+ const pick=(...a)=>a.find(z=>TEX.block.has(z));const side=pick(n+'_side',n,n+'_front',n+'_top'),top=pick(n+'_top',n,side);if(!side)return null;
+ const bs=texBmp('block',side),bt=texBmp('block',top);if(!bs||!bt)return undefined;
+ const ts=tint(sq(bs),side),tt=tint(sq(bt),top);
+ if(!opaque(ts)){x.drawImage(ts,0,0,32,32);return out.toDataURL()}
+ const face=(img,m,sh)=>{x.save();x.setTransform(...m);x.drawImage(img,0,0);if(sh){x.fillStyle=sh;x.fillRect(0,0,16,16)}x.restore()};
+ face(tt,[1,.5,-1,.5,16,0],null);face(ts,[1,.5,0,1,0,8],'rgba(0,0,0,.18)');face(ts,[1,-.5,0,1,16,16],'rgba(0,0,0,.4)');return out.toDataURL()}
+const icon=(n,g)=>{const k=n+(g?'#g':'');if(ICO[k])return ICO[k];if(!g){const v=vanillaIcon(n);if(v){ICO[k]=v;return v}if(v===undefined)return mcIcon(n)||drawIcon(n,g)}let u=g?null:mcIcon(n);return ICO[k]=u||drawIcon(n,g)};
+texStatus().then(()=>{try{loadInv()}catch(e){}}).catch(()=>{});
 const GHOST={head:'iron_helmet',torso:'iron_chestplate',legs:'iron_leggings',feet:'iron_boots',offhand:'shield'};
 const cell=(it,opts={})=>{const d=document.createElement('div');d.className='slot'+(opts.cls?' '+opts.cls:'');if(it){d.style.backgroundImage=`url(${icon(it.name)})`;d.title=it.label+(it.lore&&it.lore.length?'\n'+it.lore.join('\n'):'');if(it.count>1){const n=document.createElement('span');n.className='n';n.textContent=it.count;d.appendChild(n)}}else if(opts.ghost){d.style.backgroundImage=`url(${icon(opts.ghost,1)})`}return d};
 function press(el,tap,long){let t=null,fired=false;el.onpointerdown=()=>{fired=false;t=setTimeout(()=>{fired=true;long&&long()},500)};el.onpointerup=()=>{clearTimeout(t);if(!fired)tap()};el.onpointerleave=()=>clearTimeout(t);el.oncontextmenu=e=>e.preventDefault()}
@@ -425,4 +447,11 @@ $('fab').onclick=()=>{setEdit(null);$('drawer').classList.add('on')};
 $('hmenu').onclick=()=>{setEdit(null);$('drawer').classList.add('on')};
 const _db=drawBots;drawBots=function(){_db();homeRender()};
 setInterval(()=>{if(document.body.classList.contains('home'))homeRender()},4000);
+
+function texUI(){const m=TEX.meta||{};$('texmsg').textContent=TEX.ready?`Using ${m.source==='mojang-download'?'Mojang client '+m.version:'your file'}: ${m.count} textures.`:'Using bundled icons.'}
+async function texAct(p){try{await p;await texStatus();texUI();loadInv()}catch(e){$('texmsg').textContent='Failed: '+e.message}}
+$('texdl').onclick=()=>{const b=bots.find(x=>x.id==sel);const v=b&&/^1\.21(\.\d+)?$/.test(b.version||'')?b.version:'1.21.4';$('texmsg').textContent='Downloading from Mojang (about 30 MB)... keep this screen open';texAct(api('POST','/textures/download',{version:v}))};
+$('texfile').onchange=e=>{const f=e.target.files[0];if(!f)return;$('texmsg').textContent='Reading '+f.name+'...';texAct(fetch('/api/textures/upload',{method:'POST',headers:{'x-admin-token':tok,'content-type':'application/octet-stream'},body:f}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||r.status)}))};
+$('texrm').onclick=()=>texAct(api('DELETE','/textures'));
+setTimeout(texUI,800);
 </script></body></html>

@@ -42,6 +42,12 @@ function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST 
   app.get('/api/community-macros', auth, wrap(() => require('../community').library()));
   app.post('/api/macros/export', auth, wrap((req) => ({ code: require('../community').encode(req.body?.macro) })));
   app.post('/api/macros/import', auth, wrap((req) => ({ macro: require('../community').decode(req.body?.code) })));
+  const T = require('../textures');
+  app.get('/api/textures', auth, wrap(() => T.status()));
+  app.post('/api/textures/download', auth, wrap((req) => T.download(req.body && req.body.version)));
+  app.post('/api/textures/upload', auth, express.raw({ type: '*/*', limit: '120mb' }), wrap((req) => { if (!Buffer.isBuffer(req.body) || !req.body.length) throw new Error('send the jar or zip as the request body'); return T.fromUpload(req.body); }));
+  app.delete('/api/textures', auth, wrap(() => T.remove()));
+  app.get('/api/textures/file/:kind/:name', auth, (req, res) => { const p = T.file(req.params.kind, String(req.params.name).replace(/\.png$/, '')); if (!p) return res.status(404).end(); res.set('cache-control', 'private, max-age=3600'); res.type('png').sendFile(p); });
   app.get('/api/health', (_q, r) => r.json({ ok: true }));
 
   io.use((socket, next) => tokenOk(socket.handshake.auth?.token) ? next() : next(new Error('unauthorized')));
