@@ -525,6 +525,30 @@ async fn spawn_bot(name: &str) {
             // the TCP connection open without ever answering the login. Without
             // a deadline the join future hangs forever and the UI sits on
             // "connecting" with the bot shown as stopped. Cap it and say so.
+            // Resolve first and show the IP in the Console: on networks whose
+            // DNS is hijacked (game hostnames answering with the user's own
+            // IP), one screenshot of this line proves it. Also turns DNS
+            // hangs/failures into visible errors instead of a silent wait.
+            if let Ok(addr) = host.as_str().try_into() {
+                match tokio::time::timeout(
+                    std::time::Duration::from_secs(15),
+                    azalea::protocol::resolver::resolve_address(&addr),
+                )
+                .await
+                {
+                    Ok(Ok(sa)) => log_push(&err_name, "system", &format!("resolved {host} -> {sa}")),
+                    Ok(Err(e)) => {
+                        log_push(&err_name, "error", &format!("connect failed: DNS lookup failed for {host}: {e:?} (network may be hijacking DNS - try VPN)"));
+                        eprintln!("webui: bot task ended: DNS failed: {e:?}");
+                        return;
+                    }
+                    Err(_) => {
+                        log_push(&err_name, "error", "connect failed: DNS lookup timed out after 15s (network may block DNS - try VPN)");
+                        eprintln!("webui: bot task ended: DNS timeout");
+                        return;
+                    }
+                }
+            }
             let r = match tokio::time::timeout(
                 std::time::Duration::from_secs(30),
                 azalea::ClientBuilder::new()
