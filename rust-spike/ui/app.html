@@ -163,7 +163,7 @@ let capDismissedFor=null,lastCapId=null;
 function human(st){msaShow(st);const h=$('human'),x=(st&&st.status)||{};const on=x.needsHuman==='captcha';const mid=x.captcha&&x.captcha.mapId;
  if(on&&mid!=null&&mid!==lastCapId){lastCapId=mid;capDismissedFor=null}
  if(!on)capDismissedFor=null;
- h.classList.toggle('on',on&&capDismissedFor===null);const mid=x.captcha&&x.captcha.mapId;const im=$('cimg');if(on&&mid!=null){im.style.display='block';fetch('/api/bots/'+sel+'/mapdata?id='+mid).then(r=>r.json()).then(d=>drawMapColors(im,d.colors)).catch(()=>{})}else if(!on){im.style.display='none'}}
+ h.classList.toggle('on',on&&capDismissedFor===null);const im=$('cimg');if(on&&mid!=null){im.style.display='block';fetch('/api/bots/'+sel+'/mapdata?id='+mid).then(r=>r.json()).then(d=>drawMapColors(im,d.colors)).catch(()=>{})}else if(!on){im.style.display='none'}}
 const sendCap=()=>{const a=$('cans').value.trim();if(!sel||!a)return;api('POST',`/bots/${sel}/captcha`,{answer:a}).then(()=>{$('cans').value='';$('cmsg').textContent='Sent';capDismissedFor=lastCapId===null?'x':lastCapId;$('human').classList.remove('on')}).catch(e=>$('cmsg').textContent=e.message)};
 $('cimg').onclick=()=>$('cimg').classList.toggle('big');$('csub').onclick=sendCap;
 $('cclose').onclick=()=>{capDismissedFor=lastCapId===null?'x':lastCapId;$('human').classList.remove('on')};$('cans').onkeydown=e=>{if(e.key==='Enter')sendCap()};
