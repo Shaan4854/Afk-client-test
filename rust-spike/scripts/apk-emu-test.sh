@@ -52,7 +52,7 @@ adb logcat -d -s AFKRUST:I > apk-out/logcat-1.txt
 # Movement through the web UI API: hold forward, then release; the position must change.
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/position -H 'Content-Type: application/json' -d '{}' > apk-out/api-pos-before.json || true
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/control -H 'Content-Type: application/json' -d '{"key":"forward","on":true}' || true
-sleep 3
+sleep 6
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/control -H 'Content-Type: application/json' -d '{"key":"forward","on":false}' || true
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/position -H 'Content-Type: application/json' -d '{}' > apk-out/api-pos-after.json || true
 
@@ -231,14 +231,19 @@ grep -q "stop the bot" apk-out/api-edit-running.json && editrun=true || editrun=
 # not-newer feed: must not offer an update
 adb shell am start -n gg.afk.rust/.MainActivity --es update_api http://10.0.2.2:8099/old.json --ez update_download false
 sleep 6
-# stop through the app
-adb shell am start -n gg.afk.rust/.MainActivity --ez stop true
-sleep 8
-adb exec-out screencap -p > apk-out/app-stopped.png
+# Stop bot 0 through the web UI (the app-level stop intent kills the whole
+# service, web UI included, so it cannot be used before these API checks).
+curl -sf -X POST http://127.0.0.1:8765/api/bots/0/stop -H 'Content-Type: application/json' -d '{}' || true
+sleep 5
 
 # Edit bot: on a STOPPED bot, username + host changes apply
 curl -s -X PATCH http://127.0.0.1:8765/api/bots/0 -H 'Content-Type: application/json' -d '{"username":"Cmp0Edited","host":"10.0.2.2:25565"}' > apk-out/api-edit-stopped.json || true
 grep -q '"username":"Cmp0Edited"' apk-out/api-edit-stopped.json && editstop=true || editstop=false
+
+# stop through the app (whole service; verifies the stop intent path)
+adb shell am start -n gg.afk.rust/.MainActivity --ez stop true
+sleep 8
+adb exec-out screencap -p > apk-out/app-stopped.png
 
 adb logcat -d -s AFKRUST:I > apk-out/logcat.txt
 cp /tmp/mc/log.txt apk-out/mc-log.txt || true
