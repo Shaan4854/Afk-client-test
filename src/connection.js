@@ -371,7 +371,7 @@ async function connect() {
       state.handles.verifyTimeout = null;
       logger.log('[Sonar] Verification window passed — resuming.');
       // The 1.5-3 s start after login is skipped while verifying; without this anti-AFK/camera never started on servers that teleport on join.
-      if (state.getBot()) { features.startAntiAfk(); features.startCamera(); }
+      if (state.getBot() && !(state.flags.captchaPrompt && !state.flags.sonarPassed)) { features.startAntiAfk(); features.startCamera(); }
     }, humanDelay(2500, 4500));
   });
 
@@ -384,7 +384,13 @@ async function connect() {
     if (!img) return;
     bus.emit('status', { needsHuman: 'captcha', captcha: { png: img.toString('base64'), at: Date.now() } });
   };
-  bot._client.on('map', (p) => { const id = maps.update(p); if (id !== null) { lastMapId = id; showCaptcha(); } });
+  const connectedAt = Date.now();
+  bot._client.on('map', (p) => {
+    const id = maps.update(p); if (id === null) return; lastMapId = id;
+    // A map image right after joining is almost always a captcha (LimboFilter, Sonar, AntiBot): show it even if the chat text was not recognised.
+    if (!state.flags.captchaPrompt && Date.now() - connectedAt < 90000) { state.flags.captchaPrompt = true; logger.log('[Human] The server sent a map image right after joining: treating it as a captcha. Read it in the app and type the answer. The bot does not solve it itself.'); }
+    showCaptcha();
+  });
 
   // ── Chat / auth ──────────────────────────────────────────────────────────
   bot.on('message', (jsonMsg) => {
@@ -393,8 +399,8 @@ async function connect() {
     const text = raw.toLowerCase();
     logger.logChat(raw, motd);
 
-    if (raw.includes('<') || raw.includes('>')) return; // player chat
-    if ((text.includes('captcha') || text.includes('displayed on the map')) && !state.flags.captchaPrompt) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); bus.emit('event', { name: 'captcha', text: 'Needs a human: the server wants a captcha. Open the dashboard and type the answer.' }); }
+    if (require('./captcha').isPlayerChat(raw)) return; // player chat "<name> msg" (NOT "LimboFilter >> ..." server notices)
+    if (require('./captcha').looksLikeCaptcha(text) && !state.flags.captchaPrompt) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); bus.emit('event', { name: 'captcha', text: 'Needs a human: the server wants a captcha. Open the dashboard and type the answer.' }); }
 
     const cfg = state.getConfig();
 

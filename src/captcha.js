@@ -44,4 +44,7 @@ class MapStore {
   }
 }
 const ANSWER = /^[A-Za-z0-9]{1,16}$/;
-module.exports = { MapStore, png, colorOf, ANSWER };
+// Player chat looks like "<name> text". Server notices like "LimboFilter >> Please, solve the captcha" contain '>' but are NOT player chat.
+const isPlayerChat = (raw) => /^\s*(\[[^\]]*\]\s*)*<[^<>\s]+>/.test(raw);
+const looksLikeCaptcha = (text) => /captcha|bot-?filter|displayed on the map|solve the|verification code|type the (code|text|characters)/.test(String(text).toLowerCase());
+module.exports = { MapStore, png, colorOf, ANSWER, isPlayerChat, looksLikeCaptcha };
