@@ -549,20 +549,26 @@ async fn spawn_bot(name: &str) {
                     }
                 }
             }
-            let r = match tokio::time::timeout(
-                std::time::Duration::from_secs(30),
-                azalea::ClientBuilder::new()
-                    .set_handler(crate::handle)
-                    .start_with_opts(account, host.as_str(), crate::join_opts_from_env()),
-            )
-            .await
-            {
-                Ok(r) => r,
-                Err(_) => {
-                    log_push(&err_name, "error", "connect failed: no answer within 30s - server unreachable, network blocking it, or anti-bot tarpit (try VPN/different network)");
-                    eprintln!("webui: bot task ended: connect timeout after 30s");
-                    return;
+            // start_with_opts never returns while the bot lives (it runs the
+            // whole client), so a timeout must NOT wrap it: that would kill
+            // every bot 30s after start. Instead a watchdog only warns when
+            // the bot has still not joined after 30s, and the client keeps going.
+            let fut = azalea::ClientBuilder::new()
+                .set_handler(crate::handle)
+                .start_with_opts(account, host.as_str(), crate::join_opts_from_env());
+            tokio::pin!(fut);
+            let wd_name = err_name.clone();
+            let watchdog = async move {
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                if live_bot(&wd_name).is_none() {
+                    log_push(&wd_name, "error", "not joined after 30s: server not answering, or the network is blocking it, or a login captcha/queue. Still trying; try VPN/different network if this stays.");
                 }
+                std::future::pending::<()>().await
+            };
+            tokio::pin!(watchdog);
+            let r = tokio::select! {
+                r = &mut fut => r,
+                _ = &mut watchdog => unreachable!(),
             };
             if let Err(e) = &r {
                 // This is the reason a real server rejects the bot (kick

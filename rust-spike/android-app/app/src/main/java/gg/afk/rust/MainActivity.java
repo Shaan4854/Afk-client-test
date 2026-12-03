@@ -39,9 +39,31 @@ public class MainActivity extends Activity {
     SharedPreferences sp;
     long lastUpdateCheck = 0L;
 
+    /** Android 13+ notification permission and the battery-optimisation exemption,
+     *  asked once each so the foreground service stays visible and alive. */
+    private void askKeepAlive() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && !sp.getBoolean("asked_notif", false)) {
+                sp.edit().putBoolean("asked_notif", true).apply();
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
+            }
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName()) && !sp.getBoolean("asked_batt", false)) {
+                sp.edit().putBoolean("asked_batt", true).apply();
+                startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+            }
+        } catch (Exception e) {
+            Log.w("AFKRUST", "keep-alive prompt failed: " + e);
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = getSharedPreferences("cfg", MODE_PRIVATE);
+        // Skipped for adb test launches (autostart/update_api extras) so CI dialogs never cover the UI.
+        if (!getIntent().hasExtra("autostart") && !getIntent().hasExtra("update_api") && !getIntent().hasExtra("stop")) askKeepAlive();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         web = new WebView(this);

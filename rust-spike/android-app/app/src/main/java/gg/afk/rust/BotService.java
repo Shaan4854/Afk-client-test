@@ -139,7 +139,9 @@ public class BotService extends Service {
             SharedPreferences sp = getSharedPreferences("cfg", MODE_PRIVATE);
             if (!sp.getBoolean("was_running", false)) return START_STICKY;
             host = sp.getString("host", "127.0.0.1");
-            count = Math.max(0, Integer.parseInt(sp.getString("count", "0")));
+            int c0 = 0;
+            try { c0 = sp.getInt("count", 0); } catch (ClassCastException e) { try { c0 = Integer.parseInt(sp.getString("count", "0")); } catch (Exception e2) { c0 = 0; } }
+            count = Math.max(0, c0);
             prefix = sp.getString("prefix", "rs");
             env = sp.getString("env", "");
             macros = sp.getString("macros", "");
