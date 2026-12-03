@@ -35,8 +35,9 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   assert(!(await vis('#ctl')), 'fresh load on Console must not show the d-pad bar'); console.log('[PASS] fresh load: no d-pad bar on Console');
   await tab('inv'); assert(!(await vis('#ctl')) && !(await vis('#mapdpad')), 'Inventory must have no d-pad');
   assert(await vis('#invact') && (await ev(`document.querySelectorAll('#invact button').length`)) >= 5, 'inventory action buttons missing');
+  assert(await ev(`(()=>{const r=document.getElementById('invact').getBoundingClientRect();return r.bottom>=innerHeight-12&&r.top>innerHeight/2})()`), 'inventory buttons are not in the bottom bar');
   await ev(`document.querySelector('#invact [data-m=r]').click()`); assert.equal(await ev(`document.getElementById('cmode').value`), 'r'); assert(await ev(`document.querySelector('#invact [data-m=r]').classList.contains('on')`));
-  console.log('[PASS] Inventory tab: no d-pad, action buttons (select/left/right/shift/drop) set the tap mode'); await shot('layout-inventory.png', ['#invact']);
+  console.log('[PASS] Inventory tab: no d-pad, action buttons in the bottom bar (select/left/right/shift/drop) set the tap mode'); await shot('layout-inventory.png', ['#invact']);
   await tab('map'); assert(!(await vis('#ctl')) && await vis('#mapdpad'), 'Map must have the small d-pad');
   const mw = await ev(`document.querySelector('#mapdpad button').getBoundingClientRect().width`); assert(mw <= 48 && mw >= 32, 'map d-pad not small: ' + mw + ' ' + await ev(`getComputedStyle(document.getElementById('mapdpad')).gridTemplateColumns+' '+getComputedStyle(document.getElementById('mapdpad')).display`));
   console.log('[PASS] Map tab: small d-pad under the map'); await shot('layout-map.png', ['#mapdpad']);
