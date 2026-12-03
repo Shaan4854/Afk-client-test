@@ -8,7 +8,7 @@ APK=android/app/build/outputs/apk/debug/app-debug.apk
 PKG=com.afk.client
 adb install -r $APK
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-adb shell am start -n $PKG/.MainActivity
+adb shell am start -n $PKG/.MainActivity --ez noprompt true
 adb forward tcp:3000 tcp:3000
 for i in $(seq 40); do curl -fsS localhost:3000/api/health >/dev/null 2>&1 && break; sleep 3; done
 curl -fsS localhost:3000/api/health || { adb logcat -d | tail -60; echo "Node did not come up in the app"; exit 1; }
@@ -56,7 +56,7 @@ MOCK
 # Cold start: an already running app ignores a new launch intent, so the updater check would never run.
 adb shell am force-stop $PKG; sleep 3
 adb logcat -c
-adb shell am start -n $PKG/.MainActivity --es updateUrl "http://10.0.2.2:8899/releases.json" >/dev/null
+adb shell am start -n $PKG/.MainActivity --ez noprompt true --es updateUrl "http://10.0.2.2:8899/releases.json" >/dev/null
 sleep 8
 adb exec-out screencap -p > $OUT/update-1-dialog.png || true
 tap_text() { # tap the center of the UI node whose text is "$1"

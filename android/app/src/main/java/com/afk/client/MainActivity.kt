@@ -30,6 +30,19 @@ class MainActivity : Activity() {
         col.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(col)
         load()
+        askBattery()
+    }
+
+    // Android may kill background bots to save battery. Ask once to be exempted (the system shows its own confirm dialog).
+    private fun askBattery() {
+        if (intent.getBooleanExtra("noprompt", false) || intent.hasExtra("url") || remote()) return
+        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName) || prefs().getBoolean("battery_asked", false)) return
+        prefs().edit().putBoolean("battery_asked", true).apply()
+        android.app.AlertDialog.Builder(this).setTitle("Keep bots running")
+            .setMessage("Android can stop this app in the background to save battery, which would disconnect your bots. Allow it to run without battery limits?")
+            .setPositiveButton("Allow") { _, _ -> try { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + packageName))) } catch (_: Exception) {} }
+            .setNegativeButton("Not now", null).show()
     }
 
     private fun prefs() = getSharedPreferences("afk", MODE_PRIVATE)
@@ -46,6 +59,7 @@ class MainActivity : Activity() {
             web.loadUrl("$u/app.html#t=" + prefs().getString("rtoken", ""))
             return
         }
+        web.loadDataWithBaseURL(null, "<html><body style='background:#0d1117;color:#9aa8bb;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div>Starting the AFK engine...<br><small>first start takes a few seconds</small></div></body></html>", "text/html", "utf-8", null)
         startForegroundService(Intent(this, NodeService::class.java))
         val tok = NodeService.token(this)
         Thread {

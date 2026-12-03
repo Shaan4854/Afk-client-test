@@ -38,9 +38,24 @@ class NodeService : Service() {
     }
 
     private fun startNode() {
-        // Held only while the service runs, which the user starts and stops.
-        wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "afk:node").also { it.acquire() }
-        wifi = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "afk:wifi").also { it.acquire() }
+        // CPU and Wi-Fi locks are held only while at least one bot is starting or running; a monitor thread
+        // polls the local manager every 20 s and releases them when no bot is active (no idle battery drain).
+        wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "afk:node").apply { setReferenceCounted(false) }
+        wifi = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "afk:wifi").apply { setReferenceCounted(false) }
+        wake?.acquire(10 * 60 * 1000L); wifi?.acquire()
+        Thread(null, {
+            while (true) {
+                try {
+                    Thread.sleep(20000)
+                    val c = java.net.URL("http://127.0.0.1:3000/api/bots").openConnection() as java.net.HttpURLConnection
+                    c.setRequestProperty("x-admin-token", token(this)); c.connectTimeout = 3000; c.readTimeout = 5000
+                    val body = c.inputStream.bufferedReader().readText()
+                    val active = body.contains("\"state\":\"running\"") || body.contains("\"state\":\"starting\"")
+                    if (active) { if (wake?.isHeld == false) wake?.acquire(); if (wifi?.isHeld == false) wifi?.acquire() }
+                    else { if (wake?.isHeld == true) wake?.release(); if (wifi?.isHeld == true) wifi?.release() }
+                } catch (_: InterruptedException) { return@Thread } catch (_: Exception) {}
+            }
+        }, "afk-wakelock-monitor").start()
         Thread(null, {
             val root = File(filesDir, "nodejs-project")
             val marker = File(filesDir, "nodejs-project.ver")
