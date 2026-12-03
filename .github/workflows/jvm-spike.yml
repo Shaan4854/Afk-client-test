@@ -1,0 +1,90 @@
+name: jvm-spike
+on:
+  push:
+    branches: [jvm-spike]
+  workflow_dispatch:
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { NO_ANDROID: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build the engine (desktop JVM)
+        run: gradle -p jvm-spike :engine:installDist --no-daemon -q
+      - name: Detection self-test
+        run: jvm-spike/engine/build/install/engine/bin/engine selftest
+      - name: Local Paper 1.21.4
+        run: bash jvm-spike/scripts/start-paper.sh
+      - name: Join, chat, keepalive, reconnect, Stop, 3 bots
+        run: bash jvm-spike/scripts/desktop-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: jvm-desktop-out, path: desktop-out/ }
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { NO_ANDROID: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle -p jvm-spike :engine:installDist --no-daemon -q
+      - name: Own Sonar (map captcha ALWAYS)
+        run: bash jvm-spike/scripts/start-sonar-paper.sh
+      - name: Captcha park (never answer, never chat, never retry)
+        run: bash jvm-spike/scripts/desktop-sonar.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: jvm-sonar-out, path: sonar-out/ }
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build the debug APK (JVM engine, no native code)
+        working-directory: jvm-spike
+        env: { VERSION_CODE: "${{ github.run_number }}" }
+        run: gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tail -40; ls -la app/build/outputs/apk/debug/
+      - run: |
+          mkdir -p apk-out && cp jvm-spike/app/build/outputs/apk/debug/app-debug.apk apk-out/afk-jvm-debug.apk
+          unzip -l apk-out/afk-jvm-debug.apk | grep -E "classes|\.so" | head; ls -la apk-out
+      - uses: actions/upload-artifact@v4
+        with: { name: jvm-apk, path: apk-out/afk-jvm-debug.apk }
+  apk-emu:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: jvm-apk, path: apk-in }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run the APK in an emulator against our Paper and Sonar, measure PSS with 1 and 3 bots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash jvm-spike/scripts/emu-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: jvm-emu-out, path: emu-out/, if-no-files-found: warn }
