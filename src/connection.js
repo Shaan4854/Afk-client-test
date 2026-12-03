@@ -79,14 +79,23 @@ function sendJoinCommand() {
 
 // ─── Main connect loop ───────────────────────────────────────────────────────
 async function connect() {
-  const CONFIG = state.getConfig();
+  const CONFIG = { ...state.getConfig() };
+  // Like the vanilla client: a host with no explicit port (25565) may publish a _minecraft._tcp SRV record
+  // that points to the real host:port. Without this, servers like play.bananamc.fun get ECONNREFUSED on 25565.
+  let srvTarget = null;
+  if (Number(CONFIG.port) === 25565 && CONFIG.host && !/^[\d.]+$/.test(CONFIG.host) && !CONFIG.proxy) {
+    try {
+      const recs = await require('./srv').resolveMcSrv(CONFIG.host);
+      if (recs && recs.length) { const r = recs[0]; logger.log(`[DNS] SRV record: ${CONFIG.host} -> ${r.name}:${r.port}`); srvTarget = { host: r.name, port: r.port }; }
+    } catch (e) { /* no SRV record (ENODATA/ENOTFOUND) or no DNS: keep host:25565 */ }
+  }
 
   // Resolve the version before opening any socket — this is what prevents the
   // custom_payload and chat_command_signed decode errors on the server side.
-  const version = await resolveVersion(CONFIG.host, CONFIG.port, CONFIG.version);
+  const version = await resolveVersion(srvTarget ? srvTarget.host : CONFIG.host, srvTarget ? srvTarget.port : CONFIG.port, CONFIG.version);
 
   if (CONFIG.proxy) logger.log('[Proxy] Routing this bot through ' + require('./proxy').mask(require('./proxy').parse(CONFIG.proxy)));
-  logger.log(`[*] Connecting to ${CONFIG.host}:${CONFIG.port} as '${CONFIG.username}' (${CONFIG.auth}) · MC ${version}...`);
+  logger.log(`[*] Connecting to ${srvTarget ? srvTarget.host + ':' + srvTarget.port + ' (via SRV of ' + CONFIG.host + ')' : CONFIG.host + ':' + CONFIG.port} as '${CONFIG.username}' (${CONFIG.auth}) · MC ${version}...`);
   bus.emit('status', { connected: false, reconnecting: true, attempt: state.getReconnectAttempts(), ...state.publicConfig() });
 
   const bot = mineflayer.createBot({
@@ -105,6 +114,7 @@ async function connect() {
         bus.emit('status', { msa: { code: data.user_code, uri, expiresAt: Date.now() + (data.expires_in || 900) * 1000 } });
       },
     } : {}),
+    ...(srvTarget ? { connect: require('./srv').connectVia(srvTarget.host, srvTarget.port) } : {}),
     ...(CONFIG.proxy ? { connect: require('./proxy').connectHook(require('./proxy').parse(CONFIG.proxy), CONFIG.host, CONFIG.port, (e) => logger.log('[Proxy] ' + e.message)) } : {}),
     checkTimeoutInterval: 30000,
     physicsEnabled:       true,
@@ -500,6 +510,7 @@ async function connect() {
     } catch {
       readable = String(reason);
     }
+    if (!String(readable).trim() || readable === '[object Object]') { let raw = ''; try { raw = JSON.stringify(reason); } catch {} readable = '(server gave no readable reason' + (raw && raw !== '""' ? ': ' + raw.slice(0, 200) : '') + ') - it closed the connection during login/join'; }
     logger.log(`[!] Kicked: ${readable}`);
     bus.emit('event', { name: 'kick', text: 'Kicked: ' + readable.slice(0, 300) });
     const lower = readable.toLowerCase();

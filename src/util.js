@@ -33,6 +33,7 @@ function extractText(obj) {
   if (typeof obj === 'object' && obj !== null) {
     const parts = [];
     if (obj.text)  parts.push(extractText(obj.text));
+    if (obj.translate) { const w = obj.with ? ' ' + (Array.isArray(obj.with?.value ?? obj.with) ? (obj.with?.value ?? obj.with) : [obj.with]).map(extractText).filter(Boolean).join(' ') : ''; parts.push(extractText(obj.translate) + w); }
     if (obj.extra) parts.push(extractText(obj.extra));
     return parts.join('');
   }
