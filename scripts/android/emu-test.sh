@@ -45,7 +45,7 @@ tap_text() { # tap the center of the UI node whose text is "$1"
   python3 - "$1" <<'PYTAP'
 import re,sys
 x=open('/tmp/ui.xml').read()
-for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+for m in re.finditer(r'(?:text|content-desc)="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
     if m.group(1).strip().lower().startswith(sys.argv[1].lower()):
         x1,y1,x2,y2=map(int,m.groups()[1:]);print(f"{(x1+x2)//2} {(y1+y2)//2}");sys.exit(0)
 sys.exit(1)
@@ -54,7 +54,8 @@ PYTAP
 # Real-device look of the redesigned UI with 5 live bots: Home list (05 above), open a bot card, Inventory, Settings. Non-fatal: screenshots only.
 sleep 1
 adb exec-out screencap -p > $OUT/06-home.png || true
-XY=$(tap_text "emu1") && adb shell input tap $XY || echo "emu1 card not found"; sleep 3
+XY=$(tap_text "emu1") && adb shell input tap $XY || { echo "emu1 card not found, tapping by position"; W=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); adb shell input tap $(( ${W%x*} * 35 / 100 )) $(( ${W#*x} * 31 / 100 )); }; sleep 3
+cp /tmp/ui.xml $OUT/ui-home.xml 2>/dev/null || true
 adb exec-out screencap -p > $OUT/07-bot-console.png || true
 XY=$(tap_text "Inventory") && adb shell input tap $XY || echo "Inventory tab not found"; sleep 4
 adb exec-out screencap -p > $OUT/08-inventory.png || true
@@ -84,7 +85,7 @@ tap_text() { # tap the center of the UI node whose text is "$1"
   python3 - "$1" <<'PYTAP'
 import re,sys
 x=open('/tmp/ui.xml').read()
-for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+for m in re.finditer(r'(?:text|content-desc)="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
     if m.group(1).strip().lower()==sys.argv[1].lower():
         x1,y1,x2,y2=map(int,m.groups()[1:]);print(f"{(x1+x2)//2} {(y1+y2)//2}");sys.exit(0)
 sys.exit(1)
