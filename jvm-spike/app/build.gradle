@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+def vcode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+android {
+    namespace 'gg.afk.jvm.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'gg.afk.jvm'
+        minSdk 26
+        targetSdk 34
+        versionCode vcode
+        versionName "0.1.${vcode}"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+    packaging { resources { excludes += ['META-INF/*.kotlin_module', 'META-INF/INDEX.LIST', 'META-INF/io.netty.versions.properties', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/proguard/**', 'META-INF/native-image/**', 'META-INF/versions/**', 'module-info.class'] } }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+dependencies {
+    implementation project(':engine')
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+}

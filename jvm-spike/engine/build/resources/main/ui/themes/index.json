@@ -1,0 +1,46 @@
+[
+ {
+  "id": "field-radio",
+  "name": "V1 Field Radio"
+ },
+ {
+  "id": "blueprint",
+  "name": "V2 Blueprint"
+ },
+ {
+  "id": "newsprint",
+  "name": "V3 Newsprint"
+ },
+ {
+  "id": "mono-terminal",
+  "name": "V4 Mono Terminal"
+ },
+ {
+  "id": "swiss-grid",
+  "name": "V5 Swiss Grid"
+ },
+ {
+  "id": "pixel-craft",
+  "name": "V6 Pixel Craft"
+ },
+ {
+  "id": "soft-paper",
+  "name": "V7 Soft Paper"
+ },
+ {
+  "id": "deep-slate",
+  "name": "V8 Deep Slate Pro"
+ },
+ {
+  "id": "racing-dash",
+  "name": "V9 Racing Dash"
+ },
+ {
+  "id": "studio-hardware",
+  "name": "V10 Studio Hardware"
+ },
+ {
+  "id": "oled-black",
+  "name": "OLED black"
+ }
+]

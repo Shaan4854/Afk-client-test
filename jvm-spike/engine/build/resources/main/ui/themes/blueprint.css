@@ -1,0 +1,2 @@
+/* V2 Blueprint: variables only (colors approximated from the Stitch design; fonts use installed system stacks). */
+:root{--bg:#f8fbff;--panel:#ffffff;--panel2:#eaf1fb;--ctl2:#dbe7f7;--line:#c4d5ee;--line2:#9fb8de;--line3:#678abe;--logbg:#f3f7fd;--txt:#082e69;--dim:#4a6a9c;--accent:#0b4294;--accent2:#082e69;--ok:#0a7a3a;--warn:#a15c00;--err:#b91c1c;--chat:#0b6a8a;--auth:#0b4294;--mc:#4a5a9c;--link:#0b4294;--font:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}

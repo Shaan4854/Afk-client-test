@@ -1,0 +1,29 @@
+plugins { id 'java-library'; id 'application' }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+application { mainClass = 'gg.afk.jvm.Main' }
+// MCProtocolLib 1.21.4 is only published as a moving -SNAPSHOT, so the exact jar is vendored
+// (libs/mcprotocollib-1.21.4.jar = 1.21.4-20250612.174129-27) and its dependencies are listed by hand.
+// netty-all (all natives, io_uring, http, dns...) is replaced by the few modules the client uses.
+def nettyV = '4.1.103.Final'
+dependencies {
+    api files('../libs/mcprotocollib-1.21.4.jar')
+    api 'org.cloudburstmc:nbt:3.0.0.Final'
+    api 'com.google.code.gson:gson:2.11.0'
+    api 'org.slf4j:slf4j-api:2.0.9'
+    api 'net.kyori:adventure-text-serializer-gson:4.17.0'
+    api 'net.kyori:adventure-text-serializer-json-legacy-impl:4.17.0'
+    api 'org.cloudburstmc.math:api:2.0'
+    api 'org.cloudburstmc.math:immutable:2.0'
+    api 'com.nukkitx.fastutil:fastutil-object-int-maps:8.5.3'
+    api 'com.nukkitx.fastutil:fastutil-int-object-maps:8.5.3'
+    api 'com.nukkitx.fastutil:fastutil-int-int-maps:8.5.3'
+    api 'org.checkerframework:checker-qual:3.42.0'
+    api "io.netty:netty-transport:$nettyV"
+    api "io.netty:netty-handler:$nettyV"
+    api "io.netty:netty-codec:$nettyV"
+    api "io.netty:netty-codec-haproxy:$nettyV"
+    api "io.netty:netty-handler-proxy:$nettyV"
+    api "io.netty:netty-transport-classes-epoll:$nettyV"
+    api "io.netty:netty-transport-classes-kqueue:$nettyV"
+    runtimeOnly 'org.slf4j:slf4j-nop:2.0.9'
+}
