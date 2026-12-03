@@ -23,6 +23,8 @@ import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.Clien
 import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.title.*;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.*;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundAcceptTeleportationPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.level.ServerboundChunkBatchReceivedPacket;
+import org.geysermc.mcprotocollib.protocol.packet.ingame.clientbound.level.ClientboundChunkBatchFinishedPacket;
 import org.geysermc.mcprotocollib.protocol.packet.ingame.serverbound.player.*;
 
 import java.nio.charset.StandardCharsets;
@@ -302,7 +304,11 @@ final class Bot {
         }
     }
 
+    private final Set<String> seenTypes = new HashSet<>();
+
     private void handle(Session s, Packet p) {
+        if (seenTypes.size() < 80 && seenTypes.add(p.getClass().getSimpleName())) log("debug", "first " + p.getClass().getSimpleName());
+        if (p instanceof ClientboundChunkBatchFinishedPacket) s.send(new ServerboundChunkBatchReceivedPacket(20f));
         if (p instanceof ClientboundRegistryDataPacket || p instanceof ClientboundSelectKnownPacks) {
             if (!infoSent) { infoSent = true; clientInfo(s); }
         } else if (p instanceof ClientboundPingPacket ping) {

@@ -43,7 +43,7 @@ public class BotService extends Service {
                     }
                 }, 8765);
                 engine.start();
-                Log.i(TAG, "engine started pid=" + Process.myPid());
+                Log.i(TAG, "engine started pid=" + android.os.Process.myPid());
             } catch (Throwable t) {
                 Log.e(TAG, "engine failed: " + t, t);
             }
