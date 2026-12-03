@@ -33,7 +33,7 @@ h4{margin:10px 0 4px;font-size:12px;color:var(--dim);font-weight:600;text-transf
 #map{width:100%;max-width:420px;aspect-ratio:1;background:#000;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated}
 #ctl{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,38px);gap:3px}
-#invact{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#invact button{height:54px;font-size:14px;flex:1;min-width:96px;max-width:160px}
+#invact{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#invact button{height:54px;font-size:14px;flex:1;min-width:96px;max-width:160px}#invact button.on{background:var(--accent2)}
 #dpad button,#side button,#invact button{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3);border-radius:8px;font-size:15px;padding:0}
 #dpad button:active,#side button:active,.hold{background:var(--accent2)!important}
 #side{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1}
@@ -126,7 +126,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
   <button id="turnl">⟲ Turn</button><button id="turnr">Turn ⟳</button><button id="clickb">Hit</button>
   <div id="follow"><select id="players"><option value="">Follow player...</option></select><button id="followb" class="g">Follow</button></div>
  </div>
- <div id="invact" style="display:none"><button id="alclick">Left click</button><button id="arclick">Right click</button><button id="adrop">Drop held</button></div>
+ <div id="invact" style="display:none"><button data-m="sel">Select</button><button data-m="l">Left click</button><button data-m="r">Right click</button><button data-m="s">Shift-click</button><button id="adrop">Drop held</button></div>
 </div>
 <div id="drawer"><button class="g" id="closedrawer">✕ Close</button>
  <h4>Add bot</h4>
@@ -273,8 +273,10 @@ document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointe
 for(const [id,k] of [['tsprint','sprint'],['tsneak','sneak']])$(id).onclick=()=>{const on=!held.has(k);$(id).classList.toggle('on',on);on?holdOn(k):holdOff(k)};
 const stopMove=()=>{[...held].forEach(holdOff);$('tsprint').classList.remove('on');$('tsneak').classList.remove('on');inv('stopGoto').then(()=>inv('follow',{stop:true})).catch(e=>say(e.message))};
 $('stopbtn').onclick=stopMove;$('mapstop').onclick=stopMove;
-$('alclick').onclick=()=>inv('mouse',{button:'left'}).catch(e=>say(e.message));
-$('arclick').onclick=()=>inv('mouse',{button:'right'}).catch(e=>say(e.message));
+const syncInvMode=m=>{$('cmode').value=m;document.querySelectorAll('#invact [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m))};
+document.querySelectorAll('#invact [data-m]').forEach(b=>b.onclick=()=>syncInvMode(b.dataset.m));
+$('cmode').onchange=()=>syncInvMode($('cmode').value);
+syncInvMode('sel');
 $('adrop').onclick=()=>inv('dropHeld').then(drawInv).catch(e=>say(e.message));
 
 $('turnl').onclick=()=>inv('lookDelta',{dx:-45,dy:0}).catch(e=>say(e.message));$('turnr').onclick=()=>inv('lookDelta',{dx:45,dy:0}).catch(e=>say(e.message));
