@@ -376,6 +376,27 @@ jobs:
           (cd rel && sha256sum afk-rust.apk | awk '{print $1"  afk-rust.apk"}' > afk-rust.apk.sha256)
           gh release view "rust-v$V" >/dev/null 2>&1 || gh release create "rust-v$V" rel/afk-rust.apk rel/afk-rust.apk.sha256 --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "AFK Client (Rust) v0.1.$V" --notes "Signed release APK. Cert SHA-256: $(cat rel/cert-sha256.txt)"
+  battlepie:
+    # One-off repro: join the user's real server and capture the exact
+    # connect/kick reason. Runs only when the commit message says [battlepie].
+    if: contains(github.event.head_commit.message, '[battlepie]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike (azalea 0.11.0+mc1.21.4)
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -20
+      - name: Join play.battlepie.net:25565 as an offline bot for 90s
+        run: |
+          timeout 90 ./rust-spike/target/release/azalea-spike 1 play.battlepie.net:25565 > repro.log 2>&1 || true
+          echo "--- first 40 lines ---"; head -40 repro.log
+          echo "--- last 40 lines ---"; tail -40 repro.log
+      - uses: actions/upload-artifact@v4
+        with: { name: battlepie-repro, path: repro.log }
+
   gui-join:
     runs-on: ubuntu-latest
     timeout-minutes: 20
