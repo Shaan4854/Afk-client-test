@@ -45,9 +45,12 @@ tap_text() { # tap the center of the UI node whose text is "$1"
   python3 - "$1" <<'PYTAP'
 import re,sys
 x=open('/tmp/ui.xml').read()
+best=None
 for m in re.finditer(r'(?:text|content-desc)="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
     if sys.argv[1].lower() in m.group(1).strip().lower() and len(m.group(1))<40:
-        x1,y1,x2,y2=map(int,m.groups()[1:]);print(f"{(x1+x2)//2} {(y1+y2)//2}");sys.exit(0)
+        x1,y1,x2,y2=map(int,m.groups()[1:])
+        if best is None or y1>best[1]: best=((x1+x2)//2,(y1+y2)//2,y1)
+if best: print(best[0],best[1]);sys.exit(0)
 sys.exit(1)
 PYTAP
 }
