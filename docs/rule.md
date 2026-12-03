@@ -25,3 +25,4 @@
 
 ## Standing UI rules
 - The captcha banner always has a close (X) button at its top-right. It closes the banner for that captcha, a new captcha reopens it, and the banner auto-hides after the answer is submitted. The Rust UI must do the same. CI: test/app-captcha.js (screenshot app-captcha-x.png, X in a red box).
+- D-pad placement (10:11 AM 3 Dec, replaces the earlier rule): a large d-pad on the Controls tab, a small d-pad under the map on the Map tab, NO d-pad on Inventory or Console. The Inventory tab has action buttons instead (Select, Left click, Right click, Shift-click, Drop). Node and Rust must match. CI: test/app-layout.js.

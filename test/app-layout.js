@@ -33,10 +33,13 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   const shot = async (name, sels) => { if (!process.env.SHOT_DIR) return; await ev(`${JSON.stringify(sels)}.forEach(s=>{const e=document.querySelector(s);if(e)e.style.outline='4px solid red'})`); fs.writeFileSync(path.join(process.env.SHOT_DIR, name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); await ev(`${JSON.stringify(sels)}.forEach(s=>{const e=document.querySelector(s);if(e)e.style.outline=''})`); };
   const tab = async (t) => { await ev(`document.querySelector('[data-t=${t}]').click()`); await sleep(500); };
   assert(!(await vis('#ctl')), 'fresh load on Console must not show the d-pad bar'); console.log('[PASS] fresh load: no d-pad bar on Console');
-  await tab('inv'); assert(await vis('#ctl'), 'controls bar not visible on Inventory');
-  console.log('[PASS] Inventory tab shows the movement/action controls bar'); await shot('layout-inventory.png', ['#ctl']);
-  await tab('map'); assert(!(await vis('#ctl')) && !(await ev(`!!document.getElementById('mapdpad')`)), 'Map must have no d-pad');
-  console.log('[PASS] Map tab has no d-pad'); await shot('layout-map.png', ['#map']);
+  await tab('inv'); assert(!(await vis('#ctl')) && !(await vis('#mapdpad')), 'Inventory must have no d-pad');
+  assert(await vis('#invact') && (await ev(`document.querySelectorAll('#invact button').length`)) >= 5, 'inventory action buttons missing');
+  await ev(`document.querySelector('#invact [data-m=r]').click()`); assert.equal(await ev(`document.getElementById('cmode').value`), 'r'); assert(await ev(`document.querySelector('#invact [data-m=r]').classList.contains('on')`));
+  console.log('[PASS] Inventory tab: no d-pad, action buttons (select/left/right/shift/drop) set the tap mode'); await shot('layout-inventory.png', ['#invact']);
+  await tab('map'); assert(!(await vis('#ctl')) && await vis('#mapdpad'), 'Map must have the small d-pad');
+  const mw = await ev(`document.querySelector('#mapdpad button').getBoundingClientRect().width`); assert(mw <= 48 && mw >= 32, 'map d-pad not small: ' + mw + ' ' + await ev(`getComputedStyle(document.getElementById('mapdpad')).gridTemplateColumns+' '+getComputedStyle(document.getElementById('mapdpad')).display`));
+  console.log('[PASS] Map tab: small d-pad under the map'); await shot('layout-map.png', ['#mapdpad']);
   await tab('ctl');
   assert.equal(await ev(`document.getElementById('ctl').parentNode.id`), 'ctlhome'); assert(await vis('#dpad') && await vis('#cmd2') && await vis('#follow'));
   const w = await ev(`document.querySelector('#dpad button').getBoundingClientRect().width`); assert(w >= 70, 'controls not enlarged: ' + w);
@@ -50,10 +53,10 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   for (const [vw, vh] of [[390, 844], [360, 640], [320, 568]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 2, mobile: true }); await sleep(400);
     for (const tb of ['console', 'inv', 'map', 'ctl']) { await tab(tb);
-      const want = tb === 'inv'; if (tb === 'ctl') { assert(await vis('#cmd2'), 'Controls chat box hidden by captcha at ' + vw + 'x' + vh); continue; } assert.equal(await vis('#ctl'), want, `d-pad ${want ? 'hidden by captcha' : 'must not show'} on ${tb} at ${vw}x${vh}`);
+      const want = false; if (tb === 'ctl') { assert(await vis('#cmd2'), 'Controls chat box hidden by captcha at ' + vw + 'x' + vh); continue; } if (tb === 'map') assert(await ev(`(()=>{const r=document.getElementById('mapdpad').getBoundingClientRect();return r.width>0&&r.right<=innerWidth+1})()`), 'map d-pad hidden by captcha at ' + vw + 'x' + vh); if (tb === 'inv') assert(await vis('#invact'), 'inventory buttons hidden by captcha at ' + vw + 'x' + vh); assert.equal(await vis('#ctl'), want, `d-pad ${want ? 'hidden by captcha' : 'must not show'} on ${tb} at ${vw}x${vh}`);
       const mh = await ev(`document.querySelector('main').getBoundingClientRect().height`); assert(mh >= 80, `content area squeezed to ${mh}px on ${tb} at ${vw}x${vh}`); }
     await tab('console'); assert(await vis('#cans') && await vis('#csub'), `answer box not reachable at ${vw}x${vh}`);
-    await tab('inv'); await shot(`layout-captcha-${vw}x${vh}.png`, ['#human', '#ctl']);
+    await tab('inv'); await shot(`layout-captcha-${vw}x${vh}.png`, ['#human', '#invact']);
   }
   console.log('[PASS] with the captcha image showing, controls, answer box and content area stay visible at 390x844, 360x640, 320x568');
   chrome.kill(); process.exit(0);

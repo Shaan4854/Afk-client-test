@@ -33,6 +33,7 @@ h4{margin:10px 0 4px;font-size:12px;color:var(--dim);font-weight:600;text-transf
 #map{width:100%;max-width:420px;aspect-ratio:1;background:#000;border:1px solid var(--line);border-radius:6px;image-rendering:pixelated}
 #ctl{background:var(--panel);border-top:1px solid var(--line);padding:6px 8px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 #dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,38px);gap:3px}
+#mapdpad{display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,34px);gap:3px;margin:8px auto 0;width:max-content}#mapdpad button{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3);border-radius:8px;padding:0;font-size:14px;touch-action:none;user-select:none}#mapdpad button:active,#mapdpad .hold{background:var(--accent2)!important}#invact button{flex:1;min-height:40px;font-size:12px;padding:4px}#invact button.on{background:var(--accent2);color:#fff}
 #dpad button,#side button{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3);border-radius:8px;font-size:15px;padding:0}
 #dpad button:active,#side button:active,.hold{background:var(--accent2)!important}
 #side{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1}
@@ -43,7 +44,7 @@ h4{margin:10px 0 4px;font-size:12px;color:var(--dim);font-weight:600;text-transf
 #msg{font-size:12px;color:var(--warn);min-height:16px}
 #drawer{display:none;position:absolute;inset:0;background:var(--bg);z-index:10;overflow:auto;padding:10px}
 #drawer.on{display:block}
-#p-ctl #ctl{flex-direction:column;gap:16px;border:0;background:none;padding:4px}#p-ctl #dpad{grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,64px);gap:6px}#p-ctl #side{width:100%;gap:8px}#p-ctl #side button{height:54px;font-size:14px}#p-ctl #follow select{font-size:14px;height:48px}#mapdpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,52px);gap:5px;margin:10px auto 0;width:max-content}#mapdpad button{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3);border-radius:8px;font-size:18px;padding:0}#mapdpad button.hold{background:var(--accent2)}#human{display:none;margin:4px 8px;padding:8px;border:2px solid var(--warn);border-radius:8px;background:var(--panel)}#human{flex:none;max-height:40vh;overflow:auto}#human img{display:none;width:auto;max-width:100%;max-height:22vh;image-rendering:pixelated;background:#000;border-radius:6px;margin:6px auto 0}#human img.big{max-height:none;width:100%}#msa{flex:none}#ctl{flex:none}header,#tabs{flex:none}#human.on{display:block}#ctl button,#ctl select,#p-ctl button{touch-action:none;-webkit-user-select:none;user-select:none}#human input{border-color:var(--warn)!important}
+#p-ctl #ctl{flex-direction:column;gap:16px;border:0;background:none;padding:4px}#p-ctl #dpad{grid-template-columns:repeat(3,76px);grid-template-rows:repeat(3,64px);gap:6px}#p-ctl #side{width:100%;gap:8px}#p-ctl #side button{height:54px;font-size:14px}#p-ctl #follow select{font-size:14px;height:48px}#human{display:none;margin:4px 8px;padding:8px;border:2px solid var(--warn);border-radius:8px;background:var(--panel)}#human{flex:none;max-height:40vh;overflow:auto}#human img{display:none;width:auto;max-width:100%;max-height:22vh;image-rendering:pixelated;background:#000;border-radius:6px;margin:6px auto 0}#human img.big{max-height:none;width:100%}#msa{flex:none}#ctl{flex:none}header,#tabs{flex:none}#human.on{display:block}#ctl button,#ctl select,#p-ctl button{touch-action:none;-webkit-user-select:none;user-select:none}#human input{border-color:var(--warn)!important}
 #p-set input[type=text],#p-set input:not([type]){width:100%}.tgl{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
 label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 </style><script>try{const t=localStorage.getItem('afk-theme');if(t&&/^[\w-]+$/.test(t)){const l=document.createElement('link');l.rel='stylesheet';l.id='themelink';l.href='/themes/'+t+'.css';document.head.appendChild(l)}}catch(e){}</script>
@@ -61,6 +62,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  </section>
  <section class="pane" id="p-inv">
   <div class="row"><button class="g" id="openchest">Open nearest chest</button><button class="g" id="useitem">Use held item</button><button class="g" id="closewin">Close window</button></div>
+  <div id="invact" class="row"><button class="g" data-m="sel">Select</button><button class="g" data-m="l">Left click</button><button class="g" data-m="r">Right click</button><button class="g" data-m="s">Shift-click</button><button class="g" data-m="d">Drop held</button></div>
   <div class="row"><label style="font-size:12px;color:var(--dim)">Tap does:</label><select id="cmode"><option value="sel">Select (Hold/Drop)</option><option value="l">Left click</option><option value="r">Right click</option><option value="s">Shift-click</option><option value="d">Drop key (Q)</option><option value="n0">Swap hotbar 1</option><option value="n1">Swap hotbar 2</option><option value="n2">Swap hotbar 3</option><option value="n3">Swap hotbar 4</option><option value="n4">Swap hotbar 5</option><option value="n5">Swap hotbar 6</option><option value="n6">Swap hotbar 7</option><option value="n7">Swap hotbar 8</option><option value="n8">Swap hotbar 9</option></select></div><div id="loreinfo" style="font-size:12px;color:var(--dim);min-height:16px;padding:2px 8px"></div><div id="msg"></div>
   <div id="winbox" style="display:none"><h4 id="wintitle">Window</h4><div class="row"><label><input type="checkbox" id="shift"> Shift-click</label><span style="font-size:11px;color:#9aa8bb">long-press = right click</span></div><div id="wingrid" class="grid"></div></div>
   <div id="invbox"><h4>Armor</h4><div id="armor" class="grid" style="grid-template-columns:repeat(5,1fr);max-width:300px"></div>
@@ -74,7 +76,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
   <h4>Move and act</h4>
   <div id="ctlhome"></div>
  </section>
- <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
+ <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
  <section class="pane" id="p-set">
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
@@ -203,7 +205,7 @@ M('m_vil').onclick=()=>inv('openVillager').then(r=>{const d=M('m_trades');d.inne
 {const m=M('m_pad');let last=null,moved=0,lt=null,lf=false;m.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;lf=false;lt=setTimeout(()=>{lf=true;inv('mouse',{button:'right'}).catch(()=>{})},600);m.setPointerCapture(e.pointerId)};m.onpointermove=e=>{if(!last)return;const dx=(e.clientX-last[0])*.4,dy=(e.clientY-last[1])*.4;last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);inv('lookDelta',{dx,dy}).catch(()=>{})};m.onpointerup=()=>{clearTimeout(lt);if(!lf&&moved<2)inv('mouse',{button:'left'}).catch(()=>{});last=null};m.oncontextmenu=e=>e.preventDefault()}
 M('m_schem').onclick=()=>{const a=M('m_sa').value.split(',').map(Number),b=M('m_sb').value.split(',').map(Number);inv('schematic',{x1:a[0],y1:a[1],z1:a[2],x2:b[0],y2:b[1],z2:b[2]}).then(r=>{const bin=atob(r.base64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u]));l.download=r.name;l.click();mmsg('m_drvmsg',`${r.blocks} blocks, ${r.palette} block types${r.unloadedBlocks?`, ${r.unloadedBlocks} not loaded (air)`:''}`)}).catch(e=>mmsg('m_drvmsg',e.message))};
 M('m_tr1').onclick=()=>inv('tracers',{on:true}).then(()=>mmsg('m_drvmsg','tracers on (needs 3D view)')).catch(e=>mmsg('m_drvmsg',e.message));M('m_tr0').onclick=()=>inv('tracers',{on:false}).then(()=>mmsg('m_drvmsg','tracers off')).catch(e=>mmsg('m_drvmsg',e.message));
-function placeCtl(){const c=$('ctl');c.style.display=(tab==='ctl'||tab==='inv')?'':'none';if(tab==='ctl'){$('ctlhome').appendChild(c)}else if(c.parentNode.id==='ctlhome'){$('root').appendChild(c)}}
+function placeCtl(){const c=$('ctl');c.style.display=tab==='ctl'?'':'none';if(tab==='ctl'){$('ctlhome').appendChild(c)}else if(c.parentNode.id==='ctlhome'){$('root').appendChild(c)}}
 $('send2').onclick=()=>{sendCmd($('cmd2').value);$('cmd2').value=''};$('cmd2').onkeydown=e=>{if(e.key==='Enter')$('send2').onclick()};
 // ---- bots + socket
 function connect(){sock=io({auth:{token:tok}});sock.on('connect',()=>{$('live').textContent='live';if(sel)sock.emit('subscribe',sel)});sock.on('disconnect',()=>$('live').textContent='offline');
@@ -279,5 +281,8 @@ function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.
 function loadThemes(){fetch('/themes/index.json').then(r=>r.json()).then(list=>{const cur=localStorage.getItem('afk-theme')||'';const s=$('themesel');s.innerHTML='<option value="">Classic dark (default)</option>'+list.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');s.value=cur}).catch(()=>{$('themesel').innerHTML='<option value="">Classic dark (default)</option>'})}
 $('themesel').onchange=e=>{const id=e.target.value;if(id&&!/^[\w-]+$/.test(id))return;id?localStorage.setItem('afk-theme',id):localStorage.removeItem('afk-theme');applyTheme(id)};
 connect();loadThemes();
+$('mstop').onclick=()=>$('stopbtn').onclick();
+function syncAct(){document.querySelectorAll('#invact [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===$('cmode').value))}
+document.querySelectorAll('#invact [data-m]').forEach(b=>b.onclick=()=>{$('cmode').value=b.dataset.m;syncAct()});$('cmode').addEventListener('change',syncAct);syncAct();
 placeCtl();
 </script></body></html>
