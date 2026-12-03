@@ -1,0 +1,20 @@
+name: Real servers probe (manual)
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-app]
+    paths: ['test/real-servers.js', '.github/workflows/real-servers.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - name: One ping and one offline login per server (owner-requested, no chat, no captcha answers)
+        run: node test/real-servers.js | tee real-servers.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: real-servers-log, path: real-servers.log }
