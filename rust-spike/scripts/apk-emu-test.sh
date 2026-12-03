@@ -98,10 +98,38 @@ for i, name in enumerate(["console", "inventory", "map", "controls", "settings",
     print(f'TAP_{name.upper()}="{int((i + 0.5) * cssw / 6 * sc)} {y}"')
 PY
 . /tmp/tabs.env
+
+# Dismiss the update banner (a native row above the WebView) so the WebView
+# geometry matches the tap math above. uiautomator check first: without the
+# banner these coordinates land on the header, so only tap when it is shown.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "Update v"; then
+  adb shell input tap $((W - 30)) $(python3 -c "print(int(52*${SCALE}))") || true
+  sleep 1
+fi
 shot_tab() { adb shell input tap $1 $2; sleep 3; adb exec-out screencap -p > "apk-out/app-tab-$3.png"; }
 shot_tab $TAP_CONSOLE console || true
 shot_tab $TAP_INVENTORY inventory || true
 shot_tab $TAP_MAP map || true
+
+# Regression guard: the Inventory tab must render real item cells (chromatic
+# slot colors) in its grid area, not an empty page.
+python3 - <<'PY2'
+from PIL import Image
+im = Image.open('apk-out/app-tab-inventory.png').convert('RGB')
+w, h = im.size
+# The test bot's items (cobblestone, Server Compass) live in hotbar slots
+# 36/40, which render in the HOTBAR row (~59-69% down the page). Item cells
+# are hsl-colored (chromatic); buttons and panels are not in this band.
+chrom = 0
+for y in range(int(h*0.59), int(h*0.69)):
+    for x in range(0, w, 2):
+        r, g, b = im.getpixel((x, y))
+        if max(r, g, b) - min(r, g, b) > 30:
+            chrom += 1
+assert chrom >= 50, f'inventory tab shows no item cells ({chrom} chromatic pixels)'
+print(f'inventory cells rendered ({chrom} chromatic pixels)')
+PY2
 
 # Captcha banner (rule.md): shows on every tab, has a dismiss X at its top
 # corner, never hides the controls. Enable the CI-only needs-human flag,

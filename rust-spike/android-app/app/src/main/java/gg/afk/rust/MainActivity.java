@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         updateBar.setPadding(16, 4, 8, 4);
         updateBar.setBackgroundColor(0xFF22304A);
         updateTxt = new TextView(this);
-        updateTxt.setTextColor(0xFFFFCC66);
+        updateTxt.setTextColor(0xFF79C0FF);
         LinearLayout.LayoutParams tw = new LinearLayout.LayoutParams(0, -2, 1f);
         updateBar.addView(updateTxt, tw);
         Button install = new Button(this);
