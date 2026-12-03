@@ -52,7 +52,7 @@ sys.exit(1)
 PYTAP
 }
 # Real-device look of the redesigned UI with 5 live bots: Home list (05 above), open a bot card, Inventory, Settings. Non-fatal: screenshots only.
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 2
+sleep 1
 adb exec-out screencap -p > $OUT/06-home.png || true
 XY=$(tap_text "emu1") && adb shell input tap $XY || echo "emu1 card not found"; sleep 3
 adb exec-out screencap -p > $OUT/07-bot-console.png || true
@@ -103,7 +103,15 @@ echo "| updater | downloaded bytes: $SZ (mock feed, install prompt opened; user 
 # without starting the local engine again (the local bots keep running in their own service).
 if [ -n "${REMOTE_TOKEN:-}" ]; then
   adb shell am force-stop $PKG; sleep 2
-  adb shell run-as $PKG sh -c "sed -i 's#</map>#<string name=\"mode\">remote</string><string name=\"rurl\">http://10.0.2.2:3001</string><string name=\"rtoken\">$REMOTE_TOKEN</string></map>#' shared_prefs/afk.xml" || echo "prefs edit failed"
+  adb shell run-as $PKG cat shared_prefs/afk.xml | tr -d '\r' > /tmp/afk-prefs.xml
+  python3 - "$REMOTE_TOKEN" <<'PYPREF'
+import sys,re
+x=open('/tmp/afk-prefs.xml').read()
+x=re.sub(r'<string name="(mode|rurl|rtoken)">[^<]*</string>','',x)
+x=x.replace('</map>','<string name="mode">remote</string><string name="rurl">http://10.0.2.2:3001</string><string name="rtoken">%s</string></map>'%sys.argv[1])
+open('/tmp/afk-prefs.xml','w').write(x)
+PYPREF
+  adb push /tmp/afk-prefs.xml /data/local/tmp/afk-prefs.xml >/dev/null && adb shell run-as $PKG cp /data/local/tmp/afk-prefs.xml shared_prefs/afk.xml || echo "prefs edit failed"
   adb shell am start -n $PKG/.MainActivity --ez noprompt true >/dev/null; sleep 12
   adb exec-out screencap -p > $OUT/10-remote-mode.png || true
 fi
