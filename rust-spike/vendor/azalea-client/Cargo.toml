@@ -117,6 +117,9 @@ features = ["sync"]
 [dependencies.tracing]
 version = "0.1.41"
 
+[dependencies.md-5]
+version = "0.10.6"
+
 [dependencies.uuid]
 version = "1.11.0"
 

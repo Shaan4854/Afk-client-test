@@ -310,6 +310,7 @@ dependencies = [
  "bevy_tasks",
  "bevy_time",
  "derive_more",
+ "md-5",
  "minecraft_folder_path",
  "parking_lot",
  "regex",

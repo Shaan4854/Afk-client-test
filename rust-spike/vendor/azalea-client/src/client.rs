@@ -135,6 +135,16 @@ pub enum JoinError {
     Disconnect { reason: FormattedText },
 }
 
+/// Vanilla's offline-mode UUID: Java's UUID.nameUUIDFromBytes over
+/// "OfflinePlayer:" + name (MD5 name-based UUID, version 3, IETF variant).
+pub fn offline_mode_uuid(name: &str) -> Uuid {
+    use md5::Digest;
+    let mut b: [u8; 16] = md5::Md5::digest(format!("OfflinePlayer:{name}").as_bytes()).into();
+    b[6] = (b[6] & 0x0f) | 0x30;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    Uuid::from_bytes(b)
+}
+
 pub struct StartClientOpts<'a> {
     pub ecs_lock: Arc<Mutex<World>>,
     pub account: &'a Account,
@@ -370,9 +380,12 @@ impl Client {
         // login
         conn.write(ServerboundHello {
             name: account.username.clone(),
-            // TODO: pretty sure this should generate an offline-mode uuid instead of just
-            // Uuid::default()
-            profile_id: account.uuid.unwrap_or_default(),
+            // Offline accounts must send vanilla's offline UUID
+            // (nameUUIDFromBytes("OfflinePlayer:"+name)); a nil UUID makes some
+            // servers kick with "You are not logged into your Minecraft account".
+            profile_id: account
+                .uuid
+                .unwrap_or_else(|| offline_mode_uuid(&account.username)),
         })
         .await?;
 
