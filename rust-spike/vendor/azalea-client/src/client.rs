@@ -378,6 +378,7 @@ impl Client {
         ));
 
         // login
+        crate::preplay::note(format!("{}: login: hello sent", account.username));
         conn.write(ServerboundHello {
             name: account.username.clone(),
             // Offline accounts must send vanilla's offline UUID
@@ -407,6 +408,10 @@ impl Client {
             match packet {
                 ClientboundLoginPacket::Hello(p) => {
                     debug!("Got encryption request");
+                    crate::preplay::note(format!(
+                        "{}: login: encryption request (online-mode server)",
+                        account.username
+                    ));
                     let e = azalea_crypto::encrypt(&p.public_key, &p.challenge).unwrap();
 
                     if let Some(access_token) = &account.access_token {
@@ -456,6 +461,10 @@ impl Client {
                 }
                 ClientboundLoginPacket::LoginCompression(p) => {
                     debug!("Got compression request {:?}", p.compression_threshold);
+                    crate::preplay::note(format!(
+                        "{}: login: compression set (threshold {})",
+                        account.username, p.compression_threshold
+                    ));
                     conn.set_compression_threshold(p.compression_threshold);
                 }
                 ClientboundLoginPacket::LoginFinished(p) => {
@@ -463,11 +472,21 @@ impl Client {
                         "Got profile {:?}. handshake is finished and we're now switching to the configuration state",
                         p.game_profile
                     );
+                    crate::preplay::note(format!(
+                        "{}: login accepted as {}, entering configuration",
+                        account.username, p.game_profile.name
+                    ));
                     conn.write(ServerboundLoginAcknowledged {}).await?;
                     break (conn.configuration(), p.game_profile);
                 }
                 ClientboundLoginPacket::LoginDisconnect(p) => {
                     debug!("Got disconnect {:?}", p);
+                    let reason = p.reason.to_string();
+                    crate::preplay::note(format!(
+                        "{}: login disconnect: {}",
+                        account.username,
+                        reason.chars().take(200).collect::<String>()
+                    ));
                     return Err(JoinError::Disconnect { reason: p.reason });
                 }
                 ClientboundLoginPacket::CustomQuery(p) => {

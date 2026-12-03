@@ -374,8 +374,16 @@ jobs:
         run: |
           V=$(cat rel/version-code.txt)
           (cd rel && sha256sum afk-rust.apk | awk '{print $1"  afk-rust.apk"}' > afk-rust.apk.sha256)
-          gh release view "rust-v$V" >/dev/null 2>&1 || gh release create "rust-v$V" rel/afk-rust.apk rel/afk-rust.apk.sha256 --repo "${{ github.repository }}" --target "${{ github.sha }}" \
-            --title "AFK Client (Rust) v0.1.$V" --notes "Signed release APK. Cert SHA-256: $(cat rel/cert-sha256.txt)"
+          gh release view "rust-v$V" >/dev/null 2>&1 && exit 0
+          # gh release create intermittently gets HTTP 403 from the integration
+          # token (same YAML/token succeeds on other runs); retry before failing.
+          for i in 1 2 3 4; do
+            gh release create "rust-v$V" rel/afk-rust.apk rel/afk-rust.apk.sha256 --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+              --title "AFK Client (Rust) v0.1.$V" --notes "Signed release APK. Cert SHA-256: $(cat rel/cert-sha256.txt)" && exit 0
+            echo "release create attempt $i failed; retrying in 20s"
+            sleep 20
+          done
+          exit 1
   battlepie:
     # One-off repro: join the user's real server and capture the exact
     # connect/kick reason. Runs only when the commit message says [battlepie].

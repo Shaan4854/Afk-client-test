@@ -100,6 +100,10 @@ pub fn process_packet_events(ecs: &mut World) {
             }
             ClientboundConfigPacket::Disconnect(p) => {
                 warn!("Got disconnect packet {p:?}");
+                crate::preplay::note(format!(
+                    "config: disconnected: {}",
+                    p.reason.to_string().chars().take(200).collect::<String>()
+                ));
                 let mut system_state: SystemState<EventWriter<DisconnectEvent>> =
                     SystemState::new(ecs);
                 let mut disconnect_events = system_state.get_mut(ecs);
@@ -110,6 +114,7 @@ pub fn process_packet_events(ecs: &mut World) {
             }
             ClientboundConfigPacket::FinishConfiguration(p) => {
                 debug!("got FinishConfiguration packet: {p:?}");
+                crate::preplay::note("config: finished, entering play".to_string());
 
                 let mut system_state: SystemState<Query<&mut RawConnection>> =
                     SystemState::new(ecs);

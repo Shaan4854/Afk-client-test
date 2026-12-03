@@ -25,6 +25,7 @@ pub mod movement;
 pub mod packet_handling;
 pub mod ping;
 mod player;
+pub mod preplay;
 pub mod raw_connection;
 pub mod respawn;
 pub mod task_pool;

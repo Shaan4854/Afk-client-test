@@ -289,6 +289,34 @@ fn bots_json() -> serde_json::Value {
 // ---- HTTP plumbing -----------------------------------------------------------
 
 pub async fn serve(port: u16) {
+    // Pre-play (handshake/login/configuration) visibility: azalea notes one
+    // short line per step; attribute it to the bot that is connecting.
+    tokio::spawn(async move {
+        loop {
+            for line in azalea::preplay::drain() {
+                let target = line.split_once(": ").and_then(|(head, _)| {
+                    let cand = cfg_name(head);
+                    if bots().iter().any(|b| b.name == cand) {
+                        Some(cand)
+                    } else {
+                        None
+                    }
+                });
+                let target = target.or_else(|| {
+                    let s = SPAWNING.get_or_init(|| Mutex::new(HashSet::new())).lock().unwrap();
+                    if s.len() == 1 {
+                        s.iter().next().cloned()
+                    } else {
+                        None
+                    }
+                });
+                if let Some(t) = target {
+                    log_push(&t, "system", &line);
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+    });
     let listener = match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
         Ok(l) => l,
         Err(e) => {
