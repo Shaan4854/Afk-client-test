@@ -270,15 +270,12 @@ PYEOF
 apimoved=$(python3 /tmp/apimoved.py && echo true || echo false)
 apiwin=$(grep -q 'Game Menu' apk-out/api-window.json && echo true || echo false)
 apicap=$(grep -q '"needsHuman":"captcha"' apk-out/api-poll-captcha.json && echo true || echo false)
-# Connect-stage console lines: DNS visibility + status-ping probe + joined.
-curl -sf "http://127.0.0.1:8765/api/poll?bot=0&after=0" > apk-out/api-poll-stages.json || true
-stages=$(grep -q 'via literal IP' apk-out/api-poll-stages.json && grep -q 'ping: server answered' apk-out/api-poll-stages.json && grep -q '"msg":"joined"' apk-out/api-poll-stages.json && echo true || echo false)
 newer=$(has "UPDATE-CHECK latest=$((CUR+1000)) current=$CUR newer=true")
 dl=$(grep -E "UPDATE-DOWNLOADED bytes=[0-9]{6,} pkg=gg.afk.rust apkVersionCode=$CUR" apk-out/logcat.txt >/dev/null && echo true || echo false)
 notnewer=$(has "UPDATE-CHECK latest=$CUR current=$CUR newer=false")
 stopped=$(has "stop requested")
 shaok=$(has "UPDATE-SHA256-OK")
 ok=true
-for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok $apibots $apichat $apimoved $apiwin $apicap $stages $editrun $editstop; do [ "$v" = true ] || ok=false; done
-echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"webui_bots_running\":$apibots,\"webui_chat_sent\":$apichat,\"webui_move\":$apimoved,\"webui_window_title\":$apiwin,\"webui_captcha_flag\":$apicap,\"console_connect_stages\":$stages,\"edit_running_refused\":$editrun,\"edit_stopped_works\":$editstop,\"ok\":$ok}" | tee apk-out/result.jsonl
+for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok $apibots $apichat $apimoved $apiwin $apicap $editrun $editstop; do [ "$v" = true ] || ok=false; done
+echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"webui_bots_running\":$apibots,\"webui_chat_sent\":$apichat,\"webui_move\":$apimoved,\"webui_window_title\":$apiwin,\"webui_captcha_flag\":$apicap,\"edit_running_refused\":$editrun,\"edit_stopped_works\":$editstop,\"ok\":$ok}" | tee apk-out/result.jsonl
 [ "$ok" = true ]

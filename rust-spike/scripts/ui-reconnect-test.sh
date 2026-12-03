@@ -17,7 +17,11 @@ curl -s -X POST http://127.0.0.1:8765/api/bots/$ID/stop -H 'Content-Type: applic
 sleep 35
 n=$(grep -c 'Rc joined the game' /tmp/mc/log.txt)
 [ "$n" = 2 ] && stay=true || stay=false
-echo "{\"test\":\"ui-reconnect\",\"joined\":$j1,\"rejoined_after_kick\":$rej,\"stays_stopped_after_stop\":$stay,\"joins\":$n,\"ok\":$([ $j1 = true ] && [ $rej = true ] && [ $stay = true ] && echo true || echo false)}" | tee ui-reconnect.jsonl
+# Connect-stage console lines must be visible on the UI-start path: dns path
+# (literal IP here), the status-ping probe, and joined.
+curl -s "http://127.0.0.1:8765/api/poll?bot=$ID&after=0" > ui-stages.json || true
+stages=$(grep -q 'via literal IP' ui-stages.json && grep -q 'ping: server answered' ui-stages.json && grep -q '"msg":"joined"' ui-stages.json && echo true || echo false)
+echo "{\"test\":\"ui-reconnect\",\"joined\":$j1,\"rejoined_after_kick\":$rej,\"stays_stopped_after_stop\":$stay,\"joins\":$n,\"console_stages\":$stages,\"ok\":$([ $j1 = true ] && [ $rej = true ] && [ $stay = true ] && [ $stages = true ] && echo true || echo false)}" | tee ui-reconnect.jsonl
 grep -E "auto-reconnect|reconnecting" /tmp/rc.log | head -5
 pkill -f azalea-spike || true
 [ "$(jq -r .ok ui-reconnect.jsonl)" = true ]
