@@ -111,6 +111,10 @@ done
 grep -q "captcha answer sent by the human" apk-cap/api-poll.json || { echo "FAIL: no answer-relay console line"; exit 1; }
 grep -q "EmuCap joined the game" "$LOG" || { echo "FAIL: server never saw the join"; exit 1; }
 grep -q "joined: EmuCap" apk-cap/logcat.txt || { echo "FAIL: logcat has no joined alert"; exit 1; }
-grep -Eq "Reconnecting|reconnecting to" apk-cap/api-poll.json && { echo "FAIL: bot reconnect-looped after passing"; exit 1; }
+# Exactly ONE reconnect is the designed Sonar-on-Paper flow: Sonar kicks
+# after a successful verification ("play when you reconnect") and the
+# auto-reconnect then joins the real world and stays. Two or more = a loop.
+NREC=$(jq -r '.logs[]? | .msg' apk-cap/api-poll.json | grep -c "Reconnecting" || true)
+[ "${NREC:-0}" -le 1 ] || { echo "FAIL: bot reconnect-looped after passing ($NREC reconnects)"; exit 1; }
 grep -q '"state":"running"' apk-cap/api-bots.json || { echo "FAIL: bot not running at the end"; exit 1; }
 echo "APK-CAPTCHA E2E OK (banner -> known answer -> verified -> stayed joined)"
