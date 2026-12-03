@@ -26,7 +26,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   let id = 0; const send = (m, p) => new Promise((r) => { const i = ++id; const h = (e) => { const d = JSON.parse(e); if (d.id === i) { ws.off('message', h); r(d.result); } }; ws.on('message', h); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
   const ev = async (x) => (await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true })).result.value;
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await send('Page.navigate', { url: `${base}/app.html?z=${Date.now()}#t=${ADMIN_TOKEN}` }); await until(() => ev(`document.getElementById('live').textContent==='live'&&document.getElementById('botsel').value!==''`));
+  await send('Page.navigate', { url: `${base}/app.html?z=${Date.now()}#t=${ADMIN_TOKEN}&open=1` }); await until(() => ev(`document.getElementById('live').textContent==='live'&&document.getElementById('botsel').value!==''`));
   assert.equal(await ev(`document.getElementById('human').classList.contains('on')`), false, 'banner visible before any captcha');
   console.log('[PASS] no captcha banner while nothing is asked');
   ses.status = { needsHuman: 'captcha', captcha: { png: png(W, W, rgb).toString('base64') } };

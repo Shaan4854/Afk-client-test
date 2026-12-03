@@ -27,7 +27,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   let id = 0; const send = (m, p) => new Promise((r) => { const i = ++id; const h = (e) => { const d = JSON.parse(e); if (d.id === i) { ws.off('message', h); r(d.result); } }; ws.on('message', h); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
   const ev = async (x) => (await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true })).result.value;
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await send('Page.navigate', { url: `${base}/app.html?z=${Date.now()}#t=${ADMIN_TOKEN}` });
+  await send('Page.navigate', { url: `${base}/app.html?z=${Date.now()}#t=${ADMIN_TOKEN}&open=1` });
   await until(() => ev(`document.getElementById('live').textContent==='live'&&document.getElementById('botsel').value!==''`));
   const vis = (sel) => ev(`(()=>{const e=document.querySelector('${sel}');if(!e)return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom<=innerHeight+1})()`);
   const shot = async (name, sels) => { if (!process.env.SHOT_DIR) return; await ev(`${JSON.stringify(sels)}.forEach(s=>{const e=document.querySelector(s);if(e)e.style.outline='4px solid red'})`); fs.writeFileSync(path.join(process.env.SHOT_DIR, name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); await ev(`${JSON.stringify(sels)}.forEach(s=>{const e=document.querySelector(s);if(e)e.style.outline=''})`); };
@@ -35,7 +35,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   assert(!(await vis('#ctl')), 'fresh load on Console must not show the d-pad bar'); console.log('[PASS] fresh load: no d-pad bar on Console');
   await tab('inv'); assert(!(await vis('#ctl')) && !(await vis('#mapdpad')), 'Inventory must have no d-pad');
   assert(await vis('#invact') && (await ev(`document.querySelectorAll('#invact button').length`)) >= 5, 'inventory action buttons missing');
-  assert(await ev(`(()=>{const r=document.getElementById('invact').getBoundingClientRect();return r.bottom>=innerHeight-12&&r.top>innerHeight/2})()`), 'inventory buttons are not in the bottom bar');
+  assert(await ev(`(()=>{const r=document.getElementById('invact').getBoundingClientRect();return r.bottom>=innerHeight-90&&r.top>innerHeight/2})()`), 'inventory buttons are not in the bottom bar');
   await ev(`document.querySelector('#invact [data-m=r]').click()`); assert.equal(await ev(`document.getElementById('cmode').value`), 'r'); assert(await ev(`document.querySelector('#invact [data-m=r]').classList.contains('on')`));
   console.log('[PASS] Inventory tab: no d-pad, action buttons in the bottom bar (select/left/right/shift/drop) set the tap mode'); await shot('layout-inventory.png', ['#invact']);
   await tab('map'); assert(!(await vis('#ctl')) && await vis('#mapdpad'), 'Map must have the small d-pad');

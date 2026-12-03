@@ -48,9 +48,55 @@ h4{margin:10px 0 4px;font-size:12px;color:var(--dim);font-weight:600;text-transf
 #p-set input[type=text],#p-set input:not([type]){width:100%}.tgl{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
 label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 </style><script>try{const t=localStorage.getItem('afk-theme');if(t&&/^[\w-]+$/.test(t)){const l=document.createElement('link');l.rel='stylesheet';l.id='themelink';l.href='/themes/'+t+'.css';document.head.appendChild(l)}}catch(e){}</script>
+<style id="ui2">
+/* Clean mobile-first layer: home = list of bot cards, bot screen = slim top bar + bottom navigation (layout ideas only, own styling). */
+:root{--r:14px}
+#root{position:relative}
+header{order:0;padding:10px 10px;gap:8px;background:var(--bg);border-bottom:1px solid var(--line)}
+header button,header select{border-radius:12px;padding:10px 12px;font-size:14px;min-height:42px}
+#back{font-size:20px;padding:6px 12px}
+#botsel{font-weight:600;border-color:transparent;background:transparent}
+#startstop{background:var(--accent2);color:#fff;border-color:transparent;font-weight:600;min-width:72px}
+#msa,#human{order:1}
+main{order:2;padding:10px}
+#invact{order:3}#ctl{order:4}
+#tabs{order:10;border-top:1px solid var(--line);border-bottom:0;background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{padding:14px 0 12px;font-size:13px;border-bottom:0;border-top:3px solid transparent;font-weight:500}
+#tabs button.on{border-top-color:var(--accent);color:var(--txt);font-weight:700}
+#log{background:transparent;border:0;padding:2px 4px;font:14px/1.45 var(--font)}
+#log div{margin:3px 0;word-break:break-word}
+.row input.grow,#cmd,#cmd2{border-radius:22px;padding:12px 16px}
+#send,#send2{border-radius:22px;padding:12px 18px}
+button.b,button.g{border-radius:12px}
+.slot{border-radius:10px}
+/* home */
+#home{display:none;position:absolute;inset:0;z-index:20;background:var(--bg);flex-direction:column}
+body.home #home{display:flex}
+#home .top{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+#home .top b{font-size:20px;flex:1}
+#home .top span{font-size:12px;color:var(--ok)}
+#hlist{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;gap:12px;align-items:center}
+.card .dot{width:12px;height:12px;border-radius:50%;background:var(--dim);flex:none}
+.card .dot.on{background:var(--ok)}.card .dot.wait{background:var(--warn)}.card .dot.hum{background:var(--err)}
+.card .mid{flex:1;min-width:0}
+.card .nm{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sub{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .st{font-size:13px;margin-top:4px}
+.card button{min-width:76px;min-height:44px;border-radius:12px;border:0;font-weight:700;font-size:14px;background:var(--accent2);color:#fff}
+.card button.stop{background:var(--ctl2);color:var(--txt);border:1px solid var(--line3)}
+#hempty{margin:auto;text-align:center;color:var(--dim);padding:24px;line-height:1.5}
+#fab{position:absolute;right:18px;bottom:22px;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent2);color:#fff;font-size:30px;box-shadow:0 4px 14px #0008}
+#back{order:0}#botsel{order:1;flex:1}#startstop{order:2}#menu{order:3;font-size:20px;padding:6px 12px}#live{display:none}
+#tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
+#tabs button::before{font-size:18px;content:"•"}
+#tabs [data-t=console]::before{content:"💬"}#tabs [data-t=inv]::before{content:"🎒"}#tabs [data-t=map]::before{content:"🗺️"}#tabs [data-t=ctl]::before{content:"🎮"}#tabs [data-t=set]::before{content:"⚙️"}#tabs [data-t=more]::before{content:"⋯"}
+#log div.chat{color:var(--txt)}
+</style>
 </head><body>
 <div id="root">
-<header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
+<div id="home"><div class="top"><b>AFK Client</b><span id="hlive"></span><button class="g" id="hmenu" aria-label="More">⋮</button></div><div id="hlist"></div><button id="fab" aria-label="Add bot">+</button></div>
+<header><button id="back" aria-label="Back to bots">←</button><button id="menu" aria-label="Bot menu">⋮</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
 <div id="msa" style="display:none;margin:6px 8px;padding:8px;border:2px solid var(--accent);border-radius:8px;background:var(--panel);font-size:13px"></div>
 <div id="human"><div class="row" style="justify-content:space-between;align-items:center"><b style="color:var(--warn)">Needs a human: captcha</b><button class="g" id="cx" aria-label="Close captcha" title="Close" style="min-width:44px;min-height:40px;font-size:20px;line-height:1">&#10005;</button></div><div style="font-size:12px;color:var(--dim)">The server wants a map captcha. Read the image and type the answer. The bot never solves it itself. Own servers only.</div><img id="cimg" alt="captcha map" title="tap to enlarge"><div class="row" style="margin-top:6px"><input id="cans" class="grow" maxlength="16" placeholder="Answer" autocomplete="off" autocapitalize="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="b" id="csub">Submit</button></div><div id="cmsg" style="font-size:12px;color:var(--warn)"></div></div>
 <div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="ctl">Controls</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
@@ -295,4 +341,24 @@ $('mstop').onclick=()=>$('stopbtn').onclick();
 function syncAct(){document.querySelectorAll('#invact [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===$('cmode').value))}
 document.querySelectorAll('#invact [data-m]').forEach(b=>b.onclick=()=>{$('cmode').value=b.dataset.m;syncAct()});$('cmode').addEventListener('change',syncAct);syncAct();
 placeCtl();
+
+// ---- home screen (bot cards) and navigation
+const deep=/(?:[#&])(tab|open)=/.test(location.hash);
+if(!deep)document.body.classList.add('home');
+function cardState(b){const x=b.status||{};if(b.state==='stopped')return['','Stopped'];if(x.needsHuman==='captcha')return['hum','Needs you: captcha'];if(x.msa)return['hum','Needs you: Microsoft sign-in'];if(x.connected)return['on',x.limbo?'In login lobby':'Connected'+(x.username?' as '+x.username:'')];if(x.reconnecting)return['wait','Reconnecting...'];return['wait','Starting...']}
+function homeRender(){const L=$('hlist');if(!L)return;L.innerHTML='';$('hlive').textContent=$('live').textContent;
+ if(!bots.length){const e=document.createElement('div');e.id='hempty';e.textContent='No bots yet. Tap + to add your first server.';L.appendChild(e);return}
+ bots.forEach(b=>{const [k,t]=cardState(b);const c=document.createElement('div');c.className='card';c.dataset.id=b.id;
+  const d=document.createElement('span');d.className='dot '+k;const m=document.createElement('div');m.className='mid';
+  const n=document.createElement('div');n.className='nm';n.textContent=b.name||b.username;const s=document.createElement('div');s.className='sub';s.textContent=b.host+(b.port&&b.port!==25565?':'+b.port:'')+' · '+(b.username||'')+' · MC '+(b.version||'');
+  const st=document.createElement('div');st.className='st';st.textContent=t;m.append(n,s,st);
+  const btn=document.createElement('button');const run=b.state!=='stopped';btn.textContent=run?'Stop':'Start';if(run)btn.className='stop';
+  btn.onclick=ev=>{ev.stopPropagation();api('POST','/bots/'+b.id+'/'+(run?'stop':'start')).catch(e=>say(e.message))};
+  c.onclick=()=>openBot(b.id);c.append(d,m,btn);L.appendChild(c)})}
+function openBot(id){sel=Number(id);if(sock)sock.emit('subscribe',sel);$('log').innerHTML='';drawBots();document.body.classList.remove('home')}
+$('back').onclick=()=>{document.body.classList.add('home');homeRender()};
+$('fab').onclick=()=>{setEdit(null);$('drawer').classList.add('on')};
+$('hmenu').onclick=()=>{setEdit(null);$('drawer').classList.add('on')};
+const _db=drawBots;drawBots=function(){_db();homeRender()};
+setInterval(()=>{if(document.body.classList.contains('home'))homeRender()},4000);
 </script></body></html>
