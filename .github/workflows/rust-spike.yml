@@ -395,6 +395,10 @@ jobs:
             h=$(echo "$hp" | cut -d: -f1)
             echo "=== $hp ==="
             timeout 90 ./rust-spike/target/release/azalea-spike 1 "$hp" > "repro-$h.log" 2>&1 || true
+            if [ "$h" = play.blockfun.gg ]; then
+              BOT_PREFIX=Qzxwv timeout 60 ./rust-spike/target/release/azalea-spike 1 "$hp" > "repro-$h-uniquename.log" 2>&1 || true
+              BOT_PREFIX=shaan65 timeout 60 ./rust-spike/target/release/azalea-spike 1 "$hp" > "repro-$h-shaan65.log" 2>&1 || true
+            fi
             head -30 "repro-$h.log"; echo "..."; tail -20 "repro-$h.log"
           done
       - uses: actions/upload-artifact@v4
