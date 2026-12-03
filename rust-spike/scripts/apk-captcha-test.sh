@@ -96,7 +96,8 @@ jq -r '.logs[]? | .msg' apk-cap/api-poll.json | tail -30
 echo "=== server log (join + verification) ==="
 grep -iE "EmuCap|verified|captcha" "$LOG" | tail -10 || true
 
-curl -s -X POST http://127.0.0.1:8765/api/bots/$ID/stop -H 'Content-Type: application/json' -d '{}' > /dev/null || true
+curl -s -X POST http://127.0.0.1:8765/api/bots/$ID/stop -H 'Content-Type: application/json' -d '{}' > apk-cap/api-stop-resp.json || true
+echo "stop response: $(cat apk-cap/api-stop-resp.json 2>/dev/null)"
 STOPOK=0
 t0=$(date +%s)
 while [ $(( $(date +%s) - t0 )) -lt 20 ]; do
@@ -104,7 +105,10 @@ while [ $(( $(date +%s) - t0 )) -lt 20 ]; do
   grep -q '"state":"stopped"' apk-cap/api-bots-stop.json && { STOPOK=1; break; }
   sleep 2
 done
-[ $STOPOK -eq 1 ] || { echo "FAIL: state never flipped back to stopped after Stop"; exit 1; }
+if [ $STOPOK -ne 1 ]; then
+  adb logcat -d -s AFKRUST:I > apk-cap/logcat-stop.txt || true
+  echo "FAIL: state never flipped back to stopped after Stop"; exit 1
+fi
 
 # Assertions.
 [ $PASS -eq 1 ] || { echo "FAIL: bot never passed the captcha"; exit 1; }

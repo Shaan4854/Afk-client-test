@@ -264,10 +264,14 @@ fn bot_json(id: usize, c: &BotCfg) -> serde_json::Value {
         serde_json::Value::Null
     };
     let (hp, food, x, y, z) = match &client {
-        Some(b) => {
+        // azalea panics when health/position components are read on a client
+        // whose connection just died (stop_bot drops it before the disconnect
+        // event lands). A dead read must not kill the whole /api/bots reply.
+        Some(b) => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let p = b.position();
             (b.health(), b.hunger().food, p.x, p.y, p.z)
-        }
+        }))
+        .unwrap_or((0.0, 0, 0.0, 0.0, 0.0)),
         None => (0.0, 0, 0.0, 0.0, 0.0),
     };
     let macros: Vec<serde_json::Value> = crate::tmacros()
@@ -903,6 +907,14 @@ async fn stop_bot(id: usize) -> (String, String, Vec<u8>) {
     if let Some(bot) = live_bot(&c.name) {
         crate::mark_stopped(&c.name);
         bot.disconnect();
+        // Drop the registry entry now: azalea does not always emit a
+        // Disconnect event for a local disconnect(), and the dead client
+        // panics on every status read, which took /api/bots down with it.
+        if let Some(m) = crate::CTRL_BOTS.get() {
+            let mut reg = m.lock().unwrap();
+            reg.remove(&c.name);
+            reg.remove(&profile_name(&c.name));
+        }
         log_push(&c.name, "system", "stopped from the UI");
         ok(serde_json::json!({"ok": true}))
     } else {
