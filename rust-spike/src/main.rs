@@ -1722,10 +1722,15 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
         Event::Init => {
             // Client created: tcp + handshake + login accepted by the server,
             // the world just has not loaded yet.
-            webui::log_push(&bot.profile.name, "system", "connected: server accepted login, entering world...");
+            webui::log_push(&bot.profile.name, "system", "[*] Login accepted by the server, entering world...");
         }
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
+            webui::log_push(
+                &bot.profile.name,
+                "system",
+                &format!("[*] Spawned as {} · MC 1.21.4", bot.profile.name),
+            );
             webui::log_push(&bot.profile.name, "system", "joined");
             JOINED_AT
                 .get_or_init(|| Mutex::new(HashMap::new()))
@@ -1781,7 +1786,10 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
         Event::Chat(m) => {
             let text = m.message().to_string();
             chat_history_log(&bot.profile.name, &text);
-            webui::log_push(&bot.profile.name, "chat", &text);
+            // Push the ANSI-rendered component so the console can show the
+            // server's own colors (the app converts the escape codes to
+            // spans); plain `text` stays for captcha matching and history.
+            webui::log_push(&bot.profile.name, "chat", &m.message().to_ansi());
             let _ = chat_tx().send((bot.profile.name.clone(), text.clone()));
             {
                 // Captcha / verification challenge: flag the bot for the web
@@ -1816,6 +1824,21 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
             }
         }
         Event::Packet(pkt) => {
+            // Surface the server's title/subtitle/action-bar messages in the
+            // console too, like the Node client does (Sonar & friends talk
+            // through the action bar).
+            match &*pkt {
+                azalea::protocol::packets::game::ClientboundGamePacket::SetActionBarText(p) => {
+                    webui::log_push(&bot.profile.name, "chat", &p.text.to_ansi());
+                }
+                azalea::protocol::packets::game::ClientboundGamePacket::SetTitleText(p) => {
+                    webui::log_push(&bot.profile.name, "chat", &format!("[Title] {}", p.text.to_ansi()));
+                }
+                azalea::protocol::packets::game::ClientboundGamePacket::SetSubtitleText(p) => {
+                    webui::log_push(&bot.profile.name, "chat", &format!("[Subtitle] {}", p.text.to_ansi()));
+                }
+                _ => {}
+            }
             if let azalea::protocol::packets::game::ClientboundGamePacket::OpenScreen(p) = &*pkt {
                 WIN_TITLE
                     .get_or_init(|| Mutex::new(HashMap::new()))
@@ -1910,7 +1933,18 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
         }
         Event::Disconnect(reason) => {
             eprintln!("{} disconnected: {:?}", bot.profile.name, reason);
-            webui::log_push(&bot.profile.name, "error", &format!("disconnected: {reason:?}"));
+            match &reason {
+                Some(r) => webui::log_push(
+                    &bot.profile.name,
+                    "error",
+                    &format!("[!] Kicked: {}", r.to_string()),
+                ),
+                None => webui::log_push(
+                    &bot.profile.name,
+                    "error",
+                    "[!] Disconnected: connection lost",
+                ),
+            }
             // Drop the dead client: azalea panics ("no inventory", missing
             // components) when inventory/health APIs run on a disconnected
             // client, and the web UI must get "bot is not running" instead.

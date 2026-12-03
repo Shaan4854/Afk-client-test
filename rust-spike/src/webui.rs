@@ -615,7 +615,11 @@ async fn spawn_bot(name: &str) {
     let host = c.host.clone();
     let username = if c.username.is_empty() { c.name.clone() } else { c.username.clone() };
     let auth = c.auth.clone();
-    log_push(&c.name, "system", &format!("connecting to {host} as {username}"));
+    log_push(
+        &c.name,
+        "system",
+        &format!("[*] Connecting to {host} as '{username}' ({auth}) · MC 1.21.4..."),
+    );
     let err_name = c.name.clone();
     // start_with_opts' future is not Send (bevy App), so it gets its own
     // thread with a current-thread runtime instead of tokio::spawn.
@@ -659,12 +663,20 @@ async fn spawn_bot(name: &str) {
                     break;
                 }
                 let wait = (5u64 << attempt.min(4)).min(60);
-                log_push(&err_name, "system", &format!("auto-reconnect in {wait}s (try {attempt}/20); press Stop to cancel"));
+                log_push(
+                    &err_name,
+                    "system",
+                    &format!("[!] Reconnecting in {wait}s... (attempt #{attempt}/20, press Stop to cancel)"),
+                );
                 tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
                 if crate::is_stopped(&err_name) {
                     break;
                 }
-                log_push(&err_name, "system", &format!("reconnecting to {host} as {username}"));
+                log_push(
+                    &err_name,
+                    "system",
+                    &format!("[*] Connecting to {host} as '{username}' ({auth}) · MC 1.21.4..."),
+                );
             }
         });
         SPAWNING
