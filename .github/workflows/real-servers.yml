@@ -11,10 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm ci
       - name: One ping and one offline login per server (owner-requested, no chat, no captcha answers)
-        run: node test/real-servers.js | tee real-servers.log
+        run: |
+          set -o pipefail
+          node test/real-servers.js | tee real-servers.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: real-servers-log, path: real-servers.log }
