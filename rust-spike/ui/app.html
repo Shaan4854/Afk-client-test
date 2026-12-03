@@ -228,6 +228,7 @@ function addLog(l){const d=document.createElement('div');d.className=l.type||'';
 const sendCmd=line=>{if(sel==null||!line.trim())return;api('POST',`/bots/${sel}/command`,{line}).catch(e=>addLog({type:'error',msg:e.message}))};
 $('send').onclick=()=>{sendCmd($('cmd').value);$('cmd').value=''};$('cmd').onkeydown=e=>{if(e.key==='Enter')$('send').onclick()};
 $('nettest').onclick=async()=>{if(sel==null)return;try{await api('POST','/bots/'+sel+'/nettest',{})}catch(e){console.log('nettest',e)}};
+$('n_auth').onchange=()=>{const m=$('n_auth').value==='microsoft';$('n_user').placeholder=m?'Microsoft account email':'';$('n_user').previousElementSibling.textContent=m?'Microsoft email':'Username'};
 function loadMacros(){const d=$('macros');d.innerHTML='';const b=bots.find(x=>x.id==sel);(b&&b.macros||[]).forEach(m=>{const x=document.createElement('button');x.className='g';x.textContent='▶ '+m.name;x.onclick=()=>inv('macroRun',{name:m.name}).catch(e=>addLog({type:'error',msg:e.message}));d.appendChild(x)})}
 setInterval(()=>{if(tab==='console')loadMacros()},3000);
 // ---- inventory

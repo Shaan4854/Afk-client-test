@@ -422,6 +422,22 @@ jobs:
         if: always()
         with: { name: ui-reconnect-out, path: "ui-reconnect.jsonl\n/tmp/rc.log\n/tmp/mc/log.txt" }
 
+  ui-msa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -5
+      - name: UI Microsoft-login bot shows device code, Stop cancels
+        run: set -o pipefail; bash rust-spike/scripts/ui-msa-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-msa-out, path: "ui-msa.jsonl\n/tmp/uimsa.log\n/tmp/uimsa-poll.json" }
+
   gui-join:
     runs-on: ubuntu-latest
     timeout-minutes: 20

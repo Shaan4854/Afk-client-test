@@ -48,6 +48,52 @@ pub struct BotCfg {
     pub settings: serde_json::Value,
     #[serde(default)]
     pub toggles: HashMap<String, bool>,
+    /// "offline" (default) or "microsoft". With "microsoft" the username
+    /// field is the Microsoft account email (the auth cache key).
+    #[serde(default)]
+    pub auth: String,
+}
+
+/// Microsoft-signed-in bots connect under their real gamertag, which differs
+/// from the bot's config name (the email). These maps translate between the
+/// two so the console, reconnect entries and the controls registry still
+/// match the right bot.
+static NAME_FWD: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new(); // profile -> cfg
+static NAME_REV: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new(); // cfg -> profile
+
+pub fn set_profile_name(cfg: &str, profile: &str) {
+    NAME_FWD
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .insert(profile.to_string(), cfg.to_string());
+    NAME_REV
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .insert(cfg.to_string(), profile.to_string());
+}
+
+/// Map a profile name (gamertag) back to the bot's config name; identity for
+/// offline bots.
+pub fn cfg_name(name: &str) -> String {
+    NAME_FWD
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .get(name)
+        .cloned()
+        .unwrap_or_else(|| name.to_string())
+}
+
+fn profile_name(name: &str) -> String {
+    NAME_REV
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .get(name)
+        .cloned()
+        .unwrap_or_else(|| name.to_string())
 }
 
 static BOTS: OnceLock<Mutex<Vec<BotCfg>>> = OnceLock::new();
@@ -68,10 +114,11 @@ static LOGS: OnceLock<Mutex<VecDeque<LogLine>>> = OnceLock::new();
 static LOG_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub fn log_push(bot: &str, kind: &str, msg: &str) {
+    let bot = cfg_name(bot);
     let seq = LOG_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     let line = LogLine {
         seq,
-        bot: bot.to_string(),
+        bot,
         kind: kind.to_string(),
         msg: msg.chars().take(500).collect(),
         time: chrono::Local::now().format("%H:%M:%S").to_string(),
@@ -165,12 +212,13 @@ fn cfg_index(name: &str) -> Option<usize> {
 }
 
 fn live_bot(name: &str) -> Option<Client> {
-    crate::CTRL_BOTS
+    let reg = crate::CTRL_BOTS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
-        .unwrap()
-        .get(name)
+        .unwrap();
+    reg.get(name)
         .cloned()
+        .or_else(|| reg.get(&profile_name(name)).cloned())
 }
 
 pub fn toggle_get(name: &str, key: &str) -> bool {
@@ -218,6 +266,7 @@ fn bot_json(id: usize, c: &BotCfg) -> serde_json::Value {
         "id": id,
         "name": c.name,
         "username": c.username,
+        "auth": c.auth,
         "state": if running { "running" } else { "stopped" },
         "host": c.host,
         "toggles": c.toggles,
@@ -227,6 +276,7 @@ fn bot_json(id: usize, c: &BotCfg) -> serde_json::Value {
             "x": (x * 10.0).round() / 10.0, "y": (y * 10.0).round() / 10.0, "z": (z * 10.0).round() / 10.0,
             "needsHuman": if needs { "captcha" } else { "" },
             "captcha": captcha,
+            "msa": crate::msa::pending(&c.name),
         }
     })
 }
@@ -465,6 +515,13 @@ async fn add_bot(v: serde_json::Value) -> (String, String, Vec<u8>) {
     }
     let host_in = v.get("host").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
     let port = v.get("port").and_then(|x| x.as_u64()).unwrap_or(25565);
+    let auth = match v.get("auth").and_then(|x| x.as_str()) {
+        Some("microsoft") => "microsoft".to_string(),
+        _ => "offline".to_string(),
+    };
+    if auth == "microsoft" && !username.contains('@') {
+        return err("for microsoft login the username field must be the account email");
+    }
     let host = if host_in.is_empty() || host_in == "10.0.2.2" && port == 0 {
         crate::default_host()
     } else {
@@ -476,7 +533,7 @@ async fn add_bot(v: serde_json::Value) -> (String, String, Vec<u8>) {
     }
     {
         let mut b = bots();
-        b.push(BotCfg { name: name.clone(), host, username: username.clone(), ..Default::default() });
+        b.push(BotCfg { name: name.clone(), host, username: username.clone(), auth, ..Default::default() });
     }
     persist();
     spawn_bot(&name).await;
@@ -494,11 +551,12 @@ async fn del_bot(id: usize) -> (String, String, Vec<u8>) {
         b.retain(|x| x.name != c.name);
     }
     persist();
-    crate::CTRL_BOTS
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .unwrap()
-        .remove(&c.name);
+    {
+        let reg = crate::CTRL_BOTS.get_or_init(|| Mutex::new(HashMap::new()));
+        let mut reg = reg.lock().unwrap();
+        reg.remove(&c.name);
+        reg.remove(&profile_name(&c.name));
+    }
     log_push(&c.name, "system", "bot deleted from the UI");
     ok(serde_json::json!({"ok": true}))
 }
@@ -528,6 +586,7 @@ async fn spawn_bot(name: &str) {
     crate::unmark_stopped(&c.name);
     let host = c.host.clone();
     let username = if c.username.is_empty() { c.name.clone() } else { c.username.clone() };
+    let auth = c.auth.clone();
     log_push(&c.name, "system", &format!("connecting to {host} as {username}"));
     let err_name = c.name.clone();
     // start_with_opts' future is not Send (bevy App), so it gets its own
@@ -551,7 +610,7 @@ async fn spawn_bot(name: &str) {
                 // None = the session ended for good (DNS failure, client error).
                 // Some(()) = the bot was disconnected (kick, network drop).
                 let started = std::time::Instant::now();
-                let ended = session(&err_name, &username, &host, &notify).await;
+                let ended = session(&err_name, &username, &host, &auth, &notify).await;
                 let current = RECONNECT
                     .get_or_init(|| Mutex::new(HashMap::new()))
                     .lock()
@@ -591,7 +650,8 @@ async fn spawn_bot(name: &str) {
 /// Disconnect handler hook: wake the bot's UI thread, which reconnects unless
 /// the user stopped the bot. Returns false when the bot is not UI-managed.
 pub fn request_reconnect(name: &str) -> bool {
-    let n = RECONNECT.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap().get(name).cloned();
+    let name = cfg_name(name);
+    let n = RECONNECT.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap().get(&name).cloned();
     match n {
         Some(n) => {
             n.notify_one();
@@ -606,8 +666,23 @@ static RECONNECT: OnceLock<Mutex<HashMap<String, std::sync::Arc<tokio::sync::Not
 /// One connect+play session. Returns true when the session ended in a way
 /// worth retrying (kick, network drop, a stuck connect, a startup error) and
 /// false only when retrying is pointless (bad address).
-async fn session(err_name: &str, username: &str, host: &str, notify: &std::sync::Arc<tokio::sync::Notify>) -> bool {
-    let account = azalea::Account::offline(username);
+async fn session(err_name: &str, username: &str, host: &str, auth: &str, notify: &std::sync::Arc<tokio::sync::Notify>) -> bool {
+    let account = if auth == "microsoft" {
+        log_push(err_name, "system", &format!("msa: signing in with Microsoft account {username}"));
+        match crate::msa::ui_account(err_name, username, notify).await {
+            Ok(a) => {
+                set_profile_name(err_name, &a.username);
+                log_push(err_name, "system", &format!("msa: signed in as {}", a.username));
+                a
+            }
+            Err(e) => {
+                log_push(err_name, "error", &format!("msa: {e}"));
+                return true;
+            }
+        }
+    } else {
+        azalea::Account::offline(username)
+    };
     // DNS with full visibility: which resolver path answered, SRV or A. On
     // networks that hijack DNS (game hostnames answering with a wrong IP, SRV
     // queries dropped) these lines are the whole diagnosis.
@@ -817,9 +892,21 @@ fn patch_bot(id: usize, v: serde_json::Value) -> (String, String, Vec<u8>) {
             }
         }
     }
+    let new_auth = v
+        .get("auth")
+        .and_then(|x| x.as_str())
+        .map(|a| if a == "microsoft" { "microsoft".to_string() } else { "offline".to_string() });
+    if let Some(a) = &new_auth {
+        if *a != c.auth && live_bot(&c.name).is_some() {
+            return err("stop the bot before changing the login type");
+        }
+    }
     {
         let mut b = bots();
         if let Some(cfg) = b.iter_mut().find(|x| x.name == c.name) {
+            if let Some(a) = &new_auth {
+                cfg.auth = a.clone();
+            }
             if let Some(u) = &new_username {
                 if cfg.name == cfg.username || cfg.name.is_empty() {
                     cfg.name = u.clone();
@@ -835,7 +922,7 @@ fn patch_bot(id: usize, v: serde_json::Value) -> (String, String, Vec<u8>) {
             let mut s = cfg.settings.as_object().cloned().unwrap_or_default();
             if let Some(o) = v.as_object() {
                 for (k, val) in o {
-                    if k == "username" || k == "host" || k == "name" {
+                    if k == "username" || k == "host" || k == "name" || k == "auth" {
                         continue;
                     }
                     if k == "macros" {

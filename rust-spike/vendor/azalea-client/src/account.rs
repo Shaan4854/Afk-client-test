@@ -131,6 +131,26 @@ impl Account {
         })
     }
 
+    /// Build an online-mode account from already-fetched Minecraft auth data.
+    /// For callers that ran the device-code flow themselves (the web UI shows
+    /// the code in the app instead of stdout) and already hold the Minecraft
+    /// access token and profile.
+    pub fn from_minecraft_auth(
+        email: &str,
+        minecraft_access_token: String,
+        profile: azalea_auth::ProfileResponse,
+    ) -> Self {
+        Self {
+            username: profile.name,
+            access_token: Some(Arc::new(Mutex::new(minecraft_access_token))),
+            uuid: Some(profile.id),
+            account_opts: AccountOpts::Microsoft {
+                email: email.to_string(),
+            },
+            certs: None,
+        }
+    }
+
     /// This will create an online-mode account through
     /// [`azalea_auth::get_minecraft_token`] so you can have more control over
     /// the authentication process (like doing your own caching or

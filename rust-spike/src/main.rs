@@ -56,6 +56,7 @@ use chrono::{Local, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
+mod msa;
 mod webui;
 
 #[derive(Default, Clone, Component)]
@@ -1719,7 +1720,7 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
                 .get_or_init(|| Mutex::new(HashMap::new()))
                 .lock()
                 .unwrap()
-                .insert(bot.profile.name.clone(), std::time::Instant::now());
+                .insert(webui::cfg_name(&bot.profile.name), std::time::Instant::now());
             // SINGLE_RUN=1: no hello chat, spawn features only on the first Login
             // (a proxy transfer sends a second Login), logins counted on stderr.
             let single = std::env::var("SINGLE_RUN").ok().as_deref() == Some("1");
@@ -1821,7 +1822,7 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
                     .get_or_init(|| Mutex::new(HashMap::new()))
                     .lock()
                     .unwrap()
-                    .get(&bot.profile.name)
+                    .get(&webui::cfg_name(&bot.profile.name))
                     .map(|t| t.elapsed() < std::time::Duration::from_secs(90))
                     .unwrap_or(false);
                 if fresh {
