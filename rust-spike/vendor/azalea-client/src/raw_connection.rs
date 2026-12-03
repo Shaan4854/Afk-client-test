@@ -153,6 +153,13 @@ impl RawConnectionReader {
                     if !matches!(*error, ReadPacketError::ConnectionClosed) {
                         error!("Error reading packet from Client: {error:?}");
                     }
+                    // Instinct patch: surface the read side ending in the app
+                    // console; a silent break here looked like a server stall
+                    // on the phone (0 play packets, no disconnect line).
+                    crate::preplay::note(format!(
+                        "net: read side ended ({error:?}) after {} post-config reads",
+                        RAW_AFTER_CONFIG.load(std::sync::atomic::Ordering::Relaxed)
+                    ));
                     break;
                 }
             }
@@ -164,6 +171,7 @@ impl RawConnectionReader {
 /// raw packets read after config finished, an arm flag, and a peek at the
 /// first post-config packet's bytes (set by the configuration handler).
 pub static RAW_AFTER_CONFIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static WR_AFTER_CONFIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 pub static ARM_FIRST_RAW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[allow(clippy::type_complexity)]
 pub static FIRST_RAW_AFTER_CONFIG: std::sync::Mutex<Option<(usize, Vec<u8>)>> =
@@ -181,8 +189,13 @@ impl RawConnectionWriter {
         while let Some(raw_packet) = outgoing_packets_receiver.recv().await {
             if let Err(err) = write_conn.write(&raw_packet).await {
                 error!("Disconnecting because we couldn't write a packet: {err}.");
+                // Instinct patch: make a dead write side visible in the app
+                // console (an unwritten finish-configuration ack stalls the
+                // join exactly like a silent server does).
+                crate::preplay::note(format!("net: write side failed: {err}"));
                 break;
             };
+            WR_AFTER_CONFIG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         // receiver is automatically closed when it's dropped
     }

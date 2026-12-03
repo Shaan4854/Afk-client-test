@@ -811,13 +811,15 @@ async fn session(err_name: &str, username: &str, host: &str, auth: &str, notify:
             let n = crate::play_packets(&wd_name);
             let raw = azalea::raw_connection::RAW_AFTER_CONFIG
                 .load(std::sync::atomic::Ordering::Relaxed);
+            let wr = azalea::raw_connection::WR_AFTER_CONFIG
+                .load(std::sync::atomic::Ordering::Relaxed);
             let peek = azalea::raw_connection::FIRST_RAW_AFTER_CONFIG
                 .lock()
                 .unwrap()
                 .clone()
                 .map(|(len, b)| format!("; first raw: len={len} bytes={}", b.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join("")))
                 .unwrap_or_default();
-            log_push(&wd_name, "error", &format!("still connecting after 20s ({n} play packets, {raw} raw reads post-config{peek}): waiting on the server (handshake/login). A stuck attempt restarts itself at 60s"));
+            log_push(&wd_name, "error", &format!("still connecting after 20s ({n} play packets, {raw} raw reads, {wr} raw writes post-config{peek}): waiting on the server (handshake/login). A stuck attempt restarts itself at 60s"));
         }
         tokio::time::sleep(std::time::Duration::from_secs(40)).await;
         if crate::joined_since(&wd_name, started_at) {
@@ -826,7 +828,9 @@ async fn session(err_name: &str, username: &str, host: &str, auth: &str, notify:
             let n = crate::play_packets(&wd_name);
             let raw = azalea::raw_connection::RAW_AFTER_CONFIG
                 .load(std::sync::atomic::Ordering::Relaxed);
-            log_push(&wd_name, "error", &format!("connect attempt stuck for 60s ({n} play packets, {raw} raw reads post-config; server held the connection without finishing login); starting a fresh attempt"));
+            let wr = azalea::raw_connection::WR_AFTER_CONFIG
+                .load(std::sync::atomic::Ordering::Relaxed);
+            log_push(&wd_name, "error", &format!("connect attempt stuck for 60s ({n} play packets, {raw} raw reads, {wr} raw writes post-config; server held the connection without finishing login); starting a fresh attempt"));
         }
     };
     tokio::pin!(watchdog);

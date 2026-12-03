@@ -129,6 +129,8 @@ pub fn process_packet_events(ecs: &mut World) {
                 crate::preplay::note("config: finish ack queued for write".to_string());
                 crate::raw_connection::RAW_AFTER_CONFIG
                     .store(0, std::sync::atomic::Ordering::Relaxed);
+                crate::raw_connection::WR_AFTER_CONFIG
+                    .store(0, std::sync::atomic::Ordering::Relaxed);
                 crate::raw_connection::ARM_FIRST_RAW
                     .store(true, std::sync::atomic::Ordering::Relaxed);
                 raw_conn.set_state(ConnectionProtocol::Game);

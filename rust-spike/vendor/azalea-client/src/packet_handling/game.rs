@@ -170,6 +170,16 @@ pub fn send_packet_events(
                         Err(err) => {
                             error!("failed to read packet: {:?}", err);
                             debug!("packet bytes: {:?}", raw_packet);
+                            // Instinct patch: a packet we cannot decode must be
+                            // visible in the app console; on the phone this is
+                            // otherwise indistinguishable from a silent server.
+                            let head: Vec<u8> =
+                                raw_packet.iter().take(12).copied().collect();
+                            crate::preplay::note(format!(
+                                "play: dropped undecodable packet (len {} head {}): {err}",
+                                raw_packet.len(),
+                                head.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join("")
+                            ));
                             continue;
                         }
                     };
