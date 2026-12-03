@@ -26,7 +26,8 @@ J
 sleep 2
 adb logcat -c
 adb shell am start -n gg.afk.rust/.MainActivity --es host 10.0.2.2 --ei count 1 --es prefix Cmp --ez autostart true \
-  --es env "WEBUI_TEST=1" \
+  --es env "WEBUI_TEST=1
+RECONNECT=1" \
   --es update_api http://10.0.2.2:8099/releases.json --ez update_download true
 t0=$(date +%s)
 while [ $(( $(date +%s) - t0 )) -lt 150 ]; do
@@ -48,6 +49,13 @@ sleep 5
 adb exec-out screencap -p > apk-out/app-running.png
 adb logcat -d -s AFKRUST:I > apk-out/logcat-1.txt
 
+# Movement through the web UI API: hold forward, then release; the position must change.
+curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/position -H 'Content-Type: application/json' -d '{}' > apk-out/api-pos-before.json || true
+curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/control -H 'Content-Type: application/json' -d '{"key":"forward","on":true}' || true
+sleep 3
+curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/control -H 'Content-Type: application/json' -d '{"key":"forward","on":false}' || true
+curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/position -H 'Content-Type: application/json' -d '{}' > apk-out/api-pos-after.json || true
+
 # F14: open the server menu by right-clicking the join-kit compass, through the web UI API.
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/useItem -H 'Content-Type: application/json' -d '{"item":"compass"}' || true
 t0=$(date +%s)
@@ -56,6 +64,7 @@ while [ $(( $(date +%s) - t0 )) -lt 60 ]; do
   sleep 3
 done
 sleep 5  # let the @@STATE push reach the app and the window render
+cp /tmp/mc/log.txt apk-out/mc-log.txt 2>/dev/null || true
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/window -H 'Content-Type: application/json' -d '{}' > apk-out/api-window.json || true
 adb logcat -d -s AFKRUST:I > apk-out/logcat-menu.txt
 # Lifesteal is slot 12 in the plugin's Game Menu; click it through the web UI API.
@@ -75,13 +84,6 @@ while [ $(( $(date +%s) - t0 )) -lt 30 ]; do
   grep -q "<Cmp0> ci-hello" /tmp/mc/log.txt 2>/dev/null && break
   sleep 2
 done
-
-# Movement through the web UI API: hold forward, then release; the position must change.
-curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/position -H 'Content-Type: application/json' -d '{}' > apk-out/api-pos-before.json || true
-curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/control -H 'Content-Type: application/json' -d '{"key":"forward","on":true}' || true
-sleep 3
-curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/control -H 'Content-Type: application/json' -d '{"key":"forward","on":false}' || true
-curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/position -H 'Content-Type: application/json' -d '{}' > apk-out/api-pos-after.json || true
 
 # Per-tab screenshots in the WebView (geometry from the live display metrics).
 SIZE=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*x[0-9]*' | head -1)

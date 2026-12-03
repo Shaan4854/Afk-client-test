@@ -1861,6 +1861,12 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
         Event::Disconnect(reason) => {
             eprintln!("{} disconnected: {:?}", bot.profile.name, reason);
             webui::log_push(&bot.profile.name, "system", "disconnected");
+            // Drop the dead client: azalea panics ("no inventory", missing
+            // components) when inventory/health APIs run on a disconnected
+            // client, and the web UI must get "bot is not running" instead.
+            if let Some(m) = CTRL_BOTS.get() {
+                m.lock().unwrap().remove(&bot.profile.name);
+            }
             alert(format!("disconnected: {} ({:?})", bot.profile.name, reason));
             if park_mode() {
                 // Sonar kicks after max-duration; the kick reason is the last

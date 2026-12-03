@@ -838,8 +838,9 @@ async fn inv_op(id: usize, op: &str, v: serde_json::Value) -> (String, String, V
             }
         }
         "useItem" => {
-            crate::do_use_item(&mut bot, None).await;
-            ok(serde_json::json!({"ok": true}))
+            let it = v.get("item").and_then(|x| x.as_str()).map(|s| s.to_string());
+            let used = crate::do_use_item(&mut bot, it.as_deref()).await;
+            ok(serde_json::json!({"ok": used}))
         }
         "closeWindow" => {
             if let Some(h) = bot.get_open_container() {
