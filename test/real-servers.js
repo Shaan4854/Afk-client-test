@@ -7,7 +7,7 @@ process.env.AFK_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'afkreal-'));
 const db = require('../src/manager/db'), S = require('../src/manager/sessions'), { resolveMcSrv } = require('../src/srv');
 const mc = require('minecraft-protocol');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const HOSTS = (process.env.HOSTS || 'play.battlepie.net,play.blockfun.gg,play.bananamc.fun').split(',');
+const HOSTS = (process.env.HOSTS || 'play.battlepie.net,play.blockfun.gg').split(',');
 (async () => {
   const summary = [];
   for (const host of HOSTS) {
@@ -21,6 +21,13 @@ const HOSTS = (process.env.HOSTS || 'play.battlepie.net,play.blockfun.gg,play.ba
     while (Date.now() - t0 < 50000) {
       await sleep(1000);
       const logs = s.logs.map((l) => l.msg);
+      if (s.status && s.status.needsHuman) {
+        await sleep(2500);
+        const st = s.status, c = st.captcha || {};
+        console.log('CAPTCHA needsHuman=' + st.needsHuman + ' captchaKeys=' + JSON.stringify(Object.keys(c)) + ' png=' + (c.png ? Buffer.from(c.png, 'base64').length + ' bytes' : 'none') + ' text=' + JSON.stringify(c.text || c.prompt || null));
+        if (c.png) { fs.mkdirSync('captcha-out', { recursive: true }); fs.writeFileSync('captcha-out/' + host + '.png', Buffer.from(c.png, 'base64')); }
+        verdict = 'CAPTCHA REQUESTED (' + (c.png ? 'map image captured' : 'no image in status') + '), not answered'; break;
+      }
       if (s.status && s.status.connected) { verdict = 'JOINED (spawned in the world)'; await sleep(4000); break; }
       const bad = logs.find((l) => /Kicked:|Disconnected:|\[!\] Error/.test(l));
       if (bad) { verdict = 'ENDED: ' + bad; await sleep(1500); break; }
