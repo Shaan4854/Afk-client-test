@@ -35,9 +35,21 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   assert(r.on && r.w === W && r.h === W && r.shown === 'block', 'captcha image not rendered: ' + JSON.stringify(r));
   console.log(`[PASS] map captcha renders as a ${r.w}x${r.h} image in the app banner`);
   if (process.env.SHOT_DIR) fs.writeFileSync(path.join(process.env.SHOT_DIR, 'app-captcha.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  const xr = JSON.parse(await ev(`(()=>{const b=document.getElementById('cx'),h=document.getElementById('human').getBoundingClientRect(),r=b.getBoundingClientRect();return JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height,hy:h.y,hr:h.right,vis:r.width>0})})()`));
+  assert(xr.vis && xr.w >= 40 && xr.y - xr.hy < 40 && xr.hr - (xr.x + xr.w) < 30, 'X not at the top-right of the banner: ' + JSON.stringify(xr));
+  if (process.env.SHOT_DIR) { await ev(`(()=>{const b=document.getElementById('cx');b.style.outline='3px solid red';b.style.outlineOffset='3px'})()`); fs.writeFileSync(path.join(process.env.SHOT_DIR, 'app-captcha-x.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); await ev(`document.getElementById('cx').style.outline=''`); }
+  await ev(`document.getElementById('cx').click()`);
+  assert.equal(await ev(`document.getElementById('human').classList.contains('on')`), false, 'X did not close the banner');
+  ses.emit('state'); await sleep(400);
+  assert.equal(await ev(`document.getElementById('human').classList.contains('on')`), false, 'banner reopened for the same captcha');
+  console.log('[PASS] X at the top-right of the banner closes it and it stays closed for that captcha');
+  ses.status = { needsHuman: 'captcha', captcha: { png: png(W, W, rgb.map((v) => 255 - v)).toString('base64') } }; ses.emit('state');
+  await until(() => ev(`document.getElementById('human').classList.contains('on')`));
+  console.log('[PASS] a new captcha reopens the banner');
   await ev(`document.getElementById('cans').value='Ab12';document.getElementById('csub').click()`); await until(() => sent.find((m) => m.type === 'captcha'));
   assert.deepEqual(sent.find((m) => m.type === 'captcha'), { type: 'captcha', answer: 'Ab12' });
   console.log('[PASS] typed answer reaches the bot as a human answer (nothing auto-solved)');
+  await until(() => ev(`!document.getElementById('human').classList.contains('on')`)); console.log('[PASS] banner auto-hides after the answer is submitted');
   ses.status = {}; ses.emit('state'); await until(() => ev(`!document.getElementById('human').classList.contains('on')`));
   assert.equal(await ev(`document.getElementById('human').classList.contains('on')`), false);
   console.log('[PASS] banner hides once the captcha is gone');

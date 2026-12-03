@@ -22,3 +22,6 @@
 - Themes change colors and fonts only, not layout.
 - Headless Chrome cannot prove WebGL (3D) screenshots.
 - Node on Android uses about 130-150 MB per bot. Rust is far lighter.
+
+## Standing UI rules
+- The captcha banner always has a close (X) button at its top-right. It closes the banner for that captcha, a new captcha reopens it, and the banner auto-hides after the answer is submitted. The Rust UI must do the same. CI: test/app-captcha.js (screenshot app-captcha-x.png, X in a red box).
