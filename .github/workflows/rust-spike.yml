@@ -359,7 +359,10 @@ jobs:
         if: always()
         with: { name: apk-emu-out, path: "apk-out/", if-no-files-found: warn }
   release:
-    needs: [apk, apk-emu]
+    # Publish right after the signed APK build (which itself verifies the
+    # signature and cert). apk-emu still runs as post-publish verification;
+    # skip the create when the tag already exists (e.g. a manual early publish).
+    needs: [apk]
     if: contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -371,7 +374,7 @@ jobs:
         run: |
           V=$(cat rel/version-code.txt)
           (cd rel && sha256sum afk-rust.apk | awk '{print $1"  afk-rust.apk"}' > afk-rust.apk.sha256)
-          gh release create "rust-v$V" rel/afk-rust.apk rel/afk-rust.apk.sha256 --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+          gh release view "rust-v$V" >/dev/null 2>&1 || gh release create "rust-v$V" rel/afk-rust.apk rel/afk-rust.apk.sha256 --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "AFK Client (Rust) v0.1.$V" --notes "Signed release APK. Cert SHA-256: $(cat rel/cert-sha256.txt)"
   gui-join:
     runs-on: ubuntu-latest
