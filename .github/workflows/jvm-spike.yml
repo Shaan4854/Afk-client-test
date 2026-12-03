@@ -55,7 +55,9 @@ jobs:
       - name: Build the debug APK (JVM engine, no native code)
         working-directory: jvm-spike
         env: { VERSION_CODE: "${{ github.run_number }}" }
-        run: gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tail -40; ls -la app/build/outputs/apk/debug/
+        run: |
+          gradle :app:assembleDebug --no-daemon --console=plain > build.log 2>&1 || { grep -nE "error:|What went wrong|Caused by|FAILED|Duplicate|Execution failed" -A8 build.log | cut -c1-240 | head -80; exit 1; }
+          ls -la app/build/outputs/apk/debug/
       - run: |
           mkdir -p apk-out && cp jvm-spike/app/build/outputs/apk/debug/app-debug.apk apk-out/afk-jvm-debug.apk
           unzip -l apk-out/afk-jvm-debug.apk | grep -E "classes|\.so" | head; ls -la apk-out
