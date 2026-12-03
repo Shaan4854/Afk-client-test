@@ -1891,6 +1891,9 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
                 m.lock().unwrap().remove(&bot.profile.name);
             }
             alert(format!("disconnected: {} ({:?})", bot.profile.name, reason));
+            if !park_mode() {
+                webui::request_reconnect(&bot.profile.name);
+            }
             if park_mode() {
                 // Sonar kicks after max-duration; the kick reason is the last
                 // verification signal we get, so park on it too.

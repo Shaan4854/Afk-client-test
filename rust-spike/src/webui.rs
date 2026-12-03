@@ -513,6 +513,12 @@ async fn spawn_bot(name: &str) {
     let err_name = c.name.clone();
     // start_with_opts' future is not Send (bevy App), so it gets its own
     // thread with a current-thread runtime instead of tokio::spawn.
+    let notify = std::sync::Arc::new(tokio::sync::Notify::new());
+    RECONNECT
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .insert(c.name.clone(), notify.clone());
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -520,65 +526,109 @@ async fn spawn_bot(name: &str) {
             .expect("webui bot runtime");
         let local = tokio::task::LocalSet::new();
         local.block_on(&rt, async move {
-            let account = azalea::Account::offline(&username);
-            // A server (or anti-bot tarpit, or a silently dropped route) can hold
-            // the TCP connection open without ever answering the login. Without
-            // a deadline the join future hangs forever and the UI sits on
-            // "connecting" with the bot shown as stopped. Cap it and say so.
-            // Resolve first and show the IP in the Console: on networks whose
-            // DNS is hijacked (game hostnames answering with the user's own
-            // IP), one screenshot of this line proves it. Also turns DNS
-            // hangs/failures into visible errors instead of a silent wait.
-            if let Ok(addr) = host.as_str().try_into() {
-                match tokio::time::timeout(
-                    std::time::Duration::from_secs(15),
-                    azalea::protocol::resolver::resolve_address(&addr),
-                )
-                .await
-                {
-                    Ok(Ok(sa)) => log_push(&err_name, "system", &format!("resolved {host} -> {sa}")),
-                    Ok(Err(e)) => {
-                        log_push(&err_name, "error", &format!("connect failed: DNS lookup failed for {host}: {e:?} (network may be hijacking DNS - try VPN)"));
-                        eprintln!("webui: bot task ended: DNS failed: {e:?}");
-                        return;
-                    }
-                    Err(_) => {
-                        log_push(&err_name, "error", "connect failed: DNS lookup timed out after 15s (network may block DNS - try VPN)");
-                        eprintln!("webui: bot task ended: DNS timeout");
-                        return;
-                    }
+            let mut attempt: u32 = 0;
+            loop {
+                // None = the session ended for good (DNS failure, client error).
+                // Some(()) = the bot was disconnected (kick, network drop).
+                let started = std::time::Instant::now();
+                let ended = session(&err_name, &username, &host, &notify).await;
+                let current = RECONNECT
+                    .get_or_init(|| Mutex::new(HashMap::new()))
+                    .lock()
+                    .unwrap()
+                    .get(&err_name)
+                    .map(|n| std::sync::Arc::ptr_eq(n, &notify))
+                    .unwrap_or(false);
+                if !ended || !current || crate::is_stopped(&err_name) || cfg_index(&err_name).is_none() {
+                    break;
                 }
-            }
-            // start_with_opts never returns while the bot lives (it runs the
-            // whole client), so a timeout must NOT wrap it: that would kill
-            // every bot 30s after start. Instead a watchdog only warns when
-            // the bot has still not joined after 30s, and the client keeps going.
-            let fut = azalea::ClientBuilder::new()
-                .set_handler(crate::handle)
-                .start_with_opts(account, host.as_str(), crate::join_opts_from_env());
-            tokio::pin!(fut);
-            let wd_name = err_name.clone();
-            let watchdog = async move {
-                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
-                if live_bot(&wd_name).is_none() {
-                    log_push(&wd_name, "error", "not joined after 30s: server not answering, or the network is blocking it, or a login captcha/queue. Still trying; try VPN/different network if this stays.");
+                // A session that lasted a while was a healthy one: start over.
+                if started.elapsed() > std::time::Duration::from_secs(60) {
+                    attempt = 0;
                 }
-                std::future::pending::<()>().await
-            };
-            tokio::pin!(watchdog);
-            let r = tokio::select! {
-                r = &mut fut => r,
-                _ = &mut watchdog => unreachable!(),
-            };
-            if let Err(e) = &r {
-                // This is the reason a real server rejects the bot (kick
-                // message, DNS failure, refused connection). It must show in
-                // the app's Console tab, not only in logcat.
-                log_push(&err_name, "error", &format!("connect failed: {e:?}"));
+                attempt += 1;
+                if attempt > 20 {
+                    log_push(&err_name, "error", "auto-reconnect gave up after 20 tries; press Start to try again");
+                    break;
+                }
+                let wait = (5u64 << attempt.min(4)).min(60);
+                log_push(&err_name, "system", &format!("auto-reconnect in {wait}s (try {attempt}/20); press Stop to cancel"));
+                tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+                if crate::is_stopped(&err_name) {
+                    break;
+                }
+                log_push(&err_name, "system", &format!("reconnecting to {host} as {username}"));
             }
-            eprintln!("webui: bot task ended: {r:?}");
         });
     });
+}
+
+/// Disconnect handler hook: wake the bot's UI thread, which reconnects unless
+/// the user stopped the bot. Returns false when the bot is not UI-managed.
+pub fn request_reconnect(name: &str) -> bool {
+    let n = RECONNECT.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap().get(name).cloned();
+    match n {
+        Some(n) => {
+            n.notify_one();
+            true
+        }
+        None => false,
+    }
+}
+
+static RECONNECT: OnceLock<Mutex<HashMap<String, std::sync::Arc<tokio::sync::Notify>>>> = OnceLock::new();
+
+/// One connect+play session. Returns true when the bot was disconnected
+/// (reconnect candidate) and false when the session could not even start.
+async fn session(err_name: &str, username: &str, host: &str, notify: &std::sync::Arc<tokio::sync::Notify>) -> bool {
+    let account = azalea::Account::offline(username);
+    // Resolve first and show the IP in the Console: on networks whose DNS is
+    // hijacked (game hostnames answering with the user's own IP), one
+    // screenshot of this line proves it, and DNS hangs become visible errors.
+    if let Ok(addr) = host.try_into() {
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(15),
+            azalea::protocol::resolver::resolve_address(&addr),
+        )
+        .await
+        {
+            Ok(Ok(sa)) => log_push(err_name, "system", &format!("resolved {host} -> {sa}")),
+            Ok(Err(e)) => {
+                log_push(err_name, "error", &format!("connect failed: DNS lookup failed for {host}: {e:?} (network may be hijacking DNS - try VPN)"));
+                return false;
+            }
+            Err(_) => {
+                log_push(err_name, "error", "connect failed: DNS lookup timed out after 15s (network may block DNS - try VPN)");
+                return false;
+            }
+        }
+    }
+    // start_with_opts never returns while the bot lives, so no timeout may wrap
+    // it. A watchdog only warns when the bot has not joined after 30s.
+    let fut = azalea::ClientBuilder::new()
+        .set_handler(crate::handle)
+        .start_with_opts(account, host, crate::join_opts_from_env());
+    tokio::pin!(fut);
+    let wd_name = err_name.to_string();
+    let watchdog = async move {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        if live_bot(&wd_name).is_none() {
+            log_push(&wd_name, "error", "not joined after 30s: server not answering, or the network is blocking it, or a login captcha/queue. Still trying; try VPN/different network if this stays.");
+        }
+        std::future::pending::<()>().await
+    };
+    tokio::pin!(watchdog);
+    tokio::select! {
+        r = &mut fut => {
+            // Only reachable on a startup error.
+            if let Err(e) = &r {
+                log_push(err_name, "error", &format!("connect failed: {e:?}"));
+            }
+            false
+        }
+        _ = notify.notified() => true,
+        _ = &mut watchdog => unreachable!(),
+    }
 }
 
 async fn start_bot(id: usize) -> (String, String, Vec<u8>) {
@@ -591,12 +641,14 @@ async fn stop_bot(id: usize) -> (String, String, Vec<u8>) {
     let Some(c) = cfg_by_id(id) else { return err("no such bot") };
     release_all(&c.name);
     if let Some(bot) = live_bot(&c.name) {
-        bot.disconnect();
         crate::mark_stopped(&c.name);
+        bot.disconnect();
         log_push(&c.name, "system", "stopped from the UI");
         ok(serde_json::json!({"ok": true}))
     } else {
         crate::mark_stopped(&c.name);
+        // Not joined yet (connecting / retrying): end that session too.
+        request_reconnect(&c.name);
         ok(serde_json::json!({"ok": true, "note": "already stopped"}))
     }
 }

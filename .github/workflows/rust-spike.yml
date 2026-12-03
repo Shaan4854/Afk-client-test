@@ -404,6 +404,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: battlepie-repro, path: repro-*.log }
 
+  ui-reconnect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with: { toolchain: nightly-2024-12-20 }
+      - name: Build spike
+        working-directory: rust-spike
+        run: cargo build --release 2>&1 | tail -5
+      - name: Start Paper
+        run: bash rust-spike/scripts/start-paper.sh
+      - name: UI bot auto-reconnect after kick, stays stopped after Stop
+        run: set -o pipefail; bash rust-spike/scripts/ui-reconnect-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-reconnect-out, path: "ui-reconnect.jsonl\n/tmp/rc.log\n/tmp/mc/log.txt" }
+
   gui-join:
     runs-on: ubuntu-latest
     timeout-minutes: 20
