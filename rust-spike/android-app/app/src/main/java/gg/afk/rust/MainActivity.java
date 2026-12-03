@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     String updateApi = Updater.DEFAULT_API;
     Updater.Info pending;
     SharedPreferences sp;
+    long lastUpdateCheck = 0L;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -89,6 +90,13 @@ public class MainActivity extends Activity {
         if (i != null && i.hasExtra("update_api")) checkUpdate(i.getBooleanExtra("update_download", false));
     }
 
+    // The app can stay alive for days as a foreground service, so re-check for
+    // an update when the activity comes back to the front (at most hourly).
+    @Override protected void onResume() {
+        super.onResume();
+        if (System.currentTimeMillis() - lastUpdateCheck > 3600_000L) checkUpdate(false);
+    }
+
     @Override public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
@@ -125,6 +133,7 @@ public class MainActivity extends Activity {
     }
 
     void checkUpdate(final boolean download) {
+        lastUpdateCheck = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 Updater.Info inf = Updater.latest(updateApi);
