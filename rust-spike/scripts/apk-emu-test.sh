@@ -65,6 +65,8 @@ while [ $(( $(date +%s) - t0 )) -lt 60 ]; do
 done
 sleep 5  # let the @@STATE push reach the app and the window render
 cp /tmp/mc/log.txt apk-out/mc-log.txt 2>/dev/null || true
+curl -s "http://127.0.0.1:8765/api/poll?bot=0&after=0" > apk-out/api-poll-menu.json || true
+jq -r '.logs[]? | .msg' apk-out/api-poll-menu.json 2>/dev/null | tail -12 || true
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/window -H 'Content-Type: application/json' -d '{}' > apk-out/api-window.json || true
 adb logcat -d -s AFKRUST:I > apk-out/logcat-menu.txt
 # Lifesteal is slot 12 in the plugin's Game Menu; click it through the web UI API.
@@ -76,6 +78,8 @@ while [ $(( $(date +%s) - t0 )) -lt 40 ]; do
 done
 sleep 3
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/inv/inventory -H 'Content-Type: application/json' -d '{}' > apk-out/api-inventory.json || true
+curl -s "http://127.0.0.1:8765/api/poll?bot=0&after=0" > apk-out/api-poll-click.json || true
+jq -r '.logs[]? | .msg' apk-out/api-poll-click.json 2>/dev/null | tail -12 || true
 
 # Chat through the web UI API.
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/command -H 'Content-Type: application/json' -d '{"line":"ci-hello"}' || true
