@@ -136,6 +136,7 @@ body.home #home{display:flex}
  </section>
  <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
  <section class="pane" id="p-set">
+  <p style="font-size:11px;color:var(--dim)">Item icons: VoxeLibre / Pixel Perfection by XSSheep, CC BY-SA 4.0. Own servers only.</p>
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
   <label class="tgl"><input type="checkbox" id="s_hit"> Log out if hit (any health loss)</label>
@@ -320,7 +321,18 @@ function drawIcon(name,ghost){const cv=document.createElement('canvas');cv.width
   if(/leaves/.test(name))for(const [a,b] of [[4,5],[8,3],[11,5],[3,9],[5,12],[10,10]])P(a,b,shade(base,-.35),1,1)}
  if(ghost){const d=x.getImageData(0,0,16,16);for(let i=0;i<d.data.length;i+=4){const g=(d.data[i]+d.data[i+1]+d.data[i+2])/3;d.data[i]=d.data[i+1]=d.data[i+2]=150;d.data[i+3]=d.data[i+3]*.55}x.putImageData(d,0,0)}
  return cv.toDataURL()}
-const icon=(n,g)=>{const k=n+(g?'#g':'');return ICO[k]||(ICO[k]=drawIcon(n,g))};
+let MCM=null,MCI=null;
+(()=>{const im=new Image();im.onload=()=>fetch('/mcicons.json').then(r=>r.json()).then(j=>{MCI=im;MCM=j;for(const k in ICO)delete ICO[k];try{if(typeof loadInv==='function')loadInv();if(typeof winOpen!=='undefined'&&winOpen)drawWin(winOpen)}catch(e){}}).catch(()=>{});im.src='/mcicons.png'})();
+const TINT=/grass_block|_leaves$|^short_grass|^fern|^vine$|^lily_pad/;
+function mcIcon(n){if(!MCM)return null;const e=MCM.m[n];if(!e)return null;const sx=(e[0]%MCM.cols)*16,sy=Math.floor(e[0]/MCM.cols)*16;
+ const cv=document.createElement('canvas');cv.width=cv.height=32;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+ const tile=()=>{const t=document.createElement('canvas');t.width=t.height=16;const c=t.getContext('2d');c.drawImage(MCI,sx,sy,16,16,0,0,16,16);if(TINT.test(n)){c.globalCompositeOperation='multiply';c.fillStyle='#7bbf55';c.fillRect(0,0,16,16);c.globalCompositeOperation='destination-in';c.drawImage(MCI,sx,sy,16,16,0,0,16,16)}return t};
+ const t=tile();
+ if(!e[1]){x.drawImage(t,0,0,32,32)}
+ else{const face=(m,sh)=>{x.save();x.setTransform(...m);x.drawImage(t,0,0);if(sh){x.fillStyle=sh;x.fillRect(0,0,16,16)}x.restore()};
+  face([1,.5,-1,.5,16,0],'rgba(255,255,255,.18)');face([1,.5,0,1,0,8],'rgba(0,0,0,.12)');face([1,-.5,0,1,16,16],'rgba(0,0,0,.38)')}
+ return cv.toDataURL()}
+const icon=(n,g)=>{const k=n+(g?'#g':'');if(ICO[k])return ICO[k];let u=g?null:mcIcon(n);return ICO[k]=u||drawIcon(n,g)};
 const GHOST={head:'iron_helmet',torso:'iron_chestplate',legs:'iron_leggings',feet:'iron_boots',offhand:'shield'};
 const cell=(it,opts={})=>{const d=document.createElement('div');d.className='slot'+(opts.cls?' '+opts.cls:'');if(it){d.style.backgroundImage=`url(${icon(it.name)})`;d.title=it.label+(it.lore&&it.lore.length?'\n'+it.lore.join('\n'):'');if(it.count>1){const n=document.createElement('span');n.className='n';n.textContent=it.count;d.appendChild(n)}}else if(opts.ghost){d.style.backgroundImage=`url(${icon(opts.ghost,1)})`}return d};
 function press(el,tap,long){let t=null,fired=false;el.onpointerdown=()=>{fired=false;t=setTimeout(()=>{fired=true;long&&long()},500)};el.onpointerup=()=>{clearTimeout(t);if(!fired)tap()};el.onpointerleave=()=>clearTimeout(t);el.oncontextmenu=e=>e.preventDefault()}

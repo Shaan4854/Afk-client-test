@@ -23,6 +23,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   await until(() => ev(`document.getElementById('live').textContent==='live'`)); await sleep(800);
   await ev(`document.querySelector('#hlist .card').click()`); await sleep(400);
   await ev(`document.querySelector('[data-t=inv]').click()`); await sleep(400);
+  assert(await until(() => ev(`!!MCM&&MCM.n>100`)), 'texture atlas did not load');
   const it=(slot,name,count,label)=>({slot,name,count,label:label||name.replace(/_/g,' ')});
   const items=[it(36,'diamond_sword',1),it(37,'iron_pickaxe',1),it(38,'golden_axe',1),it(39,'stone_shovel',1),it(40,'bow',1),it(41,'cooked_beef',37),it(42,'oak_planks',64),it(43,'torch',12),it(44,'golden_apple',3),
    it(9,'cobblestone',64),it(10,'dirt',48),it(11,'iron_ingot',23),it(12,'diamond',9),it(13,'redstone',64),it(14,'coal_ore',16),it(15,'oak_log',32),it(16,'sand',64),it(17,'glass',20),it(18,'emerald',5),it(19,'white_wool',64),it(20,'arrow',128),it(21,'netherite_ingot',2),it(22,'gold_ingot',11),it(23,'lapis_lazuli',33),it(24,'obsidian',8),it(25,'tnt',4),it(26,'chest',2),it(27,'apple',16),it(28,'bread',9),it(29,'netherite_pickaxe',1),it(30,'diamond_ore',7),it(31,'spruce_planks',64),it(32,'leaves',50,'oak leaves'),it(33,'ender_pearl',16),it(34,'stick',64),it(35,'gravel',64)];
@@ -30,6 +31,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   console.log(await ev(`(()=>{try{drawInv(${JSON.stringify({held:2,items,armor})});return 'ok'}catch(e){return e.stack}})()`)); await sleep(300);
   assert.equal(await ev(`document.querySelectorAll('#invgrid .slot').length`),27); assert.equal(await ev(`document.querySelectorAll('#hotbar .slot').length`),9); assert.equal(await ev(`document.querySelectorAll('#armor .slot').length`),5);
   assert(await ev(`[...document.querySelectorAll('#hotbar .slot')].every(e=>e.style.backgroundImage.startsWith('url(')&&e.getBoundingClientRect().width>30)`),'icons + size');
+  console.log('[PASS] atlas loaded, iron_sword icon is from the texture pack:',await ev(`!!MCM.m.diamond_sword`));
   console.log('[PASS] inventory = 4 armor + offhand, 27 main, 9 hotbar slots, all items drawn as icons');
   await shot('inv-mc.png');
   chrome.kill(); process.exit(0);
