@@ -1681,6 +1681,10 @@ fn park_mode() -> bool {
     std::env::var("CAPTCHA_PARK").ok().as_deref() == Some("1")
 }
 
+/// Per-bot last login time, for the fresh-join map-captcha heuristic.
+static JOINED_AT: std::sync::OnceLock<Mutex<HashMap<String, std::time::Instant>>> =
+    std::sync::OnceLock::new();
+
 pub(crate) fn join_opts_from_env() -> azalea::JoinOpts {
     let mut opts = azalea::JoinOpts::new();
     if let Ok(p) = std::env::var("PROXY") {
@@ -1696,6 +1700,11 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
             webui::log_push(&bot.profile.name, "system", "joined");
+            JOINED_AT
+                .get_or_init(|| Mutex::new(HashMap::new()))
+                .lock()
+                .unwrap()
+                .insert(bot.profile.name.clone(), std::time::Instant::now());
             // SINGLE_RUN=1: no hello chat, spawn features only on the first Login
             // (a proxy transfer sends a second Login), logins counted on stderr.
             let single = std::env::var("SINGLE_RUN").ok().as_deref() == Some("1");
@@ -1789,6 +1798,20 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
             }
             if let azalea::protocol::packets::game::ClientboundGamePacket::MapItemData(p) = &*pkt {
                 webui::map_store(&bot.profile.name, p);
+                // Catch-all for map captchas whose prompt text matches none of
+                // the chat keywords: a map image arriving right after join is
+                // a verification challenge (Sonar & friends). A stray cosmetic
+                // map only raises a dismissible banner.
+                let fresh = JOINED_AT
+                    .get_or_init(|| Mutex::new(HashMap::new()))
+                    .lock()
+                    .unwrap()
+                    .get(&bot.profile.name)
+                    .map(|t| t.elapsed() < std::time::Duration::from_secs(90))
+                    .unwrap_or(false);
+                if fresh {
+                    webui::set_needs_human(&bot.profile.name, true);
+                }
             }
             if std::env::var("PKT_NAMES").ok().as_deref() == Some("1") {
                 let d = format!("{:?}", pkt);
