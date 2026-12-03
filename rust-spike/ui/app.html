@@ -57,7 +57,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 <main>
  <section class="pane on" id="p-console">
   <div id="log"></div>
-  <div class="row"><input id="cmd" class="grow" placeholder="Chat, /command or .command (.help)" autocomplete="off"><button class="b" id="send">Send</button></div>
+  <div class="row"><input id="cmd" class="grow" placeholder="Chat, /command or .command (.help)" autocomplete="off"><button class="b" id="send">Send</button><button class="g" id="nettest" title="Check this bot's network path (DNS, reachability) and log the result here">Net test</button></div>
   <div class="macros" id="macros"></div>
  </section>
  <section class="pane" id="p-inv">
@@ -227,6 +227,7 @@ function addLog(l){const d=document.createElement('div');d.className=l.type||'';
 // ---- console
 const sendCmd=line=>{if(sel==null||!line.trim())return;api('POST',`/bots/${sel}/command`,{line}).catch(e=>addLog({type:'error',msg:e.message}))};
 $('send').onclick=()=>{sendCmd($('cmd').value);$('cmd').value=''};$('cmd').onkeydown=e=>{if(e.key==='Enter')$('send').onclick()};
+$('nettest').onclick=async()=>{if(sel==null)return;try{await api('POST','/bots/'+sel+'/nettest',{})}catch(e){console.log('nettest',e)}};
 function loadMacros(){const d=$('macros');d.innerHTML='';const b=bots.find(x=>x.id==sel);(b&&b.macros||[]).forEach(m=>{const x=document.createElement('button');x.className='g';x.textContent='▶ '+m.name;x.onclick=()=>inv('macroRun',{name:m.name}).catch(e=>addLog({type:'error',msg:e.message}));d.appendChild(x)})}
 setInterval(()=>{if(tab==='console')loadMacros()},3000);
 // ---- inventory

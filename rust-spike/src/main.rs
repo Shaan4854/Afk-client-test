@@ -1682,6 +1682,16 @@ fn park_mode() -> bool {
 }
 
 /// Per-bot last login time, for the fresh-join map-captcha heuristic.
+/// True when the bot's latest join happened at or after `since`, so a stale
+/// join from a previous session does not fool the connect watchdog.
+pub(crate) fn joined_since(name: &str, since: std::time::Instant) -> bool {
+    JOINED_AT
+        .get()
+        .and_then(|m| m.lock().unwrap().get(name).copied())
+        .map(|t| t >= since)
+        .unwrap_or(false)
+}
+
 static JOINED_AT: std::sync::OnceLock<Mutex<HashMap<String, std::time::Instant>>> =
     std::sync::OnceLock::new();
 
@@ -1697,6 +1707,11 @@ pub(crate) fn join_opts_from_env() -> azalea::JoinOpts {
 
 pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
+        Event::Init => {
+            // Client created: tcp + handshake + login accepted by the server,
+            // the world just has not loaded yet.
+            webui::log_push(&bot.profile.name, "system", "connected: server accepted login, entering world...");
+        }
         Event::Login => {
             alert(format!("joined: {}", bot.profile.name));
             webui::log_push(&bot.profile.name, "system", "joined");

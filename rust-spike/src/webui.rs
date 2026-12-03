@@ -391,6 +391,11 @@ async fn route(method: &str, target: &str, body: &[u8]) -> (String, String, Vec<
                 "toggle" => toggle_bot(i, jbody()),
                 "command" => command_bot(i, jbody()),
                 "captcha" => captcha_bot(i, jbody()),
+                "nettest" => {
+                    let Some(c) = cfg_by_id(i) else { return err("no such bot") };
+                    tokio::spawn(nettest(c.name.clone(), c.host.clone()));
+                    ok(serde_json::json!({"ok": true}))
+                }
                 // CI-only: flip the needs-human flag so the emulator test can
                 // exercise the captcha banner + its dismiss X without a real
                 // captcha server. Enabled only with WEBUI_TEST=1.
@@ -500,12 +505,26 @@ async fn del_bot(id: usize) -> (String, String, Vec<u8>) {
 
 /// Spawn a client for a config entry (swarm-joined bots use the swarm, others a
 /// standalone ClientBuilder). Safe to call when already running (no-op then).
+/// Names with a live session thread. live_bot only sees joined bots, so
+/// without this every Start press during a long connect spawned a duplicate
+/// session that hung in parallel (seen on the user's phone: repeated
+/// "connecting" lines, one per press).
+static SPAWNING: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+
 async fn spawn_bot(name: &str) {
     if live_bot(name).is_some() {
         return;
     }
     let Some(i) = cfg_index(name) else { return };
     let Some(c) = cfg_by_id(i) else { return };
+    if !SPAWNING
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap()
+        .insert(c.name.clone())
+    {
+        return;
+    }
     crate::unmark_stopped(&c.name);
     let host = c.host.clone();
     let username = if c.username.is_empty() { c.name.clone() } else { c.username.clone() };
@@ -519,6 +538,7 @@ async fn spawn_bot(name: &str) {
         .lock()
         .unwrap()
         .insert(c.name.clone(), notify.clone());
+    let done_name = err_name.clone();
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -560,6 +580,11 @@ async fn spawn_bot(name: &str) {
                 log_push(&err_name, "system", &format!("reconnecting to {host} as {username}"));
             }
         });
+        SPAWNING
+            .get_or_init(|| Mutex::new(HashSet::new()))
+            .lock()
+            .unwrap()
+            .remove(&done_name);
     });
 }
 
@@ -578,57 +603,146 @@ pub fn request_reconnect(name: &str) -> bool {
 
 static RECONNECT: OnceLock<Mutex<HashMap<String, std::sync::Arc<tokio::sync::Notify>>>> = OnceLock::new();
 
-/// One connect+play session. Returns true when the bot was disconnected
-/// (reconnect candidate) and false when the session could not even start.
+/// One connect+play session. Returns true when the session ended in a way
+/// worth retrying (kick, network drop, a stuck connect, a startup error) and
+/// false only when retrying is pointless (bad address).
 async fn session(err_name: &str, username: &str, host: &str, notify: &std::sync::Arc<tokio::sync::Notify>) -> bool {
     let account = azalea::Account::offline(username);
-    // Resolve first and show the IP in the Console: on networks whose DNS is
-    // hijacked (game hostnames answering with the user's own IP), one
-    // screenshot of this line proves it, and DNS hangs become visible errors.
-    if let Ok(addr) = host.try_into() {
-        match tokio::time::timeout(
-            std::time::Duration::from_secs(15),
-            azalea::protocol::resolver::resolve_address(&addr),
-        )
-        .await
-        {
-            Ok(Ok(sa)) => log_push(err_name, "system", &format!("resolved {host} -> {sa}")),
-            Ok(Err(e)) => {
-                log_push(err_name, "error", &format!("connect failed: DNS lookup failed for {host}: {e:?} (network may be hijacking DNS - try VPN)"));
-                return false;
+    // DNS with full visibility: which resolver path answered, SRV or A. On
+    // networks that hijack DNS (game hostnames answering with a wrong IP, SRV
+    // queries dropped) these lines are the whole diagnosis.
+    let Ok(addr) = host.try_into() else {
+        log_push(err_name, "error", &format!("bad server address: {host}"));
+        return false;
+    };
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(25),
+        azalea::protocol::resolver::resolve_address_report(&addr),
+    )
+    .await
+    {
+        Ok(Ok(rep)) => {
+            for n in &rep.notes {
+                log_push(err_name, "system", &format!("dns: {n}"));
             }
-            Err(_) => {
-                log_push(err_name, "error", "connect failed: DNS lookup timed out after 15s (network may block DNS - try VPN)");
-                return false;
-            }
+            log_push(err_name, "system", &format!("dns: {host} -> {} (via {})", rep.addr, rep.via));
+        }
+        Ok(Err(e)) => {
+            log_push(err_name, "error", &format!("dns: lookup failed for {host}: {e:?} (will retry; try VPN if this stays)"));
+            return true;
+        }
+        Err(_) => {
+            log_push(err_name, "error", "dns: lookup timed out after 25s (will retry; try VPN/different network if this stays)");
+            return true;
         }
     }
+    // Reachability probe: a normal server-list status ping. Shields see
+    // ordinary traffic, and the answer proves tcp+handshake health, or says
+    // exactly what failed, before the login attempt.
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(12),
+        azalea::ping::ping_server(host),
+    )
+    .await
+    {
+        Ok(Ok(st)) => {
+            let motd: String = st.description.to_string().replace('\n', " ").chars().take(80).collect();
+            log_push(err_name, "system", &format!("ping: server answered (version {}, players {}/{}, motd: {})", st.version.name, st.players.online, st.players.max, motd));
+        }
+        Ok(Err(e)) => {
+            log_push(err_name, "error", &format!("ping: no usable answer: {e} (server down, wrong port, or blocked; still trying login)"));
+        }
+        Err(_) => {
+            log_push(err_name, "error", "ping: no answer in 12s (tcp filtered or wrong IP; still trying login)");
+        }
+    }
+    log_push(err_name, "system", "login: connecting and logging in...");
     // start_with_opts never returns while the bot lives, so no timeout may wrap
-    // it. A watchdog only warns when the bot has not joined after 30s.
+    // it. The watchdog only acts while the bot has not joined: it warns at
+    // 20s, and at 60s it ends the stuck attempt so the reconnect loop starts
+    // a fresh one instead of hanging forever.
     let fut = azalea::ClientBuilder::new()
         .set_handler(crate::handle)
         .start_with_opts(account, host, crate::join_opts_from_env());
     tokio::pin!(fut);
     let wd_name = err_name.to_string();
+    let started_at = std::time::Instant::now();
     let watchdog = async move {
-        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
-        if live_bot(&wd_name).is_none() {
-            log_push(&wd_name, "error", "not joined after 30s: server not answering, or the network is blocking it, or a login captcha/queue. Still trying; try VPN/different network if this stays.");
+        tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+        if !crate::joined_since(&wd_name, started_at) {
+            log_push(&wd_name, "error", "still connecting after 20s: waiting on the server (handshake/login). A stuck attempt restarts itself at 60s");
         }
-        std::future::pending::<()>().await
+        tokio::time::sleep(std::time::Duration::from_secs(40)).await;
+        if crate::joined_since(&wd_name, started_at) {
+            std::future::pending::<()>().await
+        } else {
+            log_push(&wd_name, "error", "connect attempt stuck for 60s (server held the connection without finishing login); starting a fresh attempt");
+        }
     };
     tokio::pin!(watchdog);
     tokio::select! {
         r = &mut fut => {
-            // Only reachable on a startup error.
+            // Only reachable on a startup error. Those are retryable (server
+            // down, refused, reset mid-login); the loop backs off.
             if let Err(e) = &r {
                 log_push(err_name, "error", &format!("connect failed: {e:?}"));
             }
-            false
+            true
         }
         _ = notify.notified() => true,
-        _ = &mut watchdog => unreachable!(),
+        _ = &mut watchdog => true,
     }
+}
+
+/// One-tap network diagnostic from the Console tab. Logs each step into the
+/// bot's console so one screenshot shows the whole picture.
+async fn nettest(name: String, host: String) {
+    log_push(&name, "system", &format!("net test: checking {host} (the bot is not affected)"));
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(6),
+        tokio::net::TcpStream::connect("1.1.1.1:443"),
+    )
+    .await
+    {
+        Ok(Ok(_)) => log_push(&name, "system", "net: internet route ok (connected to 1.1.1.1:443)"),
+        Ok(Err(e)) => log_push(&name, "error", &format!("net: cannot connect to 1.1.1.1:443: {e} (no internet route?)")),
+        Err(_) => log_push(&name, "error", "net: cannot connect to 1.1.1.1:443 in 6s (no internet route?)"),
+    }
+    for (label, target) in [("control", "example.com:25565".to_string()), ("server", host.clone())] {
+        let Ok(addr) = target.as_str().try_into() else {
+            log_push(&name, "error", &format!("dns({label}): bad address {target}"));
+            continue;
+        };
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(25),
+            azalea::protocol::resolver::resolve_address_report(&addr),
+        )
+        .await
+        {
+            Ok(Ok(rep)) => {
+                for n in &rep.notes {
+                    log_push(&name, "system", &format!("dns({label}): {n}"));
+                }
+                log_push(&name, "system", &format!("dns({label}): {target} -> {} (via {})", rep.addr, rep.via));
+            }
+            Ok(Err(e)) => log_push(&name, "error", &format!("dns({label}): lookup failed for {target}: {e:?}")),
+            Err(_) => log_push(&name, "error", &format!("dns({label}): lookup timed out for {target}")),
+        }
+    }
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(12),
+        azalea::ping::ping_server(host.as_str()),
+    )
+    .await
+    {
+        Ok(Ok(st)) => {
+            let motd: String = st.description.to_string().replace('\n', " ").chars().take(80).collect();
+            log_push(&name, "system", &format!("ping: server answered (version {}, players {}/{}, motd: {})", st.version.name, st.players.online, st.players.max, motd));
+        }
+        Ok(Err(e)) => log_push(&name, "error", &format!("ping: no usable answer: {e}")),
+        Err(_) => log_push(&name, "error", "ping: no answer in 12s (tcp filtered or wrong IP)"),
+    }
+    log_push(&name, "system", "net test: done");
 }
 
 async fn start_bot(id: usize) -> (String, String, Vec<u8>) {
