@@ -3,9 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       seed: { description: 'random order seed (blank = random)', required: false }
+      only: { description: 'comma list of servers from test/public-servers.txt (blank = all)', required: false }
   push:
     branches: [android-app]
-    paths: ['test/public-servers.js', 'test/public-servers.txt', '.github/workflows/public-servers.yml']
+    paths: ['test/public-servers.txt']
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -16,7 +17,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - name: One ping and one offline login per public server, random order (owner-requested, no chat, no captcha answers, no retries)
-        env: { SEED: '${{ github.event.inputs.seed }}' }
+        env: { SEED: '${{ github.event.inputs.seed }}', ONLY: '${{ github.event.inputs.only }}' }
         run: |
           set -o pipefail
           node test/public-servers.js | tee public-servers.log

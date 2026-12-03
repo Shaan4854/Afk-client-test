@@ -164,6 +164,13 @@ async function connect() {
   // it every position/look packet looks unbounded and gets flagged even at
   // idle. We send it ourselves on servers new enough to expect it.
   let tickEndSupported = false;
+  // Login lobbies / limbo servers (AuthMe, LimboFilter, Conduit...) accept the login but may never send the position packet mineflayer waits for,
+  // so 'spawn' never fires and the app looked silent. Report "joined (waiting for spawn)" so the user sees the server answered and can type /register or /login.
+  { let spawned = false; bot.once('spawn', () => { spawned = true; });
+    bot._client.on('login', () => {
+      logger.log('[*] Server accepted the login (login packet received).');
+      setTimeout(() => { if (!spawned && state.getBot() === bot) { logger.log('[*] In a login lobby / limbo (no spawn packet yet). Follow the server\'s chat instructions; chat from the Console works.'); bus.emit('status', { connected: true, limbo: true, reconnecting: false, username: bot.username }); } }, 6000);
+    }); }
   bot._client.on('login', () => { bus.emit('status', { msa: null }); tickEndSupported = versionAtLeast(bot._client.version || bot.version || '0', '1.21.2'); });
   let tickEndWorking   = true;
   let lastInputMask    = -1;
