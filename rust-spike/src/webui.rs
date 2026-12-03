@@ -521,10 +521,25 @@ async fn spawn_bot(name: &str) {
         let local = tokio::task::LocalSet::new();
         local.block_on(&rt, async move {
             let account = azalea::Account::offline(&username);
-            let r = azalea::ClientBuilder::new()
-                .set_handler(crate::handle)
-                .start_with_opts(account, host.as_str(), crate::join_opts_from_env())
-                .await;
+            // A server (or anti-bot tarpit, or a silently dropped route) can hold
+            // the TCP connection open without ever answering the login. Without
+            // a deadline the join future hangs forever and the UI sits on
+            // "connecting" with the bot shown as stopped. Cap it and say so.
+            let r = match tokio::time::timeout(
+                std::time::Duration::from_secs(30),
+                azalea::ClientBuilder::new()
+                    .set_handler(crate::handle)
+                    .start_with_opts(account, host.as_str(), crate::join_opts_from_env()),
+            )
+            .await
+            {
+                Ok(r) => r,
+                Err(_) => {
+                    log_push(&err_name, "error", "connect failed: no answer within 30s - server unreachable, network blocking it, or anti-bot tarpit (try VPN/different network)");
+                    eprintln!("webui: bot task ended: connect timeout after 30s");
+                    return;
+                }
+            };
             if let Err(e) = &r {
                 // This is the reason a real server rejects the bot (kick
                 // message, DNS failure, refused connection). It must show in
