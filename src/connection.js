@@ -518,6 +518,8 @@ async function connect() {
     }
     if (!String(readable).trim() || readable === '[object Object]') { let raw = ''; try { raw = JSON.stringify(reason); } catch {} readable = '(server gave no readable reason' + (raw && raw !== '""' ? ': ' + raw.slice(0, 200) : '') + ') - it closed the connection during login/join'; }
     logger.log(`[!] Kicked: ${readable}`);
+    // Any anti-bot plugin (LimboFilter, AntiBot, Sonar, ...): a kick that talks about a captcha / bot filter means a human must answer, so park instead of looping.
+    if (require('./captcha').looksLikeCaptcha(readable) && !/success|passed|verified/i.test(readable)) state.flags.captchaPrompt = true;
     bus.emit('event', { name: 'kick', text: 'Kicked: ' + readable.slice(0, 300) });
     const lower = readable.toLowerCase();
     if (lower.includes('internal error')) {
