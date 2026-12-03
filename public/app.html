@@ -17,7 +17,7 @@ header select{flex:1;min-width:0}
 main{flex:1;min-height:0;overflow:auto;padding:8px}
 .pane{display:none;height:100%}.pane.on{display:block}
 #log{height:calc(100% - 92px);overflow:auto;background:var(--logbg);border:1px solid var(--line);border-radius:6px;padding:6px;font:12px ui-monospace,monospace;word-break:break-word}
-#log div{margin:1px 0}.chat{color:var(--chat)}.error{color:var(--err)}.sonar{color:var(--warn)}.auth{color:var(--auth)}.system{color:var(--dim)}.mc{color:var(--mc)}
+#p-console{position:relative}#newpill{position:absolute;right:14px;bottom:62px;z-index:5;border:0;border-radius:16px;padding:6px 12px;background:var(--accent);color:#fff;font-weight:700;box-shadow:0 2px 8px #0008}#log div{margin:1px 0}.chat{color:var(--chat)}.error{color:var(--err)}.sonar{color:var(--warn)}.auth{color:var(--auth)}.system{color:var(--dim)}.mc{color:var(--mc)}
 .row{display:flex;gap:6px;margin:6px 0;align-items:center}
 input,select.f{background:var(--logbg);color:var(--txt);border:1px solid var(--line2);border-radius:6px;padding:9px;font-size:14px}
 input.grow{flex:1;min-width:0}
@@ -115,7 +115,7 @@ body.home #home{display:flex}
 <div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="ctl">Controls</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
 <main>
  <section class="pane on" id="p-console">
-  <div id="log"></div>
+  <div id="log"></div><button id="newpill" style="display:none" aria-label="Jump to newest lines">↓ new lines</button>
   <div class="row"><input id="cmd" class="grow" placeholder="Chat, /command or .command (.help)" autocomplete="off"><button class="b" id="send">Send</button></div>
   <div class="macros" id="macros"></div>
  </section>
@@ -281,7 +281,8 @@ function drawBots(){const s=$('botsel');const keep=sel;s.innerHTML='';if(!bots.l
  const b=bots.find(x=>x.id==sel);$('startstop').textContent=b&&b.state!=='stopped'?'Stop':'Start'}
 $('botsel').onchange=e=>{sel=Number(e.target.value);sock.emit('subscribe',sel);$('log').innerHTML='';drawBots()};
 $('startstop').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b)return;api('POST',`/bots/${sel}/${b.state!=='stopped'?'stop':'start'}`).catch(e=>say(e.message))};
-function addLog(l){const d=document.createElement('div');d.className=l.type||'';d.textContent=(l.time?l.time.slice(-8)+' ':'')+(l.msg||'');const L=$('log');const atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-24;L.appendChild(d);while(L.childElementCount>200)L.firstChild.remove();if(atEnd)L.scrollTop=L.scrollHeight}
+function addLog(l){const d=document.createElement('div');d.className=l.type||'';d.textContent=(l.time?l.time.slice(-8)+' ':'')+(l.msg||'');const L=$('log');const atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-24;L.appendChild(d);while(L.childElementCount>200)L.firstChild.remove();if(atEnd){L.scrollTop=L.scrollHeight;$('newpill').style.display='none'}else $('newpill').style.display='block'}
+window.addEventListener('load',()=>{const L=$('log'),P=$('newpill');P.onclick=()=>{L.scrollTop=L.scrollHeight;P.style.display='none'};L.addEventListener('scroll',()=>{if(L.scrollTop+L.clientHeight>=L.scrollHeight-24)P.style.display='none'})});
 // ---- console
 const sendCmd=line=>{if(!sel||!line.trim())return;api('POST',`/bots/${sel}/command`,{line}).catch(e=>addLog({type:'error',msg:e.message}))};
 $('send').onclick=()=>{sendCmd($('cmd').value);$('cmd').value=''};$('cmd').onkeydown=e=>{if(e.key==='Enter')$('send').onclick()};
