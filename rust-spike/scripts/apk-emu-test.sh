@@ -25,10 +25,10 @@ J
 (cd fake && setsid nohup python3 -m http.server 8099 --bind 0.0.0.0 >/tmp/fake.log 2>&1 </dev/null &)
 sleep 2
 adb logcat -c
-adb shell am start -n gg.afk.rust/.MainActivity --es host 10.0.2.2 --ei count 1 --es prefix Cmp --ez autostart true \
-  --es env "WEBUI_TEST=1
-RECONNECT=1" \
-  --es update_api http://10.0.2.2:8099/releases.json --ez update_download true
+adb shell "am start -n gg.afk.rust/.MainActivity --es host 10.0.2.2 --ei count 1 --es prefix Cmp --ez autostart true \
+  --es env 'WEBUI_TEST=1
+RECONNECT=1' \
+  --es update_api http://10.0.2.2:8099/releases.json --ez update_download true"
 t0=$(date +%s)
 while [ $(( $(date +%s) - t0 )) -lt 150 ]; do
   grep -q "Cmp0 joined the game" /tmp/mc/log.txt 2>/dev/null && break
