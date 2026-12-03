@@ -50,7 +50,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
 </style><script>try{const t=localStorage.getItem('afk-theme');if(t&&/^[\w-]+$/.test(t)){const l=document.createElement('link');l.rel='stylesheet';l.id='themelink';l.href='/themes/'+t+'.css';document.head.appendChild(l)}}catch(e){}</script>
 </head><body>
 <div id="root">
-<header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span></header>
+<header><button id="menu">☰</button><select id="botsel"></select><button id="startstop">Start</button><span id="live">...</span><span id="ver" style="font-size:11px;color:var(--dim);margin-left:4px"></span></header>
 <div id="msa" style="display:none;margin:6px 8px;padding:8px;border:2px solid var(--accent);border-radius:8px;background:var(--panel);font-size:13px"></div>
 <div id="human"><button id="cclose" title="Dismiss" style="position:absolute;top:4px;right:6px;background:none;border:0;color:var(--err);font-size:16px;font-weight:700;cursor:pointer;padding:2px 6px">✕</button><b style="color:var(--warn)">Needs a human: captcha</b><div style="font-size:12px;color:var(--dim)">The server wants a map captcha. Read the image and type the answer. The bot never solves it itself. Own servers only.</div><canvas id="cimg" width="128" height="128" style="width:128px;height:128px;image-rendering:pixelated;display:none" title="tap to enlarge"></canvas><div class="row" style="margin-top:6px"><input id="cans" class="grow" maxlength="16" placeholder="Answer" autocomplete="off" autocapitalize="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="b" id="csub">Submit</button></div><div id="cmsg" style="font-size:12px;color:var(--warn)"></div></div>
 <div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="ctl">Controls</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
@@ -214,6 +214,7 @@ $('send2').onclick=()=>{sendCmd($('cmd2').value);$('cmd2').value=''};$('cmd2').o
 let logCursor=0;
 function onBots(b){bots=b;drawBots();if(tab==='set')drawSettings();if(tab==='more')drawMore();const cb=bots.find(x=>x.id==sel);if(cb&&!(cb.status&&cb.status.captcha))human(cb)}
 async function poll(){let d=null;try{const r=await fetch('/api/poll?bot='+(sel==null?'':sel)+'&after='+logCursor);d=await r.json();$('live').textContent='live'}catch(e){$('live').textContent='offline'}
+ if(d&&d.version)$('ver').textContent='v'+d.version
  if(d){if(d.bots)onBots(d.bots);(d.logs||[]).forEach(l=>{if(l.seq>logCursor)logCursor=l.seq;addLog(l)});if(d.state&&d.state.id===sel)human(d.state)}
  setTimeout(poll,800)}
 function connect(){poll()}

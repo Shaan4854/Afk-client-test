@@ -36,6 +36,14 @@ s=re.sub(r'(vehicle:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(on if mode=='checks' el
 s=re.sub(r'(map-captcha:\n(?:.*\n)*?\s+timing: )\w+', r'\1'+(off if mode=='checks' else on), s, count=1)
 s=re.sub(r'max-duration: \d+', 'max-duration: 20000', s, count=1)
 s=re.sub(r'debug-xyz-positions: \w+','debug-xyz-positions: true',s)
+# Known-answer mode (own CI server only): a one-letter alphabet makes every
+# captcha answer "aaa" or "aaaa", so the E2E pass test can type it like a
+# human. Longer window + more tries for slow emulators.
+if os.environ.get('SONAR_ALPHABET'):
+    s=re.sub(r'alphabet: .*', 'alphabet: '+os.environ['SONAR_ALPHABET'], s, count=1)
+    assert os.environ['SONAR_ALPHABET'] in [l.split(': ',1)[1].strip() for l in s.splitlines() if l.strip().startswith('alphabet:')], 'alphabet key not found in Sonar config'
+    s=re.sub(r'max-duration: \d+', 'max-duration: 90000', s, count=1)
+    s=re.sub(r'max-tries: \d+', 'max-tries: 10', s, count=1)
 open(p,'w').write(s)
 PY
 grep -n "timing:\|max-duration\|^  [a-z-]*:$" $CFG | head -40

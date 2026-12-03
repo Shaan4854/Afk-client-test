@@ -1245,6 +1245,26 @@ async fn inv_actions(mut bot: Client) {
 /// Autoclicker (F9): attack the nearest live monster within 4 blocks.
 /// Same query pattern as azalea's own killaura example (0.11.0).
 pub(crate) static CTRL_BOTS: OnceLock<Mutex<HashMap<String, Client>>> = OnceLock::new();
+
+/// Build label baked in by CI (AFK_BUILD = workflow run number), shown in the
+/// app's top bar so a screenshot proves which build is running.
+pub fn build_version() -> &'static str {
+    option_env!("AFK_BUILD").unwrap_or("dev")
+}
+
+/// Play-state packet counter per bot (cfg name), for the stuck-connect
+/// diagnostics: after "config: finished" it tells whether ANY bytes arrive.
+pub(crate) static PLAY_PKTS: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+
+pub(crate) fn play_packets(name: &str) -> u64 {
+    PLAY_PKTS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap()
+        .get(name)
+        .copied()
+        .unwrap_or(0)
+}
 static CTRL_STARTED: OnceLock<()> = OnceLock::new();
 static WIN_TITLE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
 
@@ -1720,6 +1740,11 @@ pub(crate) fn join_opts_from_env() -> azalea::JoinOpts {
 pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Result<()> {
     match event {
         Event::Init => {
+            PLAY_PKTS
+                .get_or_init(|| Mutex::new(HashMap::new()))
+                .lock()
+                .unwrap()
+                .insert(webui::cfg_name(&bot.profile.name), 0);
             // Client created: tcp + handshake + login accepted by the server,
             // the world just has not loaded yet.
             webui::log_push(&bot.profile.name, "system", "[*] Login accepted by the server, entering world...");
@@ -1824,6 +1849,19 @@ pub(crate) async fn handle(bot: Client, event: Event, _s: State) -> anyhow::Resu
             }
         }
         Event::Packet(pkt) => {
+            {
+                let name = webui::cfg_name(&bot.profile.name);
+                let mut m = PLAY_PKTS
+                    .get_or_init(|| Mutex::new(HashMap::new()))
+                    .lock()
+                    .unwrap();
+                let n = m.entry(name.clone()).or_insert(0);
+                *n += 1;
+                if *n == 1 {
+                    drop(m);
+                    webui::log_push(&name, "system", "play: first packets arriving (server moved us past configuration)");
+                }
+            }
             // Surface the server's title/subtitle/action-bar messages in the
             // console too, like the Node client does (Sonar & friends talk
             // through the action bar).

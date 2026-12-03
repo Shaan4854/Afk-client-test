@@ -132,12 +132,15 @@ pub fn log_push(bot: &str, kind: &str, msg: &str) {
 
 static NEEDS_HUMAN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 pub fn set_needs_human(name: &str, on: bool) {
+    // Normalize to the cfg name: callers pass the profile name (from azalea
+    // events) or the cfg name (UI/API), and bot_json checks the cfg name.
+    let name = cfg_name(name);
     let set = NEEDS_HUMAN.get_or_init(|| Mutex::new(HashSet::new()));
     let mut set = set.lock().unwrap();
     if on {
-        set.insert(name.to_string());
+        set.insert(name);
     } else {
-        set.remove(name);
+        set.remove(&name);
     }
 }
 
@@ -233,7 +236,16 @@ pub fn toggle_get(name: &str, key: &str) -> bool {
 
 fn bot_json(id: usize, c: &BotCfg) -> serde_json::Value {
     let client = live_bot(&c.name);
-    let running = client.is_some() && !crate::is_stopped(&c.name);
+    // A bot counts as running while its session thread is alive too, not only
+    // after join: otherwise the header/button showed "stopped"/Start through
+    // the whole connect (the phone bug). SPAWNING stays set for the session's
+    // whole life, including reconnect waits.
+    let spawning = SPAWNING
+        .get_or_init(|| Mutex::new(HashSet::new()))
+        .lock()
+        .unwrap()
+        .contains(&c.name);
+    let running = (client.is_some() || spawning) && !crate::is_stopped(&c.name);
     let needs = NEEDS_HUMAN
         .get_or_init(|| Mutex::new(HashSet::new()))
         .lock()
@@ -454,7 +466,7 @@ async fn route(method: &str, target: &str, body: &[u8]) -> (String, String, Vec<
                     serde_json::json!({"id": i, "status": b.get("status").cloned().unwrap_or(serde_json::json!({}))})
                 })
             });
-            ok(serde_json::json!({"bots": bots_json(), "logs": logs, "state": state}))
+            ok(serde_json::json!({"bots": bots_json(), "logs": logs, "state": state, "version": crate::build_version()}))
         }
         ("POST", ["api", "bots"]) => add_bot(jbody()).await,
         ("DELETE", ["api", "bots", id]) => match id.parse::<usize>() {
@@ -723,6 +735,10 @@ async fn session(err_name: &str, username: &str, host: &str, auth: &str, notify:
     } else {
         azalea::Account::offline(username)
     };
+    // Map cfg name <-> account username for BOTH auth modes: the UI name
+    // often differs from the Minecraft name (e.g. "Shaan" vs "Void_Real_Me"),
+    // and every name-keyed lookup (live_bot, logs, needsHuman) depends on it.
+    set_profile_name(err_name, &account.username);
     // DNS with full visibility: which resolver path answered, SRV or A. On
     // networks that hijack DNS (game hostnames answering with a wrong IP, SRV
     // queries dropped) these lines are the whole diagnosis.
@@ -788,13 +804,15 @@ async fn session(err_name: &str, username: &str, host: &str, auth: &str, notify:
     let watchdog = async move {
         tokio::time::sleep(std::time::Duration::from_secs(20)).await;
         if !crate::joined_since(&wd_name, started_at) {
-            log_push(&wd_name, "error", "still connecting after 20s: waiting on the server (handshake/login). A stuck attempt restarts itself at 60s");
+            let n = crate::play_packets(&wd_name);
+            log_push(&wd_name, "error", &format!("still connecting after 20s ({n} play packets): waiting on the server (handshake/login). A stuck attempt restarts itself at 60s"));
         }
         tokio::time::sleep(std::time::Duration::from_secs(40)).await;
         if crate::joined_since(&wd_name, started_at) {
             std::future::pending::<()>().await
         } else {
-            log_push(&wd_name, "error", "connect attempt stuck for 60s (server held the connection without finishing login); starting a fresh attempt");
+            let n = crate::play_packets(&wd_name);
+            log_push(&wd_name, "error", &format!("connect attempt stuck for 60s ({n} play packets; server held the connection without finishing login); starting a fresh attempt"));
         }
     };
     tokio::pin!(watchdog);

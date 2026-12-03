@@ -48,6 +48,7 @@ jobs:
         working-directory: rust-spike
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          AFK_BUILD: ${{ github.run_number }}
         run: cargo ndk -t arm64-v8a -t x86_64 build --release 2>&1 | tail -60; ls -la target/aarch64-linux-android/release/azalea-spike target/x86_64-linux-android/release/azalea-spike
       - uses: actions/upload-artifact@v4
         with:
@@ -443,6 +444,40 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: apk-battlepie-out, path: "apk-bp/", if-no-files-found: warn }
+
+  apk-captcha:
+    # Full E2E map-captcha PASS on our own Sonar server (real Sonar plugin,
+    # one-letter alphabet -> the answer is known: "aaa"/"aaaa"). The signed
+    # release APK runs in the emulator, the bot is started through the app's
+    # own web-UI API (the phone's Start path), the test waits for the captcha
+    # banner, submits the known answer through the same API the banner's
+    # Submit button uses, and asserts the bot verifies and stays joined.
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: rust-apk, path: apk-in }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Captcha pass E2E (own Sonar, known answer)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: default
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash rust-spike/scripts/apk-captcha-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: apk-captcha-out, path: "apk-cap/", if-no-files-found: warn }
 
   ui-reconnect:
     runs-on: ubuntu-latest
