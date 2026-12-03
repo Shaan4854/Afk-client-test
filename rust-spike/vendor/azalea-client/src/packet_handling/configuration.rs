@@ -126,6 +126,11 @@ pub fn process_packet_events(ecs: &mut World) {
                     .expect(
                         "we should be in the right state and encoding this packet shouldn't fail",
                     );
+                crate::preplay::note("config: finish ack queued for write".to_string());
+                crate::raw_connection::RAW_AFTER_CONFIG
+                    .store(0, std::sync::atomic::Ordering::Relaxed);
+                crate::raw_connection::ARM_FIRST_RAW
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
                 raw_conn.set_state(ConnectionProtocol::Game);
 
                 // these components are added now that we're going to be in the Game state

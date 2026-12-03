@@ -136,6 +136,12 @@ impl RawConnectionReader {
         loop {
             match read_conn.read().await {
                 Ok(raw_packet) => {
+                    RAW_AFTER_CONFIG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if ARM_FIRST_RAW.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                        let peek: Vec<u8> = raw_packet.iter().take(24).copied().collect();
+                        *FIRST_RAW_AFTER_CONFIG.lock().unwrap() =
+                            Some((raw_packet.len(), peek));
+                    }
                     self.incoming_packet_queue.lock().push(raw_packet);
                     // tell the client to run all the systems
                     if self.run_schedule_sender.send(()).is_err() {
@@ -153,6 +159,15 @@ impl RawConnectionReader {
         }
     }
 }
+
+/// Diagnostics for the post-configuration stall seen on one Android device:
+/// raw packets read after config finished, an arm flag, and a peek at the
+/// first post-config packet's bytes (set by the configuration handler).
+pub static RAW_AFTER_CONFIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+pub static ARM_FIRST_RAW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[allow(clippy::type_complexity)]
+pub static FIRST_RAW_AFTER_CONFIG: std::sync::Mutex<Option<(usize, Vec<u8>)>> =
+    std::sync::Mutex::new(None);
 
 impl RawConnectionWriter {
     /// Consume the [`ServerboundGamePacket`] queue and actually write the
