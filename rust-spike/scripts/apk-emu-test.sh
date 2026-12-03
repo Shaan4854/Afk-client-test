@@ -91,7 +91,7 @@ python3 - "$W" "$SCALE" <<'PY' > /tmp/tabs.env
 import sys
 w = int(sys.argv[1]); sc = float(sys.argv[2])
 cssw = w / sc
-y = int((45 + 24) * sc)
+y = int((45 + 24 + 24) * sc)  # header + half the tab bar + the Android status bar
 for i, name in enumerate(["console", "inventory", "map", "controls", "settings", "more"]):
     print(f'TAP_{name.upper()}="{int((i + 0.5) * cssw / 6 * sc)} {y}"')
 PY
@@ -105,6 +105,12 @@ shot_tab $TAP_MAP map || true
 # corner, never hides the controls. Enable the CI-only needs-human flag,
 # then check the banner + X on the Controls tab (d-pad must stay visible).
 curl -sf -X POST http://127.0.0.1:8765/api/bots/0/test-human -H 'Content-Type: application/json' -d '{"on":true}' || true
+t0=$(date +%s)
+while [ $(( $(date +%s) - t0 )) -lt 15 ]; do
+  curl -sf "http://127.0.0.1:8765/api/poll?bot=0&after=0" | grep -q '"needsHuman":"captcha"' && break
+  sleep 2
+done
+curl -sf "http://127.0.0.1:8765/api/poll?bot=0&after=0" > apk-out/api-poll-captcha.json || true
 shot_tab $TAP_CONTROLS controls
 sleep 3
 adb exec-out screencap -p > apk-out/app-captcha-raw.png
@@ -196,12 +202,13 @@ try:
 except Exception: sys.exit(1)
 " && echo true || echo false)
 apiwin=$(grep -q 'Game Menu' apk-out/api-window.json && echo true || echo false)
+apicap=$(grep -q '"needsHuman":"captcha"' apk-out/api-poll-captcha.json && echo true || echo false)
 newer=$(has "UPDATE-CHECK latest=$((CUR+1000)) current=$CUR newer=true")
 dl=$(grep -E "UPDATE-DOWNLOADED bytes=[0-9]{6,} pkg=gg.afk.rust apkVersionCode=$CUR" apk-out/logcat.txt >/dev/null && echo true || echo false)
 notnewer=$(has "UPDATE-CHECK latest=$CUR current=$CUR newer=false")
 stopped=$(has "stop requested")
 shaok=$(has "UPDATE-SHA256-OK")
 ok=true
-for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok $apibots $apichat $apimoved $apiwin; do [ "$v" = true ] || ok=false; done
-echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"webui_bots_running\":$apibots,\"webui_chat_sent\":$apichat,\"webui_move\":$apimoved,\"webui_window_title\":$apiwin,\"ok\":$ok}" | tee apk-out/result.jsonl
+for v in $joined $left $inst $newer $dl $notnewer $stopped $menuopen $menuinapp $menunamed $appclick $shaok $apibots $apichat $apimoved $apiwin $apicap; do [ "$v" = true ] || ok=false; done
+echo "{\"test\":\"APK-release-emulator\",\"version_code\":$CUR,\"installed\":$inst,\"bot_joined_via_app\":$joined,\"update_newer_detected\":$newer,\"update_apk_downloaded_and_valid\":$dl,\"update_not_offered_when_current\":$notnewer,\"stop_from_app\":$stopped,\"bot_left_after_stop\":$left,\"menu_opened\":$menuopen,\"menu_rendered_in_app\":$menuinapp,\"menu_slots_named\":$menunamed,\"menu_click_from_app\":$appclick,\"update_sha256_verified\":$shaok,\"webui_bots_running\":$apibots,\"webui_chat_sent\":$apichat,\"webui_move\":$apimoved,\"webui_window_title\":$apiwin,\"webui_captcha_flag\":$apicap,\"ok\":$ok}" | tee apk-out/result.jsonl
 [ "$ok" = true ]

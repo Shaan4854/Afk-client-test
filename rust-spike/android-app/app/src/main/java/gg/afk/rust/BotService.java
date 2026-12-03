@@ -121,7 +121,14 @@ public class BotService extends Service {
             return START_NOT_STICKY;
         }
         goForeground();
-        if (running) return START_STICKY;
+        synchronized (BotService.class) {
+            // Two START intents arriving together (app onCreate + autostart
+            // extra) must not launch the binary twice: the second instance's
+            // bot joins, kicks the first with duplicate_login, and both
+            // binaries race for the web UI port.
+            if (running) return START_STICKY;
+            running = true;
+        }
         final String host;
         final int count;
         final String prefix;
@@ -149,7 +156,6 @@ public class BotService extends Service {
     }
 
     private void runBots(String host, int count, String prefix, String env, String macros) {
-        running = true;
         stateJson = "";
         getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("was_running", true).apply();
         lockCpu();
