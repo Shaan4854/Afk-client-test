@@ -76,16 +76,20 @@ for ANS in aaa aaaa; do
   curl -s -X POST http://127.0.0.1:8765/api/bots/$ID/captcha -H 'Content-Type: application/json' \
     -d "{\"answer\":\"$ANS\"}" | tee -a apk-cap/answers.json
   t0=$(date +%s)
-  while [ $(( $(date +%s) - t0 )) -lt 25 ]; do
+  while [ $(( $(date +%s) - t0 )) -lt 12 ]; do
     curl -s "http://127.0.0.1:8765/api/poll?bot=$ID&after=0" > apk-cap/api-poll.json || true
     # Pass = the designed Sonar kick after a successful verification. The
     # stale "joined" log line is present from the first limbo join and the
     # banner flag clears optimistically on submit, so neither proves a pass.
     if grep -q 'successfully passed the verification' apk-cap/api-poll.json; then PASS=1; break; fi
-    sleep 2
+    # A known miss is reported within a second. Send the next length at once:
+    # sitting out a long window hits Sonar's own ~30s verification cutoff and
+    # the second answer then lands on a dead connection (n130/n132).
+    grep -qi 'wrong answer' apk-cap/api-poll.json && break
+    sleep 1
   done
   [ $PASS -eq 1 ] && break
-  echo "answer $ANS did not pass within 25s, trying the next length"
+  echo "answer $ANS did not pass within 12s, trying the next length"
 done
 
 # 5. Stay-joined proof: 15s of quiet, then final state + screenshot + logs.
@@ -114,6 +118,7 @@ if [ $STOPOK -ne 1 ]; then
 fi
 
 # Assertions.
+cp "$LOG" apk-cap/mc-server-log.txt 2>/dev/null || true
 [ $PASS -eq 1 ] || { echo "FAIL: bot never passed the captcha"; exit 1; }
 grep -q "captcha answer sent by the human" apk-cap/api-poll.json || { echo "FAIL: no answer-relay console line"; exit 1; }
 grep -q "EmuCap joined the game" "$LOG" || { echo "FAIL: server never saw the join"; exit 1; }

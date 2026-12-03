@@ -35,6 +35,10 @@ while [ $(( $(date +%s) - t0 )) -lt 150 ]; do
   sleep 3
 done
 sleep 10
+# RAM footprint with 1 bot idle joined on a server (compare with the Node app).
+adb shell dumpsys meminfo gg.afk.rust > apk-out/meminfo-1bot-idle.txt 2>&1 || true
+echo "MEMINFO-1BOT-IDLE-PSS: $(grep -m1 'TOTAL PSS' apk-out/meminfo-1bot-idle.txt || true)"
+grep -m1 'gg.afk.rust (pid' apk-out/meminfo-1bot-idle.txt || true
 adb exec-out screencap -p > apk-out/app-running.png
 adb logcat -d -s AFKRUST:I > apk-out/logcat-1.txt
 # Web UI: the binary serves the app on 127.0.0.1:8765; reach it over adb forward.

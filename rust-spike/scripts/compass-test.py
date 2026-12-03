@@ -126,7 +126,18 @@ def e_autoaim():
                 break
             time.sleep(1)
         time.sleep(1)
+        # Arena hygiene: superflat slimes spawn during the 18s macro wait and
+        # have slain the fresh bot 3s after join (n132), and a leftover cz
+        # zombie from a previous try steals the auto-aim. Keep the bot
+        # invulnerable, keep exactly one zombie, keep killing slimes through
+        # the wait so the nearest hostile at click time is always the zombie.
+        console("effect give Cmp0 minecraft:resistance 1000000 4 true")
+        console("kill @e[tag=cz]")
+        console("kill @e[type=slime]")
         console("execute at Cmp0 run summon zombie ~ ~ ~-2.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"cz\"]}")
+        for _ in range(8):
+            time.sleep(2)
+            console("kill @e[type=slime]")
         time.sleep(1)
         console("data get entity @e[tag=cz,limit=1] Health")
         console("data get entity @e[tag=cz,limit=1] Pos")

@@ -44,6 +44,10 @@ if os.environ.get('SONAR_ALPHABET'):
     assert os.environ['SONAR_ALPHABET'] in [l.split(': ',1)[1].strip() for l in s.splitlines() if l.strip().startswith('alphabet:')], 'alphabet key not found in Sonar config'
     s=re.sub(r'max-duration: \d+', 'max-duration: 90000', s, count=1)
     s=re.sub(r'max-tries: \d+', 'max-tries: 10', s, count=1)
+    # Insurance for slow emulators: an idle client mid-captcha must not hit
+    # Sonar's idle-packet cutoffs before the test types the answer.
+    s=re.sub(r'read-timeout: \d+', 'read-timeout: 60000', s, count=1)
+    s=re.sub(r'write-timeout: \d+', 'write-timeout: 60000', s, count=1)
 open(p,'w').write(s)
 PY
 grep -n "timing:\|max-duration\|^  [a-z-]*:$" $CFG | head -40
