@@ -40,6 +40,26 @@ sample() { # $1 = target bot count
   adb exec-out screencap -p > $OUT/0${want}-dashboard-$want-bots.png
 }
 sample 1; sample 3; sample 5
+tap_text() { # tap the center of the UI node whose text is "$1"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  python3 - "$1" <<'PYTAP'
+import re,sys
+x=open('/tmp/ui.xml').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x):
+    if m.group(1).strip().lower().startswith(sys.argv[1].lower()):
+        x1,y1,x2,y2=map(int,m.groups()[1:]);print(f"{(x1+x2)//2} {(y1+y2)//2}");sys.exit(0)
+sys.exit(1)
+PYTAP
+}
+# Real-device look of the redesigned UI with 5 live bots: Home list (05 above), open a bot card, Inventory, Settings. Non-fatal: screenshots only.
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true; sleep 2
+adb exec-out screencap -p > $OUT/06-home.png || true
+XY=$(tap_text "emu1") && adb shell input tap $XY || echo "emu1 card not found"; sleep 3
+adb exec-out screencap -p > $OUT/07-bot-console.png || true
+XY=$(tap_text "Inventory") && adb shell input tap $XY || echo "Inventory tab not found"; sleep 4
+adb exec-out screencap -p > $OUT/08-inventory.png || true
+XY=$(tap_text "Settings") && adb shell input tap $XY || echo "Settings tab not found"; sleep 3
+adb exec-out screencap -p > $OUT/09-settings.png || true
 # Dashboard page must show bots: read the live DOM state through the API as well
 api localhost:3000/api/bots | jq -c '.[]|{id,name,state,connected:.status.connected,pid}' >> $OUT/bots.jsonl
 cat $OUT/metrics.md
@@ -79,4 +99,12 @@ sleep 4; adb exec-out screencap -p > $OUT/update-3-installer.png || true
 XY=$(tap_text "Cancel") && adb shell input tap $XY || adb shell input keyevent KEYCODE_BACK || true
 adb logcat -d | grep -i 'update' | head -10 > $OUT/update-logcat.txt || true
 echo "| updater | downloaded bytes: $SZ (mock feed, install prompt opened; user confirm not tapped in CI) |" >> $OUT/metrics.md
+# Remote mode: a second engine on the runner plays "the user's VPS". The app is switched to remote mode through its prefs and must load that dashboard,
+# without starting the local engine again (the local bots keep running in their own service).
+if [ -n "${REMOTE_TOKEN:-}" ]; then
+  adb shell am force-stop $PKG; sleep 2
+  adb shell run-as $PKG sh -c "sed -i 's#</map>#<string name=\"mode\">remote</string><string name=\"rurl\">http://10.0.2.2:3001</string><string name=\"rtoken\">$REMOTE_TOKEN</string></map>#' shared_prefs/afk.xml" || echo "prefs edit failed"
+  adb shell am start -n $PKG/.MainActivity --ez noprompt true >/dev/null; sleep 12
+  adb exec-out screencap -p > $OUT/10-remote-mode.png || true
+fi
 [ "$SZ" -gt 1000000 ] || { echo "updater download failed (size $SZ)"; exit 1; }

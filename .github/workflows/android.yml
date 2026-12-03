@@ -95,6 +95,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Second engine on the runner = the user's VPS for the Remote mode test
+        run: |
+          mkdir -p /tmp/remote-data; export AFK_DATA=/tmp/remote-data
+          echo "REMOTE_TOKEN=$(node -e "console.log(require('./src/manager/crypto').ADMIN_TOKEN)")" >> $GITHUB_ENV
+          (AFK_DATA=/tmp/remote-data PORT=3001 HOST=0.0.0.0 nohup node manager.js > /tmp/remote-engine.log 2>&1 &) ; sleep 6; curl -fsS localhost:3001/api/health
       - name: Run the app in an emulator, measure 1 / 3 / 5 bots
         timeout-minutes: 12
         continue-on-error: true  # the emulator action can hang on teardown after the script finished; the next step judges the evidence files
