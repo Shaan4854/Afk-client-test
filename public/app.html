@@ -129,7 +129,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  </div>
 </div>
 <div id="drawer"><button class="g" id="closedrawer">✕ Close</button>
- <h4>Add bot</h4>
+ <h4 id="dtitle">Add bot</h4><div class="row"><button class="g" id="editbot">Edit selected bot</button><button class="g" id="canceledit" style="display:none">Cancel edit</button></div>
  <label class="f">Name</label><input id="n_name" class="grow" style="width:100%">
  <label class="f">Server host (your own server)</label><input id="n_host" style="width:100%" placeholder="10.0.2.2 or your server">
  <label class="f">Port</label><input id="n_port" value="25565" style="width:100%">
@@ -274,7 +274,16 @@ $('followb').onclick=()=>{const n=$('players').value;if(!n){inv('follow',{stop:t
 // ---- drawer: add/delete bots
 $('menu').onclick=()=>$('drawer').classList.add('on');$('closedrawer').onclick=()=>$('drawer').classList.remove('on');
 $('classic').href='/index.html#t='+tok;
-$('addbot').onclick=()=>{api('POST','/bots',{name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value,password:$('n_pass').value,auth:$('n_auth').value,via:$('n_via').checked,proxy:$('n_proxy').value,joinCommand:$('n_join').value}).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
+let editId=null;
+function setEdit(b){editId=b?b.id:null;$('dtitle').textContent=b?'Edit bot: '+b.name:'Add bot';$('addbot').textContent=b?'Save changes':'Add bot';$('canceledit').style.display=b?'':'none';$('editbot').style.display=b?'none':'';$('delbot').style.display=b?'none':'';
+ if(b){$('n_name').value=b.name||'';$('n_host').value=b.host||'';$('n_port').value=b.port||25565;$('n_user').value=b.username||'';$('n_pass').value='';$('n_pass').placeholder=b.hasPassword?'(saved, leave blank to keep)':'Password (optional)';$('n_auth').value=b.auth||'offline';$('n_proxy').value='';$('n_proxy').placeholder=b.proxy?b.proxy+' (leave blank to keep, type none to remove)':'socks5://host:1080';$('n_join').value=b.joinCommand||'';$('n_via').checked=!!b.via;$('n_ver').value=b.version||'1.21.4';$('dmsg').textContent=(b.status&&b.status.connected?'Bot is running: changes apply after Stop then Start.':'')}
+ else{['n_name','n_host','n_user','n_pass','n_proxy','n_join'].forEach(i=>$(i).value='');$('n_port').value='25565';$('n_ver').value='1.21.4';$('n_pass').placeholder='';$('n_proxy').placeholder='socks5://host:1080';$('dmsg').textContent=''}}
+$('editbot').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b){$('dmsg').textContent='Pick a bot at the top first';return}setEdit(b)};$('canceledit').onclick=()=>setEdit(null);
+$('addbot').onclick=()=>{const body={name:$('n_name').value||$('n_user').value,host:$('n_host').value,port:Number($('n_port').value)||25565,username:$('n_user').value,version:$('n_ver').value,auth:$('n_auth').value,via:$('n_via').checked,joinCommand:$('n_join').value};
+ if(editId!=null){if($('n_pass').value)body.password=$('n_pass').value;const px=$('n_proxy').value.trim();if(px)body.proxy=px.toLowerCase()==='none'?'':px;
+  api('PATCH','/bots/'+editId,body).then(()=>{setEdit(null);$('dmsg').textContent='Saved. If the bot is running, Stop then Start to apply.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message);return}
+ body.password=$('n_pass').value;body.proxy=$('n_proxy').value;
+ api('POST','/bots',body).then(()=>{$('dmsg').textContent='Added. Pick it at the top and press Start.';$('drawer').classList.remove('on')}).catch(e=>$('dmsg').textContent=e.message)};
 $('delbot').onclick=()=>{if(sel&&confirm('Delete this bot?'))api('DELETE','/bots/'+sel).catch(e=>$('dmsg').textContent=e.message)};
 // ---- themes: the 10 Stitch themes land as /themes/<id>.css files (variables only); the picker lists themes/index.json
 function applyTheme(id){let l=document.getElementById('themelink');if(!id){l&&l.remove();return}if(!l){l=document.createElement('link');l.rel='stylesheet';l.id='themelink';document.head.appendChild(l)}l.href='/themes/'+id+'.css'}

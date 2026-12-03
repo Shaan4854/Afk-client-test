@@ -84,6 +84,16 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   await ev(`(()=>{const d=document.getElementById('drawer');d.classList.add('on');const v=(i,x)=>document.getElementById(i).value=x;v('n_name','Ms1');v('n_host','127.0.0.1');v('n_user','MsUser');v('n_auth','microsoft');v('n_proxy','socks5://127.0.0.1:1080');v('n_join','/server a');document.getElementById('addbot').click()})()`); await until(async () => (await call('GET', '/bots')).body.find((x) => x.name === 'Ms1'));
   const nb = (await call('GET', '/bots')).body.find((x) => x.name === 'Ms1'); assert(nb && nb.auth === 'microsoft' && nb.joinCommand === '/server a' && nb.proxy.length > 0);
   console.log('[PASS] Add bot sends login type, proxy and join command');
+  await ev(`(()=>{const s=document.getElementById('botsel');s.value='${nb.id}';s.dispatchEvent(new Event('change'));document.getElementById('drawer').classList.add('on');document.getElementById('editbot').click()})()`); await sleep(400);
+  const f = JSON.parse(await ev(`JSON.stringify({t:document.getElementById('dtitle').textContent,n:document.getElementById('n_name').value,h:document.getElementById('n_host').value,u:document.getElementById('n_user').value,j:document.getElementById('n_join').value,a:document.getElementById('n_auth').value,btn:document.getElementById('addbot').textContent})`));
+  assert(f.t.startsWith('Edit bot') && f.n === 'Ms1' && f.h === '127.0.0.1' && f.u === 'MsUser' && f.j === '/server a' && f.a === 'microsoft' && f.btn === 'Save changes', 'edit form not prefilled: ' + JSON.stringify(f));
+  if (process.env.SHOT_DIR) { await ev(`['editbot','canceledit','addbot','n_name','n_host','n_join'].forEach(i=>document.getElementById(i).style.outline='3px solid red')`); fs.writeFileSync(path.join(process.env.SHOT_DIR, 'app-editbot.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); await ev(`['editbot','canceledit','addbot','n_name','n_host','n_join'].forEach(i=>document.getElementById(i).style.outline='')`); }
+  await ev(`(()=>{const v=(i,x)=>document.getElementById(i).value=x;v('n_name','Ms1-renamed');v('n_host','10.0.0.5');v('n_port','25577');v('n_join','/server b');v('n_ver','1.21.1');document.getElementById('addbot').click()})()`);
+  await until(async () => (await call('GET', '/bots')).body.find((x) => x.id === nb.id).name === 'Ms1-renamed');
+  const eb = (await call('GET', '/bots')).body.find((x) => x.id === nb.id);
+  assert(eb.host === '10.0.0.5' && eb.port === 25577 && eb.joinCommand === '/server b' && eb.version === '1.21.1' && eb.username === 'MsUser' && eb.proxy.length > 0, 'edit not saved/kept: ' + JSON.stringify(eb));
+  assert((await call('GET', '/bots')).body.filter((x) => x.name.startsWith('Ms1')).length === 1, 'edit created a duplicate bot');
+  console.log('[PASS] Edit bot: form prefilled, changes saved (name/host/port/join/version), proxy and login kept, no duplicate');
   if (process.env.SHOT_DIR) { await ev(`document.getElementById('drawer').classList.remove('on');document.querySelector('[data-t=more]').click()`); await sleep(500); fs.writeFileSync(path.join(process.env.SHOT_DIR, 'app-more.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
   chrome.kill(); process.exit(0);
 })().catch((e) => { console.log('[FAIL]', e.message); process.exit(1); });
