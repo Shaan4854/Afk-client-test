@@ -389,13 +389,16 @@ jobs:
       - name: Build spike (azalea 0.11.0+mc1.21.4)
         working-directory: rust-spike
         run: cargo build --release 2>&1 | tail -20
-      - name: Join play.battlepie.net:25565 as an offline bot for 90s
+      - name: Join Shaan's real servers as an offline bot, 90s each
         run: |
-          timeout 90 ./rust-spike/target/release/azalea-spike 1 play.battlepie.net:25565 > repro.log 2>&1 || true
-          echo "--- first 40 lines ---"; head -40 repro.log
-          echo "--- last 40 lines ---"; tail -40 repro.log
+          for hp in play.battlepie.net:25565 play.blockfun.gg:25565 play.bananamc.fun:25565; do
+            h=$(echo "$hp" | cut -d: -f1)
+            echo "=== $hp ==="
+            timeout 90 ./rust-spike/target/release/azalea-spike 1 "$hp" > "repro-$h.log" 2>&1 || true
+            head -30 "repro-$h.log"; echo "..."; tail -20 "repro-$h.log"
+          done
       - uses: actions/upload-artifact@v4
-        with: { name: battlepie-repro, path: repro.log }
+        with: { name: battlepie-repro, path: repro-*.log }
 
   gui-join:
     runs-on: ubuntu-latest

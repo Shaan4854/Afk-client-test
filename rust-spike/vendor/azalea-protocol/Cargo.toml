@@ -127,6 +127,11 @@ features = ["codec"]
 [dependencies.tracing]
 version = "0.1.41"
 
+[dependencies.reqwest]
+version = "0.12"
+default-features = false
+features = ["json", "rustls-tls"]
+
 [dependencies.trust-dns-resolver]
 version = "0.23.2"
 features = ["tokio-runtime"]
