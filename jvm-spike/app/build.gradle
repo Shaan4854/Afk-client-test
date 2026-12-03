@@ -22,3 +22,5 @@ dependencies {
     implementation project(':engine')
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
 }
+// org.cloudburstmc.math:immutable already contains every class of :api (duplicate-class check fails with both).
+configurations.configureEach { exclude group: 'org.cloudburstmc.math', module: 'api' }
