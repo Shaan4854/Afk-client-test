@@ -837,6 +837,18 @@ async fn inv_op(id: usize, op: &str, v: serde_json::Value) -> (String, String, V
                 err("no inventory")
             }
         }
+        "dropHeld" => {
+            if let Some(inv) = bot.open_inventory() {
+                let held = bot
+                    .component::<azalea::inventory::Inventory>()
+                    .selected_hotbar_slot as u16;
+                inv.click(ThrowClick::All { slot: 36 + held });
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                ok(inv_items_json(&bot))
+            } else {
+                err("no inventory")
+            }
+        }
         "useItem" => {
             let it = v.get("item").and_then(|x| x.as_str()).map(|s| s.to_string());
             let used = crate::do_use_item(&mut bot, it.as_deref()).await;

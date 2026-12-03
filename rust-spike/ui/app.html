@@ -61,6 +61,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
  </section>
  <section class="pane" id="p-inv">
   <div class="row"><button class="g" id="openchest">Open nearest chest</button><button class="g" id="useitem">Use held item</button><button class="g" id="closewin">Close window</button></div>
+  <div class="row"><button class="g" id="alclick">Left click</button><button class="g" id="arclick">Right click</button><button class="g" id="adrop">Drop held</button></div>
   <div class="row"><label style="font-size:12px;color:var(--dim)">Tap does:</label><select id="cmode"><option value="sel">Select (Hold/Drop)</option><option value="l">Left click</option><option value="r">Right click</option><option value="s">Shift-click</option><option value="d">Drop key (Q)</option><option value="n0">Swap hotbar 1</option><option value="n1">Swap hotbar 2</option><option value="n2">Swap hotbar 3</option><option value="n3">Swap hotbar 4</option><option value="n4">Swap hotbar 5</option><option value="n5">Swap hotbar 6</option><option value="n6">Swap hotbar 7</option><option value="n7">Swap hotbar 8</option><option value="n8">Swap hotbar 9</option></select></div><div id="loreinfo" style="font-size:12px;color:var(--dim);min-height:16px;padding:2px 8px"></div><div id="msg"></div>
   <div id="winbox" style="display:none"><h4 id="wintitle">Window</h4><div class="row"><label><input type="checkbox" id="shift"> Shift-click</label><span style="font-size:11px;color:#9aa8bb">long-press = right click</span></div><div id="wingrid" class="grid"></div></div>
   <div id="invbox"><h4>Armor</h4><div id="armor" class="grid" style="grid-template-columns:repeat(5,1fr);max-width:300px"></div>
@@ -74,7 +75,7 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
   <h4>Move and act</h4>
   <div id="ctlhome"></div>
  </section>
- <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div></div></section>
+ <section class="pane" id="p-map"><div id="mapwrap"><canvas id="map" width="420" height="420"></canvas><div id="mapinfo" style="font-size:12px;color:#9aa8bb;margin-top:6px">Tap the map to walk there. Yellow dot = player, red = mob.</div><div id="mapdpad"><span></span><button data-k="forward">▲</button><span></span><button data-k="left">◀</button><button id="mapstop">■</button><button data-k="right">▶</button><span></span><button data-k="back">▼</button><span></span></div></div></section>
  <section class="pane" id="p-set">
   <h4>Toggles</h4><div id="togs"></div>
   <h4>Stop conditions</h4>
@@ -204,7 +205,7 @@ M('m_vil').onclick=()=>inv('openVillager').then(r=>{const d=M('m_trades');d.inne
 {const m=M('m_pad');let last=null,moved=0,lt=null,lf=false;m.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;lf=false;lt=setTimeout(()=>{lf=true;inv('mouse',{button:'right'}).catch(()=>{})},600);m.setPointerCapture(e.pointerId)};m.onpointermove=e=>{if(!last)return;const dx=(e.clientX-last[0])*.4,dy=(e.clientY-last[1])*.4;last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);inv('lookDelta',{dx,dy}).catch(()=>{})};m.onpointerup=()=>{clearTimeout(lt);if(!lf&&moved<2)inv('mouse',{button:'left'}).catch(()=>{});last=null};m.oncontextmenu=e=>e.preventDefault()}
 M('m_schem').onclick=()=>{const a=M('m_sa').value.split(',').map(Number),b=M('m_sb').value.split(',').map(Number);inv('schematic',{x1:a[0],y1:a[1],z1:a[2],x2:b[0],y2:b[1],z2:b[2]}).then(r=>{const bin=atob(r.base64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u]));l.download=r.name;l.click();mmsg('m_drvmsg',`${r.blocks} blocks, ${r.palette} block types${r.unloadedBlocks?`, ${r.unloadedBlocks} not loaded (air)`:''}`)}).catch(e=>mmsg('m_drvmsg',e.message))};
 M('m_tr1').onclick=()=>inv('tracers',{on:true}).then(()=>mmsg('m_drvmsg','tracers on (needs 3D view)')).catch(e=>mmsg('m_drvmsg',e.message));M('m_tr0').onclick=()=>inv('tracers',{on:false}).then(()=>mmsg('m_drvmsg','tracers off')).catch(e=>mmsg('m_drvmsg',e.message));
-function placeCtl(){const c=$('ctl');c.style.display=(tab==='ctl'||tab==='inv')?'':'none';if(tab==='ctl'){$('ctlhome').appendChild(c)}else if(c.parentNode.id==='ctlhome'){$('root').appendChild(c)}}
+function placeCtl(){const c=$('ctl');c.style.display=(tab==='ctl')?'':'none';if(tab==='ctl'){$('ctlhome').appendChild(c)}else if(c.parentNode.id==='ctlhome'){$('root').appendChild(c)}}
 $('send2').onclick=()=>{sendCmd($('cmd2').value);$('cmd2').value=''};$('cmd2').onkeydown=e=>{if(e.key==='Enter')$('send2').onclick()};
 // ---- bots + socket
 let logCursor=0;
@@ -267,7 +268,11 @@ function holdOn(k){if(held.has(k))return;held.add(k);sendKey(k,true);if(!hold)ho
 function holdOff(k){if(!held.delete(k))return;sendKey(k,false);if(!held.size){clearInterval(hold);hold=null}}
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.classList.add('hold');holdOn(k)};const up=()=>{b.classList.remove('hold');holdOff(k)};b.onpointerup=up;b.onpointerleave=up;b.onpointercancel=up;b.oncontextmenu=e=>e.preventDefault()});
 for(const [id,k] of [['tsprint','sprint'],['tsneak','sneak']])$(id).onclick=()=>{const on=!held.has(k);$(id).classList.toggle('on',on);on?holdOn(k):holdOff(k)};
-$('stopbtn').onclick=()=>{[...held].forEach(holdOff);$('tsprint').classList.remove('on');$('tsneak').classList.remove('on');inv('stopGoto').then(()=>inv('follow',{stop:true})).catch(e=>say(e.message))};
+const stopMove=()=>{[...held].forEach(holdOff);$('tsprint').classList.remove('on');$('tsneak').classList.remove('on');inv('stopGoto').then(()=>inv('follow',{stop:true})).catch(e=>say(e.message))};
+$('stopbtn').onclick=stopMove;$('mapstop').onclick=stopMove;
+$('alclick').onclick=()=>inv('mouse',{button:'left'}).catch(e=>say(e.message));
+$('arclick').onclick=()=>inv('mouse',{button:'right'}).catch(e=>say(e.message));
+$('adrop').onclick=()=>inv('dropHeld').then(drawInv).catch(e=>say(e.message));
 
 $('turnl').onclick=()=>inv('lookDelta',{dx:-45,dy:0}).catch(e=>say(e.message));$('turnr').onclick=()=>inv('lookDelta',{dx:45,dy:0}).catch(e=>say(e.message));
 $('clickb').onclick=()=>inv('mouse',{button:'left'}).catch(e=>say(e.message));
