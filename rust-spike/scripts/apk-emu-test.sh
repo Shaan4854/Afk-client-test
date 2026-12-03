@@ -3,6 +3,7 @@
 # through the app against the local Paper (10.0.2.2), checks the updater against a fake GitHub releases feed
 # (newer, and not-newer), stops the bots and takes a real screenshot. Own local server only.
 set -e
+trap 'pkill -f "http.server 8099" 2>/dev/null || true' EXIT
 mkdir -p apk-out
 APK=apk-in/afk-rust.apk
 CUR=$(cat apk-in/version-code.txt)
@@ -92,7 +93,7 @@ w = int(sys.argv[1]); sc = float(sys.argv[2])
 cssw = w / sc
 y = int((45 + 24) * sc)
 for i, name in enumerate(["console", "inventory", "map", "controls", "settings", "more"]):
-    print(f"TAP_{name.upper()}={int((i + 0.5) * cssw / 6 * sc)} {y}")
+    print(f'TAP_{name.upper()}="{int((i + 0.5) * cssw / 6 * sc)} {y}"')
 PY
 . /tmp/tabs.env
 shot_tab() { adb shell input tap $1 $2; sleep 3; adb exec-out screencap -p > "apk-out/app-tab-$3.png"; }
