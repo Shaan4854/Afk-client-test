@@ -122,7 +122,7 @@ async function connect() {
     checkTimeoutInterval: 30000,
     physicsEnabled:       true,
     maxCatchupTicks:      1, // never burst-replay missed ticks (event-loop stalls from pathfinding otherwise trip Grim's Timer check)
-    hideErrors:           false,
+    hideErrors:           true,  // no per-packet stack traces on stderr; undecodable packets are summarised by the 'error' handler below
   });
 
   // ── configuration-phase client info (Sonar / strict anti-bot). Mineflayer already sends the brand in configuration; sending it twice is itself flagged. ───────────
@@ -421,7 +421,12 @@ async function connect() {
     logger.logChat(raw, motd);
 
     if (require('./captcha').isPlayerChat(raw)) return; // player chat "<name> msg" (NOT "LimboFilter >> ..." server notices)
-    if (require('./captcha').looksLikeCaptcha(text) && !state.flags.captchaPrompt) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); bus.emit('event', { name: 'captcha', text: 'Needs a human: the server wants a captcha. Open the dashboard and type the answer.' }); }
+    // The server said the human's answer was right: stop asking in the app (the bot may already be spawned, so the usual "joined" status never comes).
+    const capPass = /(passed|solved|successful|successfully verified|you (have been|are|were) verified|verification (complete|done)|correct)/.test(text) && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|try again)/.test(text);
+    if (state.flags.captchaPrompt && capPass && /(passed|solved|successful|successfully verified|you (have been|are|were) verified|verification (complete|done)|correct)/.test(text) && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|try again)/.test(text)) {
+      state.flags.captchaPrompt = false; state.flags.sonarPassed = true; logger.log('[Human] The server accepted the captcha answer.'); bus.emit('status', { needsHuman: null, captcha: null }); bus.emit('event', { name: 'captcha-passed', text: 'Captcha accepted' });
+    }
+    if (require('./captcha').looksLikeCaptcha(text) && !state.flags.captchaPrompt && !capPass) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); bus.emit('event', { name: 'captcha', text: 'Needs a human: the server wants a captcha. Open the dashboard and type the answer.' }); }
 
     const cfg = state.getConfig();
 
@@ -602,7 +607,18 @@ async function connect() {
     setTimeout(connect, delay);
   });
 
-  bot.on('error', (err) => logger.log(`[!] Error: ${err.message}`));
+  // Packets our protocol library cannot decode (e.g. world_particles on some 1.21.11 servers) are skipped by the library. Log them once with a running count instead of flooding the console, the log and the CPU.
+  { let skipped = 0; const seen = new Set();
+    bot.on('error', (err) => {
+      const m = String(err && err.message || err);
+      if (/PartialReadError|Parse error|Chunk size is|Read error for/.test(m) || (err && err.name === 'PartialReadError')) {
+        skipped++; const key = (m.match(/for ([a-z_.]+)/) || [])[1] || 'a packet';
+        if (!seen.has(key)) { seen.add(key); logger.log(`[Protocol] Could not decode ${key} from this server (library gap for this version). Skipping such packets and carrying on.`); }
+        else if (skipped % 500 === 0) logger.log(`[Protocol] ${skipped} undecodable packets skipped so far.`);
+        return;
+      }
+      logger.log(`[!] Error: ${m}`);
+    }); }
 
   return bot;
 }
