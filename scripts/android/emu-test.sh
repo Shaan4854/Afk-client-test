@@ -59,6 +59,9 @@ sleep 1
 adb exec-out screencap -p > $OUT/06-home.png || true
 XY=$(tap_text "emu1") && adb shell input tap $XY || { echo "emu1 card not found, tapping by position"; W=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); adb shell input tap $(( ${W%x*} * 35 / 100 )) $(( ${W#*x} * 31 / 100 )); }; sleep 3
 cp /tmp/ui.xml $OUT/ui-home.xml 2>/dev/null || true
+# coloured chat from the own Paper console (tellraw), so the console shot shows real Minecraft-style colours
+( echo 'tellraw @a [{"text":"[Test] ","color":"gold","bold":true},{"text":"red ","color":"red"},{"text":"green ","color":"green"},{"text":"aqua","color":"aqua","italic":true}]' > /tmp/mc/in.fifo; echo 'say plain say line' > /tmp/mc/in.fifo ) 2>/dev/null || true
+sleep 3
 adb exec-out screencap -p > $OUT/07-bot-console.png || true
 XY=$(tap_text "Inventory") && adb shell input tap $XY || echo "Inventory tab not found"; sleep 4
 adb exec-out screencap -p > $OUT/08-inventory.png || true
