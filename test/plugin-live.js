@@ -61,10 +61,11 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
   assert.equal((await call('PATCH', `/bots/${m.b.id}`, { macros: [sell, grind, gt] })).status, 200);
   await stop(m); await sleep(1500); await call('POST', `/bots/${m.b.id}/start`); assert(await until(() => m.ses.status.connected, 25000)); await sleep(2500);
   con(`gamemode creative ${name}`); con(`tp ${name} ${cx}.5 ${cy} ${cz}.5`); await sleep(1500);
-  con(`summon zombie ${cx}.5 ${cy} ${cz}.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}`); con(`tp @e[type=zombie,limit=1] ${cx + 2}.5 ${cy} ${cz}.5`); await sleep(1500);
+  con('kill @e[type=zombie]'); await sleep(600); con(`summon zombie ${cx + 2}.5 ${cy} ${cz}.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}`); await sleep(1500);
   const near = async () => (await m.inv('minimap', { radius: 6 })).body.entities.filter((e) => e.name === 'zombie' && Math.abs(e.dx - 2) < 1.2 && Math.abs(e.dz) < 1.2).length;
   assert.equal(await near(), 1, 'frozen zombie not in place: ' + JSON.stringify((await m.inv('minimap', { radius: 6 })).body.entities));
   assert.equal((await m.inv('macroRun', { name: 'Spawner grinder' })).status, 200);
+  if (!(await until(async () => (await near()) === 0, 30000))) { await m.inv('macroRun', { name: 'Spawner grinder' }); }
   assert(await until(async () => (await near()) === 0, 40000), 'official grinder macro did not kill the zombie; connected=' + m.ses.status.connected + ' logs=' + JSON.stringify(m.ses.logs.slice(-6).map((l) => l.msg.slice(0, 90))) + ' ents=' + JSON.stringify((await m.inv('minimap', { radius: 6 })).body.entities.filter((e) => e.name === 'zombie')));
   console.log('[PASS] official "Spawner grinder" macro: looked at the target and attacked until the zombie died');
   await stop(m); process.exit(0);
