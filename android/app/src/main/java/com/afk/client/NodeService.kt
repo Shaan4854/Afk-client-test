@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 import android.system.Os
+import android.system.OsConstants
 import java.io.File
 import java.security.SecureRandom
 import java.util.zip.ZipInputStream
@@ -15,6 +16,19 @@ import java.util.zip.ZipInputStream
 class NodeService : Service() {
     companion object {
         @Volatile var started = false
+        fun pageSize(): Long = try { Os.sysconf(OsConstants._SC_PAGESIZE) } catch (_: Exception) { 4096L }
+        // Why Local mode must not start on this device, or null when it may. The embedded libnode.so
+        // (nodejs-mobile v18.20.4) ships 4 KB-aligned ELF segments and SIGSEGVs on 16 KB-page devices;
+        // local_starting is the crash guard: it stays set when node-main died while starting, so the
+        // next launch refuses to crash-loop and the app offers Remote mode instead.
+        fun localUnsupportedReason(ctx: Context, forceLocal: Boolean = false): String? {
+            if (forceLocal) return null
+            val ps = pageSize()
+            if (ps > 4096L) return "This device uses ${ps / 1024} KB memory pages, which the local Node engine does not support yet."
+            val p = ctx.getSharedPreferences("afk", MODE_PRIVATE)
+            if (p.getBoolean("local_starting", false)) return "The local Node engine crashed while starting on the previous launch."
+            return null
+        }
         fun token(ctx: Context): String {
             val p = ctx.getSharedPreferences("afk", MODE_PRIVATE)
             var t = p.getString("token", null)
@@ -28,6 +42,8 @@ class NodeService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val forceLocal = intent?.getBooleanExtra("forceLocal", false) == true
+        if (localUnsupportedReason(this, forceLocal) != null) { stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("afk", "AFK bots", NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "afk").setContentTitle("AFK Client running").setContentText("Your bots stay connected while this is shown")
@@ -75,6 +91,9 @@ class NodeService : Service() {
             Os.setenv("TMPDIR", cacheDir.absolutePath, true)
             Os.setenv("HOME", filesDir.absolutePath, true)
             val data = File(filesDir, "data").absolutePath
+            // Crash guard, committed (not apply()) before the native call that may SIGSEGV the process;
+            // MainActivity clears it once /api/health answers.
+            getSharedPreferences("afk", MODE_PRIVATE).edit().putBoolean("local_starting", true).commit()
             NodeBridge.startNode(arrayOf("node", File(root, "android-main.js").absolutePath, data, token(this)))
         }, "node-main", 4 * 1024 * 1024).start()
     }

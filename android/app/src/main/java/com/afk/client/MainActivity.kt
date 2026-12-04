@@ -52,6 +52,13 @@ class MainActivity : Activity() {
     private fun prefs() = getSharedPreferences("afk", MODE_PRIVATE)
     private fun remote() = prefs().getString("mode", "local") == "remote" && !prefs().getString("rurl", "").isNullOrBlank()
 
+    private fun showRemoteFallback(reason: String) {
+        modeBtn.text = "Mode: Remote (VPS required)"
+        val safe = android.text.TextUtils.htmlEncode(reason)
+        web.loadDataWithBaseURL(null, "<html><body style='background:#0d1117;color:#c9d1d9;font-family:sans-serif;padding:28px;line-height:1.5'><h3 style='color:#f0883e;margin-top:0'>Local mode unavailable</h3><p>$safe</p><p>Tap <b>Mode</b> above to connect to your own VPS dashboard in Remote mode.</p></body></html>", "text/html", "utf-8", null)
+        if (!intent.getBooleanExtra("noprompt", false)) chooseMode()
+    }
+
     private fun load() {
         // CI screenshots can deep-link a page+tab: am start --es url "http://127.0.0.1:3000/app.html#t=<tok>&tab=map"
         intent.getStringExtra("url")?.let { web.loadUrl(it); return }
@@ -63,15 +70,26 @@ class MainActivity : Activity() {
             web.loadUrl("$u/app.html#t=" + prefs().getString("rtoken", ""))
             return
         }
+        val forceLocal = intent.getBooleanExtra("forceLocal", false)
+        NodeService.localUnsupportedReason(this, forceLocal)?.let { reason ->
+            showRemoteFallback(reason)
+            return
+        }
         web.loadDataWithBaseURL(null, "<html><body style='background:#0d1117;color:#9aa8bb;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'><div>Starting the AFK engine...<br><small>first start takes a few seconds</small></div></body></html>", "text/html", "utf-8", null)
-        startForegroundService(Intent(this, NodeService::class.java))
+        startForegroundService(Intent(this, NodeService::class.java).putExtra("forceLocal", forceLocal))
         val tok = NodeService.token(this)
         Thread {
+            var up = false
             for (i in 0 until 120) {
-                try { if ((URL("http://127.0.0.1:3000/api/health").openConnection() as HttpURLConnection).responseCode == 200) break } catch (_: Exception) {}
+                try { if ((URL("http://127.0.0.1:3000/api/health").openConnection() as HttpURLConnection).responseCode == 200) { up = true; break } } catch (_: Exception) {}
                 Thread.sleep(500)
             }
-            runOnUiThread { web.loadUrl("http://127.0.0.1:3000/app.html#t=$tok") }
+            if (up) {
+                prefs().edit().putBoolean("local_starting", false).apply()
+                runOnUiThread { web.loadUrl("http://127.0.0.1:3000/app.html#t=$tok") }
+            } else {
+                runOnUiThread { showRemoteFallback("The local Node engine did not respond within 60 seconds.") }
+            }
         }.start()
     }
 
@@ -81,6 +99,6 @@ class MainActivity : Activity() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 20, 40, 0); addView(url); addView(tok) }
         AlertDialog.Builder(this).setTitle("Connect mode").setView(lay)
             .setPositiveButton("Use my VPS") { _, _ -> prefs().edit().putString("mode", "remote").putString("rurl", url.text.toString()).putString("rtoken", tok.text.toString()).apply(); if (url.text.toString().isBlank()) { android.widget.Toast.makeText(this, "Enter your VPS address first", android.widget.Toast.LENGTH_LONG).show(); return@setPositiveButton }; load() }
-            .setNegativeButton("Use this phone") { _, _ -> prefs().edit().putString("mode", "local").apply(); load() }.show()
+            .setNegativeButton("Use this phone") { _, _ -> prefs().edit().putString("mode", "local").putBoolean("local_starting", false).apply(); load() }.show()
     }
 }

@@ -70,7 +70,8 @@ jobs:
           echo "$RELEASE_KEYSTORE" | base64 -d > /tmp/afk-release.keystore
           gradle -p android assembleRelease --no-daemon --stacktrace
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          "$BT/zipalign" -p -f -P 16 4 android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          "$BT/zipalign" -c -P 16 -v 4 /tmp/aligned.apk | tail -5
           "$BT/apksigner" sign --ks /tmp/afk-release.keystore --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --out /tmp/AFK-Client-release.apk /tmp/aligned.apk
           "$BT/apksigner" verify --print-certs /tmp/AFK-Client-release.apk | head -2
           rm -f /tmp/afk-release.keystore /tmp/aligned.apk
