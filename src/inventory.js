@@ -60,7 +60,8 @@ function attach(bot) {
   bot.once('spawn', () => { bot.inventory.on('updateSlot', publish); publish(); });
   // A menu opened by the server (e.g. a compass right-click) becomes the current window, so the app can show it and click its slots.
   bot.on('windowOpen', (w) => { win = w; });
-  bot.on('windowClose', (w) => { if (win === w) win = null; });
+  bot.on('windowClose', (w) => { if (win === w) win = null; if (villager === w) villager = null; });
+  bot.once('end', () => { win = null; villager = null; });
 }
 
 const num = (v, name) => { if (!Number.isInteger(v) || v < 0 || v > 200) throw new Error(name + ' must be a slot number'); return v; };
@@ -102,7 +103,7 @@ async function rpc(op, a = {}) {
       const button = mode === 2 ? (Number.isInteger(a.button) && a.button >= 0 && a.button <= 8 ? a.button : 0) : ([0, 1].includes(a.button) ? a.button : 0);
       await bot.clickWindow(num(a.slot, 'slot'), button, mode); return { ok: true, slots: slots(w.slots) };
     }
-    case 'closeWindow': { syncFrom(villager || win, bot); if (win) { try { bot.closeWindow(win); } catch {} win = null; } villager = null; return { ok: true }; }
+    case 'closeWindow': { syncFrom(villager || win, bot); const w = villager || win; if (w) { try { bot.closeWindow(w); } catch {} } win = null; villager = null; return { ok: true }; }
     case 'openVillager': {
       const e = bot.nearestEntity((x) => x.name === 'villager' && x.position.distanceTo(bot.entity.position) < 5); if (!e) throw new Error('no villager within reach (5 blocks)');
       villager = await bot.openVillager(e);

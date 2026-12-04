@@ -128,6 +128,13 @@ async function connect() {
     hideErrors:           true,  // no per-packet stack traces on stderr; undecodable packets are summarised by the 'error' handler below
   });
 
+  // Always on, cheap: the last 14 packets (names only, no payload) with the protocol state, printed when the server kicks us, so a "closed on us" case can be diagnosed from the log.
+  // This wraps c.write FIRST (innermost), so it records only what actually went on the wire: packets a later wrapper drops (a duplicate settings, a held movement packet) never show up as sent.
+  { const c = bot._client, ring = [], t0 = Date.now(); bot._pktRing = ring;
+    const add = (dir, n) => { if (/^(position|position_look|look|flying|keep_alive|tick_end|arm_animation|entity_|update_|map_chunk|chunk|light|unload|rel_entity|spawn_entity|sound|world_)/.test(n)) return; ring.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${dir}${n}[${c.state}]`); if (ring.length > 14) ring.shift(); };
+    try { const w0 = c.write.bind(c); c.write = (n, pl) => { add('>', n); return w0(n, pl); }; } catch {}
+    try { c.on('packet', (d, m) => add('<', m.name)); } catch {} }
+
   // ── configuration-phase client info (Sonar / strict anti-bot). Mineflayer already sends the brand in configuration; sending it twice is itself flagged. ───────────
   // The real 1.20.2+ client sends its client settings during the
   // CONFIGURATION state, before play. Mineflayer only sends them after login
@@ -152,10 +159,23 @@ async function connect() {
   // Server swings our own arm: the vanilla client answers with a serverbound arm swing for this animation.
   bot._client.on('animation', (p) => { if (p && p.animation === 0 && bot.entity && p.entityId === bot.entity.id) { try { bot._client.write('arm_animation', { hand: 0 }); } catch {} } });
   // Vanilla sends the client information once in configuration and again only when an option changes. Mineflayer also sends it on the play login: drop that identical duplicate.
+  // Vanilla echoes the known packs it has (minecraft:core with its own version) instead of an empty list.
   { const c = bot._client, wS = c.write.bind(c); let lastSettings = null;
-    c.write = (n, p) => { if (n === 'settings') { const k = JSON.stringify(p); if (c.state === 'play' && k === lastSettings) return; lastSettings = k; } return wS(n, p); }; }
+    c.prependListener('select_known_packs', (pk) => { const v = bot.version || version; c._offeredCorePacks = (pk && Array.isArray(pk.packs) ? pk.packs : []).filter((k) => k && k.namespace === 'minecraft' && k.id === 'core' && (!v || k.version === v)); });
+    c.write = (n, p) => {
+      if (n === 'settings') { const k = JSON.stringify(p); if (c.state === 'play' && k === lastSettings) return; lastSettings = k; }
+      if (n === 'select_known_packs' && p && (!p.packs || !p.packs.length) && c._offeredCorePacks && c._offeredCorePacks.length) p = { ...p, packs: c._offeredCorePacks };
+      return wS(n, p);
+    }; }
+  let initialConfigDone = false;
   bot._client.on('state', (newState) => {
     if (newState !== 'configuration') return;
+    bot._client._offeredCorePacks = [];
+    // Vanilla 1.21.4 sends the brand and client information once, on the first configuration after login. On a
+    // reconfiguration (a proxy switch, a post-captcha handover) it sends neither - the proxy replays them to the new
+    // backend - and a duplicate brand is itself flagged by strict anti-bots.
+    if (initialConfigDone) return;
+    initialConfigDone = true;
     try {
       // Same order as the vanilla 1.21 client: the brand first, then the client information, back to back.
       bot._client.writeChannel('minecraft:brand', 'vanilla'); // brand must arrive during configuration
@@ -213,7 +233,9 @@ async function connect() {
     bot.on('physicsTick', () => { lastPhysics = Date.now(); });
     bot.on('forcedMove', () => { rode = false; });
     const { PlayerState } = require('prismarine-physics');
+    bot._client.on('state', (st) => { if (st !== 'play') { boat = null; rode = false; } });
     const afterRideTick = () => {
+      if (bot._client.state !== 'play') return;
       try {
         const ps = new PlayerState(bot, bot.controlState);
         bot.physics.simulatePlayer(ps, bot.world).apply(bot);
@@ -224,6 +246,7 @@ async function connect() {
       } catch (e) { logger.log('[!] after-ride tick failed: ' + e.message); }
     };
     const rideTick = () => {
+      if (bot._client.state !== 'play') return;
       if (!bot.vehicle || !bot.vehicle.position || !bot.entity) {
         boat = null;
         if (rode && bot.entity && Date.now() - lastPhysics > 120) afterRideTick();
@@ -286,18 +309,22 @@ async function connect() {
   // A proxy still decoding in the play state reads that packet with the wrong layout and kicks us with a DecoderException ("internal error").
   // So after the ack, hold every packet for a short moment and send them in order. Plain servers are unaffected (it only runs on a re-configuration).
   if (!process.env.AFK_NOHOLD) {
-    const c = bot._client, w1 = c.write.bind(c); let held = null;
-    const PLAY_ONLY = new Set(['position', 'position_look', 'look', 'flying', 'tick_end', 'arm_animation', 'entity_action', 'held_item_slot', 'abilities', 'steer_vehicle', 'block_dig', 'use_item', 'block_place', 'use_entity', 'chat_command', 'chat_message', 'chat']);
+    const c = bot._client, w1 = c.write.bind(c); let held = false;
+    const PLAY_ONLY = new Set(['position', 'position_look', 'look', 'flying', 'tick_end', 'arm_animation', 'entity_action', 'held_item_slot', 'abilities', 'steer_vehicle', 'block_dig', 'use_item', 'block_place', 'use_entity', 'chat_command', 'chat_message', 'chat', 'teleport_confirm', 'player_input', 'vehicle_move', 'steer_boat', 'client_command', 'close_window', 'window_click', 'set_creative_slot', 'chat_session_update', 'message_acknowledgement']);
+    // Vanilla on a reconfiguration sends ONLY the ack and the replies the server asks for until the server speaks again.
+    // So during this short window drop just the two kinds that hurt (settings the proxy already has and would read in the
+    // wrong state, and physics movement), and let every configuration reply through at once. Queueing replies for a timer
+    // loses them: by the time a timer flushes, the client is back in play and the reply serializes wrong or never lands -
+    // the proxy waits for finish_configuration, the reconfiguration never completes, and it blank-kicks us.
     c.write = (n, p) => {
       // Mineflayer's physics tick keeps writing play packets (tick_end is an empty one) while a proxy has put us back in the configuration state.
       // On the wire they carry id 0x00 with no body, which BungeeCord reads as client_information and kicks us. Play-only packets are dropped until we are back in play.
-      if ((c.state === 'configuration' || held) && PLAY_ONLY.has(n)) return;
-      if (held) { if (n !== 'settings') held.push([n, p]); return; } // the proxy already has our client settings from the first join; re-sending them during a switch is what it chokes on
+      if (c.state === 'configuration' && PLAY_ONLY.has(n)) return;
+      // The hold protects only the window between our ack and the proxy's decoder flip. Once the server finished the
+      // reconfiguration we are back in play and everything (a teleport confirm above all) must flow again at once.
+      if (held && c.state !== 'play' && (PLAY_ONLY.has(n) || n === 'settings')) return; // the proxy already has our client settings from the first join and replays them to the new backend
       const r = w1(n, p);
-      if (n === 'configuration_acknowledged') {
-        held = [];
-        setTimeout(() => { const q = held; held = null; for (const [qn, qp] of q) { try { w1(qn, qp); } catch (e) { logger.rawLog('[!] deferred ' + qn + ': ' + e.message); } } }, process.env.AFK_HOLD_MS !== undefined ? +process.env.AFK_HOLD_MS : 400);
-      }
+      if (n === 'configuration_acknowledged') { const ms = process.env.AFK_HOLD_MS !== undefined ? +process.env.AFK_HOLD_MS : 400; if (ms > 0) { held = true; setTimeout(() => { held = false; }, ms).unref?.(); } }
       return r;
     };
   }
@@ -307,11 +334,6 @@ async function connect() {
     c.on('cookie_request', (p) => { try { const v = jar.get(p.cookie); logger.log(`[Cookie] Server asked for "${p.cookie}" (${c.state}): ${v ? 'sent ' + v.length + ' bytes' : 'none stored'}`); c.write('cookie_response', { key: p.cookie, value: v }); } catch (e) { logger.log('[Cookie] reply failed: ' + e.message); } });
     c.on('store_cookie', (p) => { try { jar.set(p.key, Buffer.from(p.value)); CK.save(ckId, ckHost, jar); logger.log(`[Cookie] Server stored "${p.key}" (${p.value.length} bytes)`); } catch {} });
     c.on('transfer', (p) => { logger.log(`[Transfer] Server transfers us to ${p.host}:${p.port}`); state.transferTarget = { host: p.host, port: p.port }; try { c.end('transfer'); } catch {} }); }
-  // Always on, cheap: the last 14 packets (names only, no payload) with the protocol state, printed when the server kicks us, so a "closed on us" case can be diagnosed from the log.
-  { const c = bot._client, ring = [], t0 = Date.now(); bot._pktRing = ring;
-    const add = (dir, n) => { if (/^(position|position_look|look|flying|keep_alive|tick_end|arm_animation|entity_|update_|map_chunk|chunk|light|unload|rel_entity|spawn_entity|sound|world_)/.test(n)) return; ring.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${dir}${n}[${c.state}]`); if (ring.length > 14) ring.shift(); };
-    try { const w0 = c.write.bind(c); c.write = (n, pl) => { add('>', n); return w0(n, pl); }; } catch {}
-    try { c.on('packet', (d, m) => add('<', m.name)); } catch {} }
   // Debug only (AFK_PKTTRACE=1): log every packet sent and the config/respawn/teleport packets received, with the client state, to find protocol-order bugs against a proxy.
   if (process.env.AFK_PKTTRACE === '1') {
     const c = bot._client, w0 = c.write.bind(c);
@@ -430,8 +452,8 @@ async function connect() {
 
     if (require('./captcha').isPlayerChat(raw)) return; // player chat "<name> msg" (NOT "LimboFilter >> ..." server notices)
     // The server said the human's answer was right: stop asking in the app (the bot may already be spawned, so the usual "joined" status never comes).
-    const capPass = /(passed|solved|successful|successfully verified|you (have been|are|were) verified|verification (complete|done)|correct)/.test(text) && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|try again)/.test(text);
-    if (state.flags.captchaPrompt && capPass && /(passed|solved|successful|successfully verified|you (have been|are|were) verified|verification (complete|done)|correct)/.test(text) && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|try again)/.test(text)) {
+    const capPass = /(captcha (passed|solved|completed|accepted)|successfully verified|you (have been|are|were) verified|verification (complete|done|passed)|passed the (check|verification|captcha)|answer (is )?correct)/.test(text) && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|try again|type|enter|solve\b)/.test(text);
+    if (state.flags.captchaPrompt && capPass) {
       state.flags.captchaPrompt = false; state.flags.sonarPassed = true; logger.log('[Human] The server accepted the captcha answer.'); bus.emit('status', { needsHuman: null, captcha: null }); bus.emit('event', { name: 'captcha-passed', text: 'Captcha accepted' });
     }
     if (require('./captcha').looksLikeCaptcha(text) && !state.flags.captchaPrompt && !capPass) { state.flags.captchaPrompt = true; logger.log('[Human] The server asks for a captcha. Open the dashboard, read the image and type the answer. The bot does not solve it itself.'); showCaptcha(); bus.emit('status', { needsHuman: 'captcha' }); bus.emit('event', { name: 'captcha', text: 'Needs a human: the server wants a captcha. Open the dashboard and type the answer.' }); }

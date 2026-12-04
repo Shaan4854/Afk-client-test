@@ -54,7 +54,17 @@ function register(bot) {
     // SUCCESSFULLY_LOADED right after — mirrored here.
     logger.log('[ResourcePack] Auto-accepting (headless bot — satisfying the handshake, not rendering anything).');
     respond(data, 3, 'ACCEPTED');
-    respond(data, 0, 'SUCCESSFULLY_LOADED');
+    // Vanilla then downloads (DOWNLOADED) and applies (SUCCESSFULLY_LOADED) a beat apart; strict servers watch the sequence.
+    const alive = () => !bot._client.ended && (bot._client.state === 'configuration' || bot._client.state === 'play');
+    if (bot.supportFeature('resourcePackUsesUUID')) {
+      setTimeout(() => {
+        if (!alive()) return;
+        respond(data, 4, 'DOWNLOADED');
+        setTimeout(() => { if (alive()) respond(data, 0, 'SUCCESSFULLY_LOADED'); }, 100);
+      }, 150);
+    } else {
+      setTimeout(() => { if (alive()) respond(data, 0, 'SUCCESSFULLY_LOADED'); }, 150);
+    }
   }
   // Both listeners are registered regardless of version — only the one
   // matching the server's actual negotiated protocol will ever fire, since

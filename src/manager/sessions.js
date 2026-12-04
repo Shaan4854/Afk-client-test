@@ -40,7 +40,7 @@ class Session extends EventEmitter {
     let cfg;
     try { cfg = db.getRuntime(this.id); } catch (e) { this.sys(`[!] ${e.message}`, 'error'); this.state = 'crashed'; this.emit('state'); return; }
     if (!cfg) throw new Error('no such bot');
-    this.wantRun = true; if (!this.restartTimer) this.crashes = this.crashes; this.state = 'starting'; this.emit('state');
+    this.wantRun = true; if (!this.restartTimer) this.crashes = 0; this.state = 'starting'; this.emit('state');
     let host = cfg.host, port = cfg.port, version = cfg.version;
     cfg.versionAuto = cfg.version === 'auto'; this.lastKey = cfg.host + ':' + cfg.port;
     if (cfg.version === 'auto' && this.versionHint && this.versionHint.key === cfg.host + ':' + cfg.port) { cfg.version = version = this.versionHint.v; this.sys(`[Version] auto: using ${version} (the server behind the proxy asked for it earlier)`); }
