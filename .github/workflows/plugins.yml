@@ -2,7 +2,7 @@ name: Plugins
 on:
   push:
     branches: [android-app]
-    paths: ['scripts/ci/scenario.sh', 'test/plugin-matrix.js', '.github/workflows/plugins.yml']
+    paths: ['src/**', 'scripts/ci/scenario.sh', 'test/plugin-matrix.js', '.github/workflows/plugins.yml']
   workflow_dispatch:
 jobs:
   scenario:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sc: [limbofilter-default, limbofilter-hold0, limbofilter-hold100, limbofilter-hold1500, limbofilter-reconnect, limbofilter-captchaonly, sonar-velocity-captcha, sonar-paper-captcha]
+        sc: [limbofilter-default, limbofilter-hold0, limbofilter-hold100, limbofilter-hold1500, limbofilter-reconnect, limbofilter-captchaonly, sonar-velocity-captcha, sonar-paper-captcha, epicguard-velocity-default, epicguard-velocity-auto, ultimateantibot-velocity-default, authme-paper-default]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

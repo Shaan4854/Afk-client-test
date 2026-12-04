@@ -33,6 +33,9 @@ case $SC in
   limbofilter*) getjar $GH/Elytrium/LimboAPI/releases/download/1.2.0/limboapi-1.2.0.jar plugins/LimboAPI.jar; getjar $GH/Elytrium/LimboFilter/releases/download/1.1.18/limbofilter-1.1.18.jar plugins/LimboFilter.jar; ANSWER=aaa; CFG=plugins/limbofilter/config.yml ;;
   sonar-velocity*) getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Velocity.jar plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/sonar/config.yml ;;
   sonar-paper*) PROXY=0; PORT=25565; getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar $S/paper/plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/Sonar/config.yml ;;
+  epicguard-velocity*) getjar https://cdn.modrinth.com/data/Z5ayyqQS/versions/D1OCsYIK/EpicGuardVelocity-7.6.1.jar plugins/EpicGuard.jar; CFG=plugins/epicguard/config.yml ;;
+  ultimateantibot-velocity*) getjar https://cdn.modrinth.com/data/K5DNl62U/versions/uts8tVPz/UltimateAntibot-velocity-4.1.2-ABYSS.jar plugins/UltimateAntiBot.jar; CFG=plugins/UltimateAntiBot/config.yml ;;
+  authme-paper*) PROXY=0; PORT=25565; getjar $GH/AuthMe/AuthMeReloaded/releases/download/6.0.1/AuthMe-6.0.1-Paper.jar $S/paper/plugins/AuthMe.jar; CFG=plugins/AuthMe/config.yml; export COMMANDS="/register Pw12345! Pw12345!"; export STAYS=35 ;;
   *) echo "unknown scenario $SC"; exit 2 ;;
 esac
 start() { # $1 = paper|vel
@@ -44,7 +47,7 @@ HOST_DIR=$([ $PROXY = 1 ] && echo vel || echo paper)
 [ $PROXY = 1 ] && start paper
 start $HOST_DIR || exit 3
 sleep 3; stopall
-cd $S/$HOST_DIR; [ -f "$CFG" ] || { echo "config $CFG missing"; ls -R plugins | head -30; exit 3; }
+cd $S/$HOST_DIR; [ -f "$CFG" ] || { echo "config $CFG missing"; ls -R plugins | head -30; CFG=$(find plugins -name 'config.y*ml' ! -path '*bStats*' | head -1); echo "using $CFG"; [ -n "$CFG" ] || exit 3; }
 cp $CFG $OUT/$SC-config-default.yml
 CFGP=$S/$HOST_DIR/$CFG SC=$SC python3 - <<'PY'
 import os,re
@@ -68,7 +71,7 @@ cp $CFG $OUT/$SC-config-used.yml
 [ $PROXY = 1 ] && start paper
 start $HOST_DIR || exit 3
 cd /tmp/afk-src 2>/dev/null || cd "$GITHUB_WORKSPACE"
-NOH=; HMS=; case $SC in *nohold*) NOH=1;; esac; case $SC in *hold[0-9]*) HMS=$(echo $SC | sed 's/.*hold//');; esac; [ -n "$HMS" ] && export AFK_HOLD_MS=$HMS; AFK_NOHOLD=$NOH HOST=127.0.0.1 PORT=$PORT ANSWER=$ANSWER SC=$SC OUT=$OUT REJOIN=1 STAY=15 MAXWAIT=100 node test/plugin-matrix.js | tee $OUT/$SC-run.log
+NOH=; HMS=; case $SC in *nohold*) NOH=1;; esac; case $SC in *auto*) MCV=auto;; esac; case $SC in *hold[0-9]*) HMS=$(echo $SC | sed 's/.*hold//');; esac; [ -n "$HMS" ] && export AFK_HOLD_MS=$HMS; AFK_NOHOLD=$NOH HOST=127.0.0.1 PORT=$PORT ANSWER=$ANSWER SC=$SC OUT=$OUT REJOIN=1 STAY=${STAYS:-15} MC_VERSION=${MCV:-1.21.4} MAXWAIT=100 node test/plugin-matrix.js | tee $OUT/$SC-run.log
 RC=${PIPESTATUS[0]}
 cp $S/vel/log.txt $OUT/$SC-velocity.log 2>/dev/null; cp $S/paper/log.txt $OUT/$SC-paper.log 2>/dev/null
 exit $RC
