@@ -65,6 +65,10 @@ sleep 3
 adb exec-out screencap -p > $OUT/07-bot-console.png || true
 XY=$(tap_text "Inventory") && adb shell input tap $XY || echo "Inventory tab not found"; sleep 4
 adb exec-out screencap -p > $OUT/08-inventory.png || true
+XY=$(tap_text "Map") && adb shell input tap $XY || echo "Map tab not found"; sleep 5
+adb exec-out screencap -p > $OUT/08b-map.png || true
+XY=$(tap_text "Controls") && adb shell input tap $XY || echo "Controls tab not found"; sleep 3
+adb exec-out screencap -p > $OUT/08c-controls.png || true
 XY=$(tap_text "Settings") && adb shell input tap $XY || { echo "Settings tab not found, tapping by position"; W=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); adb shell input tap $(( ${W%x*} * 73 / 100 )) $(( ${W#*x} * 945 / 1000 )); }; sleep 3
 adb exec-out screencap -p > $OUT/09-settings.png || true
 # Dashboard page must show bots: read the live DOM state through the API as well
