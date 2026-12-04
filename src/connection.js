@@ -161,18 +161,14 @@ async function connect() {
   // Server swings our own arm: the vanilla client answers with a serverbound arm swing for this animation.
   bot._client.on('animation', (p) => { if (p && p.animation === 0 && bot.entity && p.entityId === bot.entity.id) { try { bot._client.write('arm_animation', { hand: 0 }); } catch {} } });
   // Vanilla sends the client information once in configuration and again only when an option changes. Mineflayer also sends it on the play login: drop that identical duplicate.
-  // Vanilla echoes the known packs it has (minecraft:core with its own version) instead of an empty list.
   { const c = bot._client, wS = c.write.bind(c); let lastSettings = null;
-    c.prependListener('select_known_packs', (pk) => { const v = bot.version || version; c._offeredCorePacks = (pk && Array.isArray(pk.packs) ? pk.packs : []).filter((k) => k && k.namespace === 'minecraft' && k.id === 'core' && (!v || k.version === v)); });
-    c.write = (n, p) => {
-      if (n === 'settings') { const k = JSON.stringify(p); if (c.state === 'play' && k === lastSettings) return; lastSettings = k; }
-      if (n === 'select_known_packs' && p && (!p.packs || !p.packs.length) && c._offeredCorePacks && c._offeredCorePacks.length) p = { ...p, packs: c._offeredCorePacks };
-      return wS(n, p);
-    }; }
+    c.write = (n, p) => { if (n === 'settings') { const k = JSON.stringify(p); if (c.state === 'play' && k === lastSettings) return; lastSettings = k; } return wS(n, p); }; }
+  // NOTE: we answer select_known_packs with [] (know nothing, send everything), NOT vanilla's minecraft:core echo:
+  // Paper 1.21.4 behind BungeeCord stalls the configuration (one registry_data, then silence until read-timeout) when
+  // the client claims to already know core (proven by CI run 47422327958 pkttrace vs the green empty-reply run 47365440325).
   let initialConfigDone = false;
   bot._client.on('state', (newState) => {
     if (newState !== 'configuration') return;
-    bot._client._offeredCorePacks = [];
     // Vanilla 1.21.4 sends the brand and client information once, on the first configuration after login. On a
     // reconfiguration (a proxy switch, a post-captcha handover) it sends neither - the proxy replays them to the new
     // backend - and a duplicate brand is itself flagged by strict anti-bots.
