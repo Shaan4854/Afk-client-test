@@ -68,6 +68,9 @@ echo 'kick EmuBot1 Kicked for the reconnect test' > /tmp/mc/in.fifo 2>/dev/null 
 sleep 3; adb exec-out screencap -p > $OUT/07b-kicked.png || true
 sleep 25; adb exec-out screencap -p > $OUT/07c-rejoined.png || true
 XY=$(tap_text "Debug log") && adb shell input tap $XY || echo "Debug log button not found"; sleep 2; adb exec-out screencap -p > $OUT/07d-debug-log.png || true
+W=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); for i in 1 2 3; do adb shell input swipe $(( ${W%x*} / 2 )) $(( ${W#*x} * 40 / 100 )) $(( ${W%x*} / 2 )) $(( ${W#*x} * 80 / 100 )) 200; done; sleep 1
+adb exec-out screencap -p > $OUT/07e-debug-log-up.png || true
+adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1; adb pull /sdcard/ui2.xml $OUT/ui-debug.xml >/dev/null 2>&1 || true
 XY=$(tap_text "Inventory") && adb shell input tap $XY || echo "Inventory tab not found"; sleep 4
 adb exec-out screencap -p > $OUT/08-inventory.png || true
 W=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); tabxy() { echo $(( ${W%x*} * $1 / 100 )) $(( ${W#*x} * 96 / 100 )); }
