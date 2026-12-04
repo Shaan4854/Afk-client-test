@@ -34,9 +34,9 @@ case $SC in
   limbofilter*) getjar $GH/Elytrium/LimboAPI/releases/download/1.2.0/limboapi-1.2.0.jar plugins/LimboAPI.jar; getjar $GH/Elytrium/LimboFilter/releases/download/1.1.18/limbofilter-1.1.18.jar plugins/LimboFilter.jar; ANSWER=aaa; CFG=plugins/limbofilter/config.yml ;;
   sonar-velocity*) getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Velocity.jar plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/sonar/config.yml ;;
   sonar-paper*) PROXY=0; PORT=25565; getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar $S/paper/plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/Sonar/config.yml ;;
-  epicguard-velocity*) getjar https://cdn.modrinth.com/data/Z5ayyqQS/versions/D1OCsYIK/EpicGuardVelocity-7.6.1.jar plugins/EpicGuard.jar; CFG=plugins/epicguard/config.yml ;;
+  epicguard-velocity*) getjar https://cdn.modrinth.com/data/Z5ayyqQS/versions/D1OCsYIK/EpicGuardVelocity-7.6.1.jar plugins/EpicGuard.jar; CFG=plugins/epicguard/settings.conf ;;
   ultimateantibot-velocity*) getjar https://cdn.modrinth.com/data/K5DNl62U/versions/uts8tVPz/UltimateAntibot-velocity-4.1.2-ABYSS.jar plugins/UltimateAntiBot.jar; CFG=plugins/UltimateAntiBot/config.yml ;;
-  authme-paper*) PROXY=0; PORT=25565; getjar $GH/AuthMe/AuthMeReloaded/releases/download/6.0.1/AuthMe-6.0.1-Paper.jar $S/paper/plugins/AuthMe.jar; CFG=plugins/AuthMe/config.yml; export COMMANDS="/register Pw12345! Pw12345!"; export STAYS=35 ;;
+  authme-paper*) PROXY=0; PORT=25565; getjar $GH/AuthMe/AuthMeReloaded/releases/download/6.0.1/AuthMe-6.0.1-Spigot-1.21.jar $S/paper/plugins/AuthMe.jar; CFG=plugins/AuthMe/config.yml; export COMMANDS="/register Pw12345! Pw12345!"; export STAYS=35 ;;
   *) echo "unknown scenario $SC"; exit 2 ;;
 esac
 start() { # $1 = paper|vel
@@ -49,7 +49,7 @@ HOST_DIR=$([ $PROXY = 1 ] && echo vel || echo paper)
 start $HOST_DIR || exit 3
 sleep ${GEN_WAIT:-15}; stopall
 cd $S/$HOST_DIR; [ -f "$CFG" ] || { echo "config $CFG missing"; ls -R plugins | head -30; CFG=$(find plugins -name 'config.y*ml' ! -path '*bStats*' | head -1); echo "using $CFG"; [ -n "$CFG" ] || exit 3; }
-cp $CFG $OUT/$SC-config-default.yml
+cp $CFG $OUT/$SC-config-default.txt
 CFGP=$S/$HOST_DIR/$CFG SC=$SC python3 - <<'PY'
 import os,re
 p=os.environ['CFGP'];sc=os.environ['SC'];s=open(p).read()
@@ -68,7 +68,7 @@ if sc.startswith('sonar') and 'captcha' in sc:
 open(p,'w').write(s)
 PY
 grep -n -i "alphabet\|characters\|captcha" $CFG | head -40 | cut -c1-160
-cp $CFG $OUT/$SC-config-used.yml
+cp $CFG $OUT/$SC-config-used.txt
 [ $PROXY = 1 ] && start paper
 start $HOST_DIR || exit 3
 cd /tmp/afk-src 2>/dev/null || cd "$GITHUB_WORKSPACE"
