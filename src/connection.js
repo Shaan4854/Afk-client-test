@@ -95,7 +95,7 @@ async function connect() {
 
   // Resolve the version before opening any socket — this is what prevents the
   // custom_payload and chat_command_signed decode errors on the server side.
-  const version = await resolveVersion(srvTarget ? srvTarget.host : CONFIG.host, srvTarget ? srvTarget.port : CONFIG.port, CONFIG.version);
+  const version = await resolveVersion(srvTarget ? srvTarget.host : CONFIG.host, srvTarget ? srvTarget.port : CONFIG.port, (CONFIG.versionAuto && state.flags.versionOverride) || CONFIG.version);
 
   if (CONFIG.proxy) logger.log('[Proxy] Routing this bot through ' + require('./proxy').mask(require('./proxy').parse(CONFIG.proxy)));
   logger.log(`[*] Connecting to ${srvTarget ? srvTarget.host + ':' + srvTarget.port + ' (via SRV of ' + CONFIG.host + ')' : CONFIG.host + ':' + CONFIG.port} as '${CONFIG.username}' (${CONFIG.auth}) · MC ${version}...`);
@@ -555,6 +555,10 @@ async function connect() {
     if (/(successfully|you (have )?passed|passed the|verified|verification (complete|passed))/i.test(readable) && /(rejoin|re-join|reconnect|join again|join the server again|log in again)/i.test(readable) && !/(not|failed|wrong|incorrect)\s+(passed|verified)/i.test(readable)) {
       state.flags.captchaPrompt = false; state.flags.sonarPassed = true; logger.log('[Human] The server says the check is passed and asks us to rejoin. Rejoining.'); bus.emit('status', { needsHuman: null, captcha: null });
     }
+    // A proxy (Velocity/Bungee) answers our version ping with the version we ask for, so "auto" picks the newest. When the backend behind it is older it kicks with
+    // "Outdated server! I'm still on 1.21.4": on an auto bot, rejoin with exactly that version instead of looping on the wrong one.
+    { const mv = /Outdated server! I'?m still on (1\.\d+(?:\.\d+)?)/i.exec(readable) || /Outdated client! Please use (1\.\d+(?:\.\d+)?)/i.exec(readable);
+      if (mv && state.getConfig().versionAuto && require('minecraft-protocol').supportedVersions.includes(mv[1]) && state.flags.versionOverride !== mv[1]) { state.flags.versionOverride = mv[1]; state.flags.sonarPassed = true; logger.log(`[Version] The server (behind a proxy) wants ${mv[1]}. Rejoining with that version.`); } }
     bus.emit('event', { name: 'kick', text: 'Kicked: ' + readable.slice(0, 300) });
     const lower = readable.toLowerCase();
     if (lower.includes('internal error')) {
