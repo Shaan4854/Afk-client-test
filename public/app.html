@@ -278,9 +278,9 @@ function connect(){sock=io({auth:{token:tok}});sock.on('connect',()=>{$('live').
 function drawBots(){const s=$('botsel');const keep=sel;s.innerHTML='';if(!bots.length){s.innerHTML='<option value="">No bots: tap ☰ to add one</option>';sel=null}
  bots.forEach(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=`${b.name} · ${b.state}`;s.appendChild(o)});
  if(bots.length){if(!bots.find(b=>b.id==keep))sel=bots[0].id;s.value=sel;if(keep!=sel&&sock)sock.emit('subscribe',sel)}
- const b=bots.find(x=>x.id==sel);$('startstop').textContent=b&&b.state!=='stopped'?'Stop':'Start'}
+ const b=bots.find(x=>x.id==sel);$('startstop').textContent=b&&b.status&&b.status.needsHuman==='refused'?'Retry':b&&b.state!=='stopped'?'Stop':'Start'}
 $('botsel').onchange=e=>{sel=Number(e.target.value);sock.emit('subscribe',sel);$('log').innerHTML='';drawBots()};
-$('startstop').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b)return;api('POST',`/bots/${sel}/${b.state!=='stopped'?'stop':'start'}`).catch(e=>say(e.message))};
+$('startstop').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b)return;if(b.status&&b.status.needsHuman==='refused'){api('POST',`/bots/${sel}/stop`).then(()=>api('POST',`/bots/${sel}/start`)).catch(e=>say(e.message));return}api('POST',`/bots/${sel}/${b.state!=='stopped'?'stop':'start'}`).catch(e=>say(e.message))};
 function addLog(l){const d=document.createElement('div');d.className=l.type||'';d.textContent=(l.time?l.time.slice(-8)+' ':'')+(l.msg||'');const L=$('log');const atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-24;L.appendChild(d);while(L.childElementCount>200)L.firstChild.remove();if(atEnd){L.scrollTop=L.scrollHeight;$('newpill').style.display='none'}else $('newpill').style.display='block'}
 window.addEventListener('load',()=>{const L=$('log'),P=$('newpill');P.onclick=()=>{L.scrollTop=L.scrollHeight;P.style.display='none'};L.addEventListener('scroll',()=>{if(L.scrollTop+L.clientHeight>=L.scrollHeight-24)P.style.display='none'})});
 // ---- console
@@ -432,7 +432,7 @@ placeCtl();
 // ---- home screen (bot cards) and navigation
 const deep=/(?:[#&])(tab|open)=/.test(location.hash);
 if(!deep)document.body.classList.add('home');
-function cardState(b){const x=b.status||{};if(b.state==='stopped')return['','Stopped'];if(x.needsHuman==='captcha')return['hum','Needs you: captcha'];if(x.msa)return['hum','Needs you: Microsoft sign-in'];if(x.connected)return['on',x.limbo?'In login lobby':'Connected'+(x.username?' as '+x.username:'')];if(x.reconnecting)return['wait','Reconnecting...'];return['wait','Starting...']}
+function cardState(b){const x=b.status||{};if(b.state==='stopped')return['','Stopped'];if(x.needsHuman==='captcha')return['hum','Needs you: captcha'];if(x.needsHuman==='refused')return['hum','Server refuses this network. Tap to retry'];if(x.msa)return['hum','Needs you: Microsoft sign-in'];if(x.connected)return['on',x.limbo?'In login lobby':'Connected'+(x.username?' as '+x.username:'')];if(x.reconnecting)return['wait','Reconnecting...'];return['wait','Starting...']}
 function homeRender(){const L=$('hlist');if(!L)return;L.innerHTML='';$('hlive').textContent=$('live').textContent;
  if(!bots.length){const e=document.createElement('div');e.id='hempty';e.textContent='No bots yet. Tap + to add your first server.';L.appendChild(e);return}
  bots.forEach(b=>{const [k,t]=cardState(b);const c=document.createElement('div');c.className='card';c.dataset.id=b.id;

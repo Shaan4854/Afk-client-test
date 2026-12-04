@@ -9,6 +9,7 @@ const logger   = require('./logger');
 const bus      = require('./bus');
 const features = require('./features');
 const resourcePack = require('./resourcepack');
+const MAX_BLANK_KICKS = Number(process.env.AFK_MAX_BLANK_KICKS) || 5;
 const { humanDelay, reconnectDelay, versionAtLeast, extractText, blankKickText } = require('./util');
 
 // ─── Version resolution ──────────────────────────────────────────────────────
@@ -448,7 +449,7 @@ async function connect() {
   require('./macros').attach(bot, state.getConfig().macros);
   require('./viewer').attach(bot, state.getConfig().viewer);
   bot.once('spawn', () => {
-    bus.emit('event', { name: 'joined', text: 'Joined the server as ' + bot.username });
+    state.flags.blankKickStreak = 0; bus.emit('event', { name: 'joined', text: 'Joined the server as ' + bot.username });
     // Stop conditions (per bot, set in the dashboard): log out and do NOT reconnect.
     const stopCfg = state.getConfig().stop || {};
     const stopNow = (why) => {
@@ -523,7 +524,7 @@ async function connect() {
     } catch {
       readable = String(reason);
     }
-    if (!String(readable).trim() || readable === '[object Object]') readable = blankKickText(reason, bot._client && bot._client.state);
+    if (!String(readable).trim() || readable === '[object Object]') { readable = blankKickText(reason, bot._client && bot._client.state); state.flags.blankKickStreak = (state.flags.blankKickStreak || 0) + 1; /* reset on spawn */ }
     logger.log(`[!] Kicked: ${readable}`);
     // Any anti-bot plugin (LimboFilter, AntiBot, Sonar, ...): a kick that talks about a captcha / bot filter means a human must answer, so park instead of looping.
     if (require('./captcha').looksLikeCaptcha(readable) && !/success|passed|verified/i.test(readable)) state.flags.captchaPrompt = true;
@@ -563,12 +564,19 @@ async function connect() {
     bot.on('error', (err) => logger.rawLog(`[!] (post-disconnect) ${err.message}`));
     state.setBot(null);
     const captchaWaiting = state.flags.captchaPrompt && !state.flags.sonarPassed;
-    state.resetConnectionFlags();
+    const blankStreak = state.flags.blankKickStreak || 0;
+    state.resetConnectionFlags(); state.flags.blankKickStreak = blankStreak;
 
     if (captchaWaiting) {
       logger.log('[Human] Parked: the server wanted a captcha and the connection ended. Not retrying (no spam). Press Start in the dashboard when you are ready to answer it.');
       bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'captcha' });
       bus.emit('event', { name: 'parked', text: 'Parked after a captcha kick. Not retrying until you press Start.' });
+      return;
+    }
+    if (blankStreak >= MAX_BLANK_KICKS) {
+      logger.log(`[Refused] The server closed the connection with a blank message ${blankStreak} times in a row before the bot got into the world. It refuses this network or client. Not retrying (no spam). Press Retry to try once more.`);
+      bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'refused' });
+      bus.emit('event', { name: 'parked', text: 'Server refuses this network (blank kick x' + blankStreak + '). Press Retry to try again.' });
       return;
     }
     if (state.flags.stopped) { logger.log('[Stop] Stopped by a stop condition. Not reconnecting. Press Start in the dashboard to bring it back.'); bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'stopped' }); return; }
