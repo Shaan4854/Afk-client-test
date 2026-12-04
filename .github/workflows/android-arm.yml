@@ -55,5 +55,8 @@ jobs:
           script: bash scripts/android/arm-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: arm-${{ matrix.label }}, path: android-out/, if-no-files-found: warn }
+        with:
+          name: arm-${{ matrix.label }}
+          path: android-out/
+          if-no-files-found: warn
       - run: cat android-out/arm-results.md || true
