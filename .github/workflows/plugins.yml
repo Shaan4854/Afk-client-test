@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sc: [limbofilter-default, limbofilter-hold0, limbofilter-hold100, limbofilter-hold1500, limbofilter-reconnect, limbofilter-captchaonly, sonar-velocity-captcha, sonar-paper-captcha, epicguard-velocity-default, epicguard-velocity-auto, epicguard-velocity-strict, epicguard-velocity-strict-auto, ultimateantibot-velocity-default, authme-paper-default]
+        sc: [limbofilter-default, limbofilter-hold0, limbofilter-hold100, limbofilter-hold1500, limbofilter-reconnect, limbofilter-captchaonly, sonar-velocity-captcha, sonar-paper-captcha, epicguard-velocity-default, epicguard-velocity-auto, epicguard-velocity-strict, epicguard-velocity-strict-auto, ultimateantibot-velocity-default, authme-paper-default, authme-paper-relogin]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
