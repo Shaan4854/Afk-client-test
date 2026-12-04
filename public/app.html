@@ -105,6 +105,11 @@ body.home #home{display:flex}
 .slot.sel{outline:3px solid #ffe14a;outline-offset:-3px;z-index:2}
 .slot.held{outline:3px solid #fff;outline-offset:-3px;box-shadow:0 0 0 2px #000;z-index:1}
 #invbox #itembar{background:#8b8b8b;color:#fff;padding:6px;border:2px solid #373737;margin-top:8px}
+#statusline{font-size:12px;color:var(--dim);min-height:18px;padding:2px 6px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#statusline.bad{color:#ff6b6b}#statusline.warn{color:var(--warn)}#statusline.ok{color:#4cd964}
+#dbgtgl{min-height:30px;padding:2px 10px;font-size:12px}#dbgtgl.on{outline:2px solid var(--accent)}
+#log .mc{white-space:pre-wrap}#log .mc a,#log .mc .clk{text-decoration:underline;cursor:pointer}
+#log div.dbg{font:11px ui-monospace,monospace;color:var(--dim)}#log div.error.dbg{color:#ff8a8a}
 </style>
 </head><body>
 <div id="root">
@@ -115,6 +120,7 @@ body.home #home{display:flex}
 <div id="tabs"><button data-t="console" class="on">Console</button><button data-t="inv">Inventory</button><button data-t="map">Map</button><button data-t="ctl">Controls</button><button data-t="set">Settings</button><button data-t="more">More</button></div>
 <main>
  <section class="pane on" id="p-console">
+  <div class="row" style="margin:0 0 4px"><div id="statusline" class="grow" role="status"></div><button class="g" id="dbgtgl" aria-pressed="false" title="Show connection and internal lines">Debug log</button></div>
   <div id="log"></div><button id="newpill" style="display:none" aria-label="Jump to newest lines">↓ new lines</button>
   <div class="row"><input id="cmd" class="grow" placeholder="Chat, /command or .command (.help)" autocomplete="off"><button class="b" id="send">Send</button></div>
   <div class="macros" id="macros"></div>
@@ -279,9 +285,39 @@ function drawBots(){const s=$('botsel');const keep=sel;s.innerHTML='';if(!bots.l
  bots.forEach(b=>{const o=document.createElement('option');o.value=b.id;o.textContent=`${b.name} · ${b.state}`;s.appendChild(o)});
  if(bots.length){if(!bots.find(b=>b.id==keep))sel=bots[0].id;s.value=sel;if(keep!=sel&&sock)sock.emit('subscribe',sel)}
  const b=bots.find(x=>x.id==sel);$('startstop').textContent=b&&b.status&&b.status.needsHuman==='refused'?'Retry':b&&b.state!=='stopped'?'Stop':'Start'}
-$('botsel').onchange=e=>{sel=Number(e.target.value);sock.emit('subscribe',sel);$('log').innerHTML='';drawBots()};
+$('botsel').onchange=e=>{sel=Number(e.target.value);sock.emit('subscribe',sel);$('log').innerHTML='';LINES.length=0;$('statusline').textContent='';drawBots()};
 $('startstop').onclick=()=>{const b=bots.find(x=>x.id==sel);if(!b)return;if(b.status&&b.status.needsHuman==='refused'){api('POST',`/bots/${sel}/stop`).then(()=>api('POST',`/bots/${sel}/start`)).catch(e=>say(e.message));return}api('POST',`/bots/${sel}/${b.state!=='stopped'?'stop':'start'}`).catch(e=>say(e.message))};
-function addLog(l){const d=document.createElement('div');d.className=l.type||'';d.textContent=(l.time?l.time.slice(-8)+' ':'')+(l.msg||'');const L=$('log');const atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-24;L.appendChild(d);while(L.childElementCount>200)L.firstChild.remove();if(atEnd){L.scrollTop=L.scrollHeight;$('newpill').style.display='none'}else $('newpill').style.display='block'}
+// ---- console: chat looks like in the game (colors, bold, italic, underline, hex, click); everything else goes to the Debug log view
+const MCC={black:'#000000',dark_blue:'#0000aa',dark_green:'#00aa00',dark_aqua:'#00aaaa',dark_red:'#aa0000',dark_purple:'#aa00aa',gold:'#ffaa00',gray:'#aaaaaa',dark_gray:'#555555',blue:'#5555ff',green:'#55ff55',aqua:'#55ffff',red:'#ff5555',light_purple:'#ff55ff',yellow:'#ffff55',white:'#ffffff'};
+const MCK='0123456789abcdef',MCN=['black','dark_blue','dark_green','dark_aqua','dark_red','dark_purple','gold','gray','dark_gray','blue','green','aqua','red','light_purple','yellow','white'];
+const colorOf=c=>c?(c[0]==='#'?(/^#[0-9a-f]{6}$/i.test(c)?c:null):MCC[c]||null):null;
+function legacyToComp(str){const out=[];let st={};let buf='';const flush=()=>{if(buf){out.push(Object.assign({t:buf},st));buf=''}};
+ for(let i=0;i<str.length;i++){const ch=str[i];if((ch==='§'||ch==='&'&&false)&&i+1<str.length){let k=str[++i].toLowerCase();flush();
+  if(k==='x'&&/^(§[0-9a-f]){6}/i.test(str.slice(i+1,i+13))){const hx=str.slice(i+1,i+13).replace(/§/g,'');st={c:'#'+hx};i+=12}
+  else if(MCK.includes(k))st={c:MCN[MCK.indexOf(k)]};else if(k==='l')st=Object.assign({},st,{b:true});else if(k==='o')st=Object.assign({},st,{i:true});else if(k==='n')st=Object.assign({},st,{u:true});else if(k==='m')st=Object.assign({},st,{s:true});else if(k==='k')st=Object.assign({},st,{o:true});else if(k==='r')st={}}
+  else buf+=ch}flush();return{x:out}}
+function mkNode(c,inh){const st=Object.assign({},inh);for(const k of['c','b','i','u','s','o'])if(c[k]!==undefined)st[k]=c[k];
+ const sp=document.createElement('span');const col=colorOf(st.c);if(col)sp.style.color=col;if(st.b)sp.style.fontWeight='700';if(st.i)sp.style.fontStyle='italic';
+ const td=[];if(st.u)td.push('underline');if(st.s)td.push('line-through');if(td.length)sp.style.textDecoration=td.join(' ');
+ if(c.t){sp.appendChild(document.createTextNode(c.t))}
+ if(c.k){const a=c.k.a,v=c.k.v;if(a==='open_url'&&/^https?:\/\//i.test(v)){const l=document.createElement('a');l.href=v;l.target='_blank';l.rel='noopener noreferrer';l.style.color='inherit';l.textContent=sp.textContent;sp.textContent='';sp.appendChild(l)}
+  else if(a==='run_command'||a==='suggest_command'||a==='copy_to_clipboard'){sp.classList.add('clk');sp.onclick=()=>{if(a==='copy_to_clipboard'){try{navigator.clipboard.writeText(v)}catch{}}else{$('cmd').value=v;$('cmd').focus()}}}}
+ (c.x||[]).forEach(k=>sp.appendChild(mkNode(k,st)));return sp}
+function chatEl(l){const d=document.createElement('div');d.className='chat mc';let comp=l.comp;if(!comp){const raw=l.motd||l.msg||'';comp=raw.includes('§')?legacyToComp(raw):{t:l.msg||''}}d.appendChild(mkNode(comp,{}));return d}
+const LINES=[];let showDbg=false;
+function dbgEl(l){const d=document.createElement('div');d.className=(l.type||'')+' dbg';d.textContent=(l.time?l.time.slice(-8)+' ':'')+(l.msg||'');return d}
+function statusFrom(l){if(l.type==='chat')return;const m=l.msg||'';let x;if(l.type==='error'&&!/^\[/.test(m))x=['bad',m.slice(0,140)];else
+ if(/Kicked: /.test(m))x=['bad',m.replace(/^.*Kicked: /,'Kicked: ').slice(0,140)];
+ else if(/Disconnected: .*reconnecting in/.test(m))x=['warn',m.replace(/^\[!\] /,'').replace(/ \(attempt #(\d+)\)/,' (try $1)').slice(0,140)];
+ else if(/Spawned as/.test(m))x=['ok','Connected'];
+ else if(/captcha|verification/i.test(m)&&/\[Human\]|\[Sonar\]/.test(m)&&!/accepted/.test(m))x=['warn','Captcha needed: type the answer in the box above'];
+ else if(/accepted the captcha|Verification passed/i.test(m))x=['ok','Captcha accepted'];
+ else if(/refuses this network/i.test(m))x=['bad','Server refuses this network'];
+ if(x){const e=$('statusline');e.className='grow '+x[0];e.textContent=x[1]}}
+function addLog(l){LINES.push(l);if(LINES.length>600)LINES.shift();statusFrom(l);const L=$('log');const el=l.type==='chat'&&!showDbg?chatEl(l):(showDbg?(l.type==='chat'?dbgEl(l):dbgEl(l)):null);if(!el)return;
+ const atEnd=L.scrollTop+L.clientHeight>=L.scrollHeight-24;L.appendChild(el);while(L.childElementCount>300)L.firstChild.remove();if(atEnd){L.scrollTop=L.scrollHeight;$('newpill').style.display='none'}else $('newpill').style.display='block'}
+function redrawLog(){const L=$('log');L.innerHTML='';for(const l of LINES.slice(-300)){const el=l.type==='chat'&&!showDbg?chatEl(l):(showDbg?dbgEl(l):null);if(el)L.appendChild(el)}L.scrollTop=L.scrollHeight}
+window.addEventListener('load',()=>{$('dbgtgl').onclick=()=>{showDbg=!showDbg;$('dbgtgl').classList.toggle('on',showDbg);$('dbgtgl').setAttribute('aria-pressed',showDbg);$('dbgtgl').textContent=showDbg?'Chat view':'Debug log';redrawLog()}});
 window.addEventListener('load',()=>{const L=$('log'),P=$('newpill');P.onclick=()=>{L.scrollTop=L.scrollHeight;P.style.display='none'};L.addEventListener('scroll',()=>{if(L.scrollTop+L.clientHeight>=L.scrollHeight-24)P.style.display='none'})});
 // ---- console
 const sendCmd=line=>{if(!sel||!line.trim())return;api('POST',`/bots/${sel}/command`,{line}).catch(e=>addLog({type:'error',msg:e.message}))};
@@ -442,7 +478,7 @@ function homeRender(){const L=$('hlist');if(!L)return;L.innerHTML='';$('hlive').
   const btn=document.createElement('button');const run=b.state!=='stopped';btn.textContent=run?'Stop':'Start';if(run)btn.className='stop';
   btn.onclick=ev=>{ev.stopPropagation();api('POST','/bots/'+b.id+'/'+(run?'stop':'start')).catch(e=>say(e.message))};
   c.onclick=()=>openBot(b.id);c.append(d,m,btn);L.appendChild(c)})}
-function openBot(id){sel=Number(id);if(sock)sock.emit('subscribe',sel);$('log').innerHTML='';drawBots();document.body.classList.remove('home')}
+function openBot(id){sel=Number(id);if(sock)sock.emit('subscribe',sel);$('log').innerHTML='';LINES.length=0;$('statusline').textContent='';drawBots();document.body.classList.remove('home')}
 $('back').onclick=()=>{document.body.classList.add('home');homeRender()};
 $('fab').onclick=()=>{setEdit(null);$('drawer').classList.add('on')};
 $('hmenu').onclick=()=>{setEdit(null);$('drawer').classList.add('on')};

@@ -31,7 +31,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
       - name: App captcha panel + Settings tab
-        run: mkdir -p ci-shots && node test/srv.js && node test/chat-filter.js && SHOT_DIR=ci-shots node test/app-captcha.js && SHOT_DIR=ci-shots SHOT_DIR=ci-shots node test/app-layout.js && SHOT_DIR=ci-shots node test/app-home.js && SHOT_DIR=ci-shots node test/app-inv.js
+        run: mkdir -p ci-shots && node test/srv.js && node test/chat-filter.js && SHOT_DIR=ci-shots node test/app-captcha.js && SHOT_DIR=ci-shots SHOT_DIR=ci-shots node test/app-layout.js && SHOT_DIR=ci-shots node test/app-home.js && SHOT_DIR=ci-shots node test/app-inv.js && SHOT_DIR=ci-shots node test/app-console.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: app-ui-shots, path: ci-shots }

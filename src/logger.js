@@ -61,9 +61,9 @@ function log(msg, type) {
 
 // Raw server chat needs the parsed MOTD-style formatting attached for the
 // GUI to render Minecraft color codes, which plain log() doesn't carry.
-function logChat(raw, motd) {
+function logChat(raw, motd, comp) {
   rawLog(`[Chat] ${raw}`);
-  socketLogBuffer.push({ msg: raw, motd, type: 'chat', time: new Date().toLocaleTimeString() });
+  socketLogBuffer.push({ msg: raw, motd, comp, type: 'chat', time: new Date().toLocaleTimeString() });
   scheduleFlush();
 }
 

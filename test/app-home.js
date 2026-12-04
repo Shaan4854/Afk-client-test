@@ -33,7 +33,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
       await ev(`document.querySelectorAll('#hlist .card')[1].click()`); await sleep(500);
       assert(await ev(`!document.body.classList.contains('home')&&document.getElementById('botsel').selectedOptions[0].textContent.startsWith('Alt farm')`), 'tap card opens that bot'); console.log('[PASS] tapping a card opens that bot');
       await ev(`(${JSON.stringify(lines)}).forEach(([t,m])=>addLog({type:t,msg:m}))`); await shot('after-console.png');
-      await ev(`for(let i=0;i<60;i++)addLog({type:'system',msg:'filler line '+i}); document.getElementById('log').scrollTop=0`); await sleep(200); await ev(`addLog({type:'chat',msg:'<Alex> new while scrolled up'})`);
+      await ev(`for(let i=0;i<60;i++)addLog({type:'chat',msg:'filler line '+i}); document.getElementById('log').scrollTop=0`); await sleep(200); await ev(`addLog({type:'chat',msg:'<Alex> new while scrolled up'})`);
       assert(await ev(`document.getElementById('newpill').offsetHeight>0`), 'new-lines pill should show when scrolled up'); await shot('after-newpill.png');
       await ev(`document.getElementById('newpill').click()`); await sleep(200);
       assert(await ev(`document.getElementById('newpill').offsetHeight===0&&(()=>{const L=document.getElementById('log');return L.scrollTop+L.clientHeight>=L.scrollHeight-24})()`), 'pill jumps to newest and hides'); console.log('[PASS] new-lines pill appears when scrolled up, jumps to the end');

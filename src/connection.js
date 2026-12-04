@@ -418,7 +418,7 @@ async function connect() {
     const raw  = jsonMsg.toString();
     const motd = typeof jsonMsg.toMotd === 'function' ? jsonMsg.toMotd() : raw;
     const text = raw.toLowerCase();
-    logger.logChat(raw, motd);
+    logger.logChat(raw, motd, require('./chatcomp').toComp(jsonMsg));
 
     if (require('./captcha').isPlayerChat(raw)) return; // player chat "<name> msg" (NOT "LimboFilter >> ..." server notices)
     // The server said the human's answer was right: stop asking in the app (the bot may already be spawned, so the usual "joined" status never comes).
