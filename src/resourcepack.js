@@ -19,6 +19,12 @@ const { extractText } = require('./util');
 // negotiated version, so registering both here is safe regardless of which
 // version we end up connecting as.
 function register(bot) {
+  // Pending delayed responses: a backend switch or a disconnect must not get answers meant for the previous one.
+  const pending = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { pending.delete(t); fn(); }, ms); pending.add(t); return t; };
+  const clearPending = () => { for (const t of pending) clearTimeout(t); pending.clear(); };
+  bot._client.on('start_configuration', clearPending);
+  bot._client.once('end', clearPending);
   // Sends one resource_pack_receive response, built fresh from this exact
   // offer's own data each time — not from any shared/internal state that
   // could go stale between the two responses below.
@@ -57,13 +63,13 @@ function register(bot) {
     // Vanilla then downloads (DOWNLOADED) and applies (SUCCESSFULLY_LOADED) a beat apart; strict servers watch the sequence.
     const alive = () => !bot._client.ended && (bot._client.state === 'configuration' || bot._client.state === 'play');
     if (bot.supportFeature('resourcePackUsesUUID')) {
-      setTimeout(() => {
+      later(() => {
         if (!alive()) return;
         respond(data, 4, 'DOWNLOADED');
-        setTimeout(() => { if (alive()) respond(data, 0, 'SUCCESSFULLY_LOADED'); }, 100);
+        later(() => { if (alive()) respond(data, 0, 'SUCCESSFULLY_LOADED'); }, 100);
       }, 150);
     } else {
-      setTimeout(() => { if (alive()) respond(data, 0, 'SUCCESSFULLY_LOADED'); }, 150);
+      later(() => { if (alive()) respond(data, 0, 'SUCCESSFULLY_LOADED'); }, 150);
     }
   }
   // Both listeners are registered regardless of version — only the one

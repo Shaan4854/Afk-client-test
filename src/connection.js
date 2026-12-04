@@ -286,7 +286,7 @@ async function connect() {
         const c = bot.controlState || {};
         const inputs = { forward: !!c.forward, backward: !!c.back, left: !!c.left, right: !!c.right, jump: !!c.jump, shift: !!c.sneak, sprint: !!c.sprint };
         const mask = (inputs.forward << 0) | (inputs.backward << 1) | (inputs.left << 2) | (inputs.right << 3) | (inputs.jump << 4) | (inputs.shift << 5) | (inputs.sprint << 6);
-        if (mask !== lastInputMask) {
+        if (mask !== (lastInputMask < 0 ? 0 : lastInputMask)) { // -1 (never pressed / just teleported) means nothing is pressed: do not send an unsolicited all-false input
           lastInputMask = mask;
           try { origWrite('player_input', { inputs }); if (process.env.AFK_DBG_INPUT) logger.log('[DBGIN] ' + mask); } catch (e) { if (process.env.AFK_DBG_INPUT) logger.log('[DBGIN] err ' + e.message); }
         }
@@ -307,7 +307,8 @@ async function connect() {
   // A proxy still decoding in the play state reads that packet with the wrong layout and kicks us with a DecoderException ("internal error").
   // So after the ack, hold every packet for a short moment and send them in order. Plain servers are unaffected (it only runs on a re-configuration).
   if (!process.env.AFK_NOHOLD) {
-    const c = bot._client, w1 = c.write.bind(c); let held = false;
+    const c = bot._client, w1 = c.write.bind(c); let held = false, holdTimer = null;
+    c.once('end', () => { clearTimeout(holdTimer); holdTimer = null; held = false; });
     const PLAY_ONLY = new Set(['position', 'position_look', 'look', 'flying', 'tick_end', 'arm_animation', 'entity_action', 'held_item_slot', 'abilities', 'steer_vehicle', 'block_dig', 'use_item', 'block_place', 'use_entity', 'chat_command', 'chat_message', 'chat', 'teleport_confirm', 'player_input', 'vehicle_move', 'steer_boat', 'client_command', 'close_window', 'window_click', 'set_creative_slot', 'chat_session_update', 'message_acknowledgement']);
     // Vanilla on a reconfiguration sends ONLY the ack and the replies the server asks for until the server speaks again.
     // So during this short window drop just the two kinds that hurt (settings the proxy already has and would read in the
@@ -322,7 +323,7 @@ async function connect() {
       // reconfiguration we are back in play and everything (a teleport confirm above all) must flow again at once.
       if (held && c.state !== 'play' && (PLAY_ONLY.has(n) || n === 'settings')) return; // the proxy already has our client settings from the first join and replays them to the new backend
       const r = w1(n, p);
-      if (n === 'configuration_acknowledged') { const ms = process.env.AFK_HOLD_MS !== undefined ? +process.env.AFK_HOLD_MS : 400; if (ms > 0) { held = true; setTimeout(() => { held = false; }, ms).unref?.(); } }
+      if (n === 'configuration_acknowledged') { const ms = process.env.AFK_HOLD_MS !== undefined ? +process.env.AFK_HOLD_MS : 400; if (ms > 0) { held = true; clearTimeout(holdTimer); holdTimer = setTimeout(() => { held = false; holdTimer = null; }, ms); holdTimer.unref?.(); } }
       return r;
     };
   }
@@ -499,6 +500,8 @@ async function connect() {
   require('./viewer').attach(bot, state.getConfig().viewer);
   bot.once('spawn', () => {
     state.flags.blankKickStreak = 0; bus.emit('event', { name: 'joined', text: 'Joined the server as ' + bot.username });
+    // Vanilla 1.21.4 tells the server the world is loaded right after the (re)spawn. Limbo servers never spawn us, so this never fires there - as vanilla.
+    try { bot._client.write('player_loaded', {}); } catch {}
     // Stop conditions (per bot, set in the dashboard): log out and do NOT reconnect.
     const stopCfg = state.getConfig().stop || {};
     const stopNow = (why) => {

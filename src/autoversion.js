@@ -19,10 +19,11 @@ function pick(protocol) {
   const below = t.filter((x) => x.p < protocol); return below.length ? below[below.length - 1].v : null;
 }
 async function autoVersion(host, port, log = () => {}) {
-  let h = host, p = port;
-  if (p === 25565) { try { const r = await resolveMcSrv(host); if (r.length) { h = r[0].name; p = r[0].port; } } catch {} }
+  // Ping with the typed host in the handshake (proxies route on it); the SRV record only picks the socket, as in connection.js.
+  let target = null;
+  if (port === 25565) { try { const r = await resolveMcSrv(host); if (r.length) target = r[0]; } catch {} }
   try {
-    const info = await mcProtocol.ping({ host: h, port: p, closeTimeout: 6000 });
+    const info = await mcProtocol.ping({ host, port, closeTimeout: 6000, ...(target ? { connect: require('./srv').connectVia(target.name, target.port) } : {}) });
     const proto = info && info.version && info.version.protocol;
     const v = Number.isInteger(proto) ? pick(proto) : null;
     if (v) { log(`[Version] auto: server protocol ${proto} (${String(info.version.name).slice(0, 40)}) -> using ${v}`); return v; }
