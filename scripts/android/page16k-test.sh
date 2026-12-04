@@ -16,6 +16,9 @@ adb shell am start -n $PKG/.MainActivity --ez noprompt true; sleep 3; adb shell 
 adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; printf \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"mode\\\">remote</string><string name=\\\"rurl\\\">http://10.0.2.2:8099</string><string name=\\\"rtoken\\\">x</string></map>\" > shared_prefs/afk.xml'"
 adb logcat -c; adb shell am start -n $PKG/.MainActivity --ez noprompt true; sleep 45
 adb exec-out screencap -p > $OUT/arm-remote.png
+adb logcat -d > $OUT/remote-logcat.txt; adb shell run-as $PKG cat shared_prefs/afk.xml > $OUT/prefs-remote.txt 2>&1
+say "- prefs at remote launch: $(tr -d "\r\n" < $OUT/prefs-remote.txt | cut -c1-200)"
+say "- remote phase fatal: $(grep -cE "Fatal signal|FATAL EXCEPTION" $OUT/remote-logcat.txt)"
 say "- remote mode: app process alive=$(adb shell pidof $PKG | tr -d '\r' | grep -c .) ; stub requests=$(grep -c 'GET /app.html' /tmp/stub.log) ; node-main thread/libnode load in logcat=$(adb logcat -d | grep -ciE 'node-main|libnode')"
 adb logcat -d | grep -E 'Fatal signal|FATAL EXCEPTION' | head -3 >> $R
 # Local mode
