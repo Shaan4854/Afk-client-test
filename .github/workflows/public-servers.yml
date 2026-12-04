@@ -4,6 +4,7 @@ on:
     inputs:
       seed: { description: 'random order seed (blank = random)', required: false }
       only: { description: 'comma list of servers from test/public-servers.txt (blank = all)', required: false }
+      deep: { description: 'true = run the deep end-to-end check (test/public-deep.js) on the listed servers instead of the probe', required: false }
   push:
     branches: [android-app]
     paths: ['test/public-servers.txt']
@@ -20,7 +21,7 @@ jobs:
         env: { SEED: '${{ github.event.inputs.seed }}', ONLY: '${{ github.event.inputs.only }}' }
         run: |
           set -o pipefail
-          node test/public-servers.js | tee public-servers.log
+          if [ "${{ github.event.inputs.deep }}" = "true" ]; then node test/public-deep.js 2>&1 | tee public-servers.log; else node test/public-servers.js | tee public-servers.log; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,5 +29,7 @@ jobs:
           path: |
             public-servers.log
             public-servers-table.md
+            public-deep-table.md
+            public-deep.json
             public-servers.json
             captcha-out/
