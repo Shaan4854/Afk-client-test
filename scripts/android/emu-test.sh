@@ -39,7 +39,9 @@ sample() { # $1 = target bot count
   echo "| $want | $conn | $pss | $rss | $cpu |" >> $OUT/metrics.md
   adb exec-out screencap -p > $OUT/0${want}-dashboard-$want-bots.png
 }
-sample 1; sample 3; sample 5
+sample 1
+[ -z "${SMOKE:-}" ] || { adb shell getprop ro.build.version.sdk > $OUT/sdk.txt; adb shell getprop ro.product.cpu.abi >> $OUT/sdk.txt; adb shell getconf PAGE_SIZE >> $OUT/sdk.txt; exit 0; }
+sample 3; sample 5
 tap_text() { # tap the center of the UI node whose text is "$1"
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   python3 - "$1" <<'PYTAP'

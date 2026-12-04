@@ -1,6 +1,6 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 def vcode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
-def abis = (System.getenv('ABIS') ?: 'arm64-v8a').split(',').toList()
+def abis = (System.getenv('ABIS') ?: 'arm64-v8a,armeabi-v7a').split(',').toList()
 def vname = System.getenv('VERSION_NAME') ?: '0.1.0'
 android {
     namespace 'com.afk.client'
