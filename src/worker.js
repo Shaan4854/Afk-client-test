@@ -6,7 +6,13 @@ const state = require('./state');
 const bus = require('./bus');
 const logger = require('./logger');
 
-process.on('uncaughtException', (e) => { logger.rawLog(`[!] Uncaught exception: ${e?.stack || e}`); logger.flushLogs(); setTimeout(() => process.exit(1), 100); });
+process.on('uncaughtException', (e) => {
+  const text = `[!] Uncaught exception: ${String(e?.stack || e).slice(0, 1500)}`;
+  logger.rawLog(text); logger.flushLogs();
+  // also straight to the manager: in a worker_thread the buffered log can be lost when the thread exits right after
+  try { if (process.connected) process.send({ type: 'logBatch', payload: [{ msg: text, type: 'error', time: new Date().toLocaleTimeString() }] }, () => {}); } catch {}
+  setTimeout(() => process.exit(1), 400);
+});
 process.on('unhandledRejection', (r) => { logger.rawLog(`[!] Unhandled rejection: ${r?.stack || r}`); logger.flushLogs(); });
 
 const send = (type, payload) => { if (process.connected) process.send({ type, payload }, () => {}); };
