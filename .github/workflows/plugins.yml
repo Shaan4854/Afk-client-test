@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sc: [limbofilter-default, limbofilter-nohold, limbofilter-reconnect, limbofilter-captchaonly, sonar-velocity-captcha, sonar-paper-captcha]
+        sc: [limbofilter-default, limbofilter-hold0, limbofilter-hold100, limbofilter-hold1500, limbofilter-reconnect, limbofilter-captchaonly, sonar-velocity-captcha, sonar-paper-captcha]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

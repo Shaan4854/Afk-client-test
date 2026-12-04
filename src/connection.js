@@ -288,7 +288,7 @@ async function connect() {
       const r = w1(n, p);
       if (n === 'configuration_acknowledged') {
         held = [];
-        setTimeout(() => { const q = held; held = null; for (const [qn, qp] of q) { try { w1(qn, qp); } catch (e) { logger.rawLog('[!] deferred ' + qn + ': ' + e.message); } } }, 400);
+        setTimeout(() => { const q = held; held = null; for (const [qn, qp] of q) { try { w1(qn, qp); } catch (e) { logger.rawLog('[!] deferred ' + qn + ': ' + e.message); } } }, process.env.AFK_HOLD_MS !== undefined ? +process.env.AFK_HOLD_MS : 400);
       }
       return r;
     };

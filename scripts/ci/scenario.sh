@@ -68,7 +68,7 @@ cp $CFG $OUT/$SC-config-used.yml
 [ $PROXY = 1 ] && start paper
 start $HOST_DIR || exit 3
 cd /tmp/afk-src 2>/dev/null || cd "$GITHUB_WORKSPACE"
-NOH=; case $SC in *nohold*) NOH=1;; esac; AFK_NOHOLD=$NOH HOST=127.0.0.1 PORT=$PORT ANSWER=$ANSWER SC=$SC OUT=$OUT REJOIN=1 STAY=15 MAXWAIT=100 node test/plugin-matrix.js | tee $OUT/$SC-run.log
+NOH=; HMS=; case $SC in *nohold*) NOH=1;; esac; case $SC in *hold[0-9]*) HMS=$(echo $SC | sed 's/.*hold//');; esac; [ -n "$HMS" ] && export AFK_HOLD_MS=$HMS; AFK_NOHOLD=$NOH HOST=127.0.0.1 PORT=$PORT ANSWER=$ANSWER SC=$SC OUT=$OUT REJOIN=1 STAY=15 MAXWAIT=100 node test/plugin-matrix.js | tee $OUT/$SC-run.log
 RC=${PIPESTATUS[0]}
 cp $S/vel/log.txt $OUT/$SC-velocity.log 2>/dev/null; cp $S/paper/log.txt $OUT/$SC-paper.log 2>/dev/null
 exit $RC
