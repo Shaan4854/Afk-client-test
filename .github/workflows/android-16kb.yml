@@ -1,28 +1,15 @@
-name: Android ARM64 (emulated)
-# ARM64 guest images on an x86 runner (software emulation, slow, experimental). Informational: nothing here gates a release.
+name: Android 16KB page size
+# 16 KB-page emulator image (x86_64): PAGE_SIZE, Remote mode without the local runtime, local engine start. Informational. (ARM64 images cannot run on GitHub runners: QEMU2 on x86_64 refuses them, and the ARM runners have no /dev/kvm or emulator.)
 on:
   workflow_dispatch:
   push:
     branches: [android-app]
-    paths: ['scripts/android/arm-test.sh', '.github/workflows/android-arm.yml']
+    paths: ['scripts/android/page16k-test.sh', '.github/workflows/android-16kb.yml']
 jobs:
-  probe-arm-runner:
-    runs-on: ubuntu-24.04-arm
-    continue-on-error: true
-    steps:
-      - run: |
-          uname -m; ls -l /dev/kvm || echo "no /dev/kvm on the arm runner"
-          ls /usr/local/lib/android/sdk 2>/dev/null | head || echo "no android sdk"
-  arm:
+  p16k:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { api: 34, target: google_apis, label: arm64-4kb-api34 }
-          - { api: 35, target: google_apis_ps16k, label: arm64-16kb-api35 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,29 +21,30 @@ jobs:
         with: { gradle-version: '8.9' }
       - run: scripts/android/fetch-node.sh && scripts/android/stage.sh
       - run: gradle -p android assembleDebug --no-daemon
-        env: { ABIS: arm64-v8a, VERSION_CODE: '1', VERSION_NAME: arm }
+        env: { ABIS: x86_64, VERSION_CODE: '1', VERSION_NAME: p16k }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - name: Local Paper (own server in the runner)
         run: SERVER_IP=0.0.0.0 scripts/ci/start-paper.sh
-      - name: ARM64 emulator ${{ matrix.label }}
-        timeout-minutes: 45
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator API 35, 16 KB pages
+        timeout-minutes: 20
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          arch: arm64-v8a
-          target: ${{ matrix.target }}
+          api-level: 35
+          arch: x86_64
+          target: google_apis_ps16k
           ram-size: 3072M
-          disable-animations: false
-          disable-linux-hw-accel: true
-          emulator-boot-timeout: 1500
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/android/arm-test.sh
+          script: bash scripts/android/page16k-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: arm-${{ matrix.label }}
+          name: p16k
           path: android-out/
           if-no-files-found: warn
       - run: cat android-out/arm-results.md || true

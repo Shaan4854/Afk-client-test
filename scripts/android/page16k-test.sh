@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ARM64 guest on an x86 CI runner (software emulation, slow). Informational: records page size, Remote-mode open and local engine start. Never fails the job.
+# Remote-mode open + local engine start on the 16 KB-page emulator image (x86_64): page size, whether Remote mode opens without loading the Node runtime, whether the local engine starts. Informational; never fails the job.
 OUT=android-out; mkdir -p $OUT; R=$OUT/arm-results.md; : > $R
 PKG=com.afk.client; APK=android/app/build/outputs/apk/debug/app-debug.apk
 say() { echo "$*" | tee -a $R; }
@@ -23,7 +23,7 @@ adb shell am force-stop $PKG
 adb shell "run-as $PKG sh -c 'printf \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"mode\\\">local</string></map>\" > shared_prefs/afk.xml'"
 adb logcat -c; adb shell am start -n $PKG/.MainActivity --ez noprompt true
 adb forward tcp:3000 tcp:3000; up=0
-for i in $(seq 200); do curl -fsS localhost:3000/api/health >/dev/null 2>&1 && { up=1; break; }; adb shell pidof $PKG >/dev/null 2>&1 || { sleep 10; adb shell pidof $PKG >/dev/null 2>&1 || break; }; sleep 6; done
+for i in $(seq 70); do curl -fsS localhost:3000/api/health >/dev/null 2>&1 && { up=1; break; }; adb shell pidof $PKG >/dev/null 2>&1 || { sleep 10; adb shell pidof $PKG >/dev/null 2>&1 || break; }; sleep 6; done
 adb exec-out screencap -p > $OUT/arm-local.png
 say "- local engine health up: $up (waited $((i*6)) s max)"
 adb logcat -d > $OUT/arm-logcat.txt; grep -E 'Fatal signal|FATAL EXCEPTION|UnsatisfiedLink|dlopen failed.*afk' $OUT/arm-logcat.txt | head -5 | tee -a $R
