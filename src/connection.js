@@ -9,7 +9,7 @@ const logger   = require('./logger');
 const bus      = require('./bus');
 const features = require('./features');
 const resourcePack = require('./resourcepack');
-const { humanDelay, reconnectDelay, versionAtLeast, extractText } = require('./util');
+const { humanDelay, reconnectDelay, versionAtLeast, extractText, blankKickText } = require('./util');
 
 // ─── Version resolution ──────────────────────────────────────────────────────
 // Pings the server before connecting to get its exact Minecraft version.
@@ -523,7 +523,7 @@ async function connect() {
     } catch {
       readable = String(reason);
     }
-    if (!String(readable).trim() || readable === '[object Object]') { let raw = ''; try { raw = JSON.stringify(reason); } catch {} readable = '(server gave no readable reason' + (raw && raw !== '""' ? ': ' + raw.slice(0, 200) : '') + ') - it closed the connection during login/join'; }
+    if (!String(readable).trim() || readable === '[object Object]') readable = blankKickText(reason, bot._client && bot._client.state);
     logger.log(`[!] Kicked: ${readable}`);
     // Any anti-bot plugin (LimboFilter, AntiBot, Sonar, ...): a kick that talks about a captcha / bot filter means a human must answer, so park instead of looping.
     if (require('./captcha').looksLikeCaptcha(readable) && !/success|passed|verified/i.test(readable)) state.flags.captchaPrompt = true;

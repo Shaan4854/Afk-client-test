@@ -54,7 +54,16 @@ function bestFood(inventory) {
     .sort((a, b) => (FOOD_PRIORITY[b.name] || 0) - (FOOD_PRIORITY[a.name] || 0))[0] || null;
 }
 
+// Human text for a server disconnect whose reason has no readable text (blank message or empty component). phase = the protocol state the client was in
+// (handshaking/login/configuration/play) so the log says where the server closed on us.
+function blankKickText(reason, phase) {
+  let raw = ''; try { raw = JSON.stringify(reason); } catch {}
+  const where = { login: 'during LOGIN (before the server accepted the login)', configuration: 'during CONFIGURATION (login was accepted, before the world loaded)', play: 'IN GAME (after joining)', handshaking: 'at the HANDSHAKE' }[phase] || 'during login/join (state unknown)';
+  return '(the server sent a disconnect with a blank message ' + where + (raw && raw !== '""' ? '; raw: ' + raw.slice(0, 160) : '') + '). Servers do this to silently refuse a client, for example an anti-bot rule for this network. Retrying politely.';
+}
+
 module.exports = {
+  blankKickText,
   humanDelay,
   reconnectDelay,
   versionAtLeast,
