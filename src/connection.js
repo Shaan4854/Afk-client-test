@@ -20,7 +20,7 @@ const { humanDelay, reconnectDelay, versionAtLeast, extractText, blankKickText }
 // Both are caused by connecting with the wrong protocol version.
 //
 // Priority: explicit config > server ping > fallback '1.20.4'
-async function resolveVersion(host, port, configured) {
+async function resolveVersion(host, port, configured, viaProxy) {
   // Explicit version in config always wins — but sanitize it first.
   // A user might type "Paper 1.20.4" or "1.20.4 (MC: 1.20.4)" into the prompt.
   if (configured) {
@@ -28,7 +28,7 @@ async function resolveVersion(host, port, configured) {
     const clean = match ? match[0] : String(configured);
     logger.log(`[Version] Using configured version: ${clean}`);
     // Like the vanilla client, show up in the server list first: some anti-bot plugins (EpicGuard server-list-check) kick joins that never pinged.
-    if (!CONFIG.proxy) await new Promise((r) => { const t = setTimeout(r, 3000); try { mcProtocol.ping({ host, port, version: clean, closeTimeout: 3000 }, () => { clearTimeout(t); r(); }); } catch (e) { clearTimeout(t); r(); } });
+    if (!viaProxy) await new Promise((r) => { const t = setTimeout(r, 3000); try { mcProtocol.ping({ host, port, version: clean, closeTimeout: 3000 }, () => { clearTimeout(t); r(); }); } catch (e) { clearTimeout(t); r(); } });
     return clean;
   }
 
@@ -97,7 +97,7 @@ async function connect() {
 
   // Resolve the version before opening any socket — this is what prevents the
   // custom_payload and chat_command_signed decode errors on the server side.
-  const version = await resolveVersion(srvTarget ? srvTarget.host : CONFIG.host, srvTarget ? srvTarget.port : CONFIG.port, (CONFIG.versionAuto && state.flags.versionOverride) || CONFIG.version);
+  const version = await resolveVersion(srvTarget ? srvTarget.host : CONFIG.host, srvTarget ? srvTarget.port : CONFIG.port, (CONFIG.versionAuto && state.flags.versionOverride) || CONFIG.version, !!CONFIG.proxy);
 
   if (CONFIG.proxy) logger.log('[Proxy] Routing this bot through ' + require('./proxy').mask(require('./proxy').parse(CONFIG.proxy)));
   logger.log(`[*] Connecting to ${srvTarget ? srvTarget.host + ':' + srvTarget.port + ' (via SRV of ' + CONFIG.host + ')' : CONFIG.host + ':' + CONFIG.port} as '${CONFIG.username}' (${CONFIG.auth}) · MC ${version}...`);
