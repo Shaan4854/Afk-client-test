@@ -37,8 +37,8 @@ const t0 = Date.now(), ts = () => ((Date.now() - t0) / 1000).toFixed(1).padStart
     const vit = (await call('POST', `/bots/${bot.id}/inv/vitals`)).body; result.vitals = vit && vit.health > 0;
   }
   if (process.env.REJOIN && result.stayed) {
-    log('REJOIN: stop + start'); ses().stop(); await sleep(2500); seenLogs.n = ses().logs.length; await call('POST', `/bots/${bot.id}/start`); const d2 = Date.now() + 60000; result.rejoined = false;
-    while (Date.now() < d2) { await sleep(500); flush(); const S = ses(); if (S.status && S.status.needsHuman === 'captcha' && process.env.ANSWER) { await call('POST', `/bots/${bot.id}/captcha`, { answer: process.env.ANSWER }); } if (S.logs.some((l) => /Spawned as/.test(l.msg || ''))) { await sleep(8000); result.rejoined = S.status.connected !== false; break; } }
+    log('REJOIN: stop + start'); ses().stop(); await sleep(2500); seenLogs.n = ses().logs.length; const sp0 = ses().logs.filter((l) => /Spawned as/.test(l.msg || '')).length; await call('POST', `/bots/${bot.id}/start`); const d2 = Date.now() + 90000; result.rejoined = false;
+    while (Date.now() < d2) { await sleep(500); flush(); const S = ses(); if (S.status && S.status.needsHuman === 'captcha' && process.env.ANSWER) { await call('POST', `/bots/${bot.id}/captcha`, { answer: process.env.ANSWER }); } if (S.logs.filter((l) => /Spawned as/.test(l.msg || '')).length > sp0) { await sleep(8000); result.rejoined = S.status.connected !== false; break; } }
   }
   try { fs.mkdirSync(process.env.OUT || '/tmp/pm-out', { recursive: true }); fs.writeFileSync(path.join(process.env.OUT || '/tmp/pm-out', `${SC}-botlog.txt`), ses().logs.map((l) => (l.time || '') + ' ' + (l.msg || '')).join('\n')); } catch {}
   const traces = ses().logs.filter((l) => /\[Trace\]/.test(l.msg || '')).slice(-2).map((l) => l.msg);

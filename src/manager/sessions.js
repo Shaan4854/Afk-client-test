@@ -42,8 +42,9 @@ class Session extends EventEmitter {
     if (!cfg) throw new Error('no such bot');
     this.wantRun = true; if (!this.restartTimer) this.crashes = this.crashes; this.state = 'starting'; this.emit('state');
     let host = cfg.host, port = cfg.port, version = cfg.version;
-    cfg.versionAuto = cfg.version === 'auto';
-    if (cfg.version === 'auto') { try { cfg.version = version = await require('../autoversion').autoVersion(cfg.host, cfg.port, (l) => this.sys(l)); } catch { cfg.version = version = '1.21.4'; } }
+    cfg.versionAuto = cfg.version === 'auto'; this.lastKey = cfg.host + ':' + cfg.port;
+    if (cfg.version === 'auto' && this.versionHint && this.versionHint.key === cfg.host + ':' + cfg.port) { cfg.version = version = this.versionHint.v; this.sys(`[Version] auto: using ${version} (the server behind the proxy asked for it earlier)`); }
+    else if (cfg.version === 'auto') { try { cfg.version = version = await require('../autoversion').autoVersion(cfg.host, cfg.port, (l) => this.sys(l)); } catch { cfg.version = version = '1.21.4'; } }
     const needVia = cfg.via || (supported.length && !supported.includes(cfg.version));
     try {
       if (needVia && cfg.auth === 'microsoft') throw new Error('Microsoft login through ViaProxy is not supported yet (the proxy would connect offline). Use a server version Mineflayer speaks natively, or an offline-mode server.');
@@ -66,7 +67,7 @@ class Session extends EventEmitter {
     this.sys(`[*] Worker pid ${child.pid} started for '${cfg.name}'`);
   }
   onMsg(m) {
-    if (m.type === 'logBatch') { try { const ch = m.payload.filter((e) => e.type === 'chat').map((e) => e.msg); if (ch.length) db.addChat(this.id, ch); } catch {} for (const e of m.payload) { this.logs.push(e); if (this.logs.length > LOG_RING) this.logs.shift(); } this.emit('log', m.payload); }
+    if (m.type === 'logBatch') { try { const ch = m.payload.filter((e) => e.type === 'chat').map((e) => e.msg); if (ch.length) db.addChat(this.id, ch); } catch {} for (const e of m.payload) { const hv = /\[Version\] The server \(behind a proxy\) wants (1\.\d+(?:\.\d+)?)/.exec(e.msg || ''); if (hv) this.versionHint = { key: this.lastKey, v: hv[1] }; this.logs.push(e); if (this.logs.length > LOG_RING) this.logs.shift(); } this.emit('log', m.payload); }
     else if (m.type === 'status') { this.status = { ...this.status, ...strip(m.payload) }; if (m.payload.connected) { this.state = 'running'; this.crashes = 0; } this.emit('state'); }
     else if (m.type === 'event') { try { const c = db.getRuntime(this.id); require('./notify').send(c && c.webhookUrl, c ? c.name : 'bot', m.payload.name, m.payload.text); } catch {} }
     else if (m.type === 'rpc') { const w = this.rpcs && this.rpcs.get(m.payload.id); if (w) { this.rpcs.delete(m.payload.id); clearTimeout(w.t); m.payload.error ? w.rej(new Error(m.payload.error)) : w.res(m.payload.result); } }
