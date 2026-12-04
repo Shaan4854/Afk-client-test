@@ -1,5 +1,6 @@
 'use strict';
 
+require('./chatfix'); // must come before mineflayer: keeps an unmappable chat type from crashing the worker
 const mineflayer  = require('mineflayer');
 const mcProtocol  = require('minecraft-protocol');
 const { pathfinder, Movements } = require('mineflayer-pathfinder');
