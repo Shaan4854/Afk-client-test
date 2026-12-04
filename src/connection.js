@@ -454,7 +454,7 @@ async function connect() {
 
     if (require('./captcha').isPlayerChat(raw)) return; // player chat "<name> msg" (NOT "LimboFilter >> ..." server notices)
     // The server said the human's answer was right: stop asking in the app (the bot may already be spawned, so the usual "joined" status never comes).
-    const capPass = /(captcha (passed|solved|completed|accepted)|successfully verified|you (have been|are|were) verified|verification (complete|done|passed)|passed the (check|verification|captcha)|answer (is )?correct)/.test(text) && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|try again|type|enter|solve\b)/.test(text);
+    const capPass = require('./captcha').captchaPassed(text);
     if (state.flags.captchaPrompt && capPass) {
       state.flags.captchaPrompt = false; state.flags.sonarPassed = true; logger.log('[Human] The server accepted the captcha answer.'); bus.emit('status', { needsHuman: null, captcha: null }); bus.emit('event', { name: 'captcha-passed', text: 'Captcha accepted' });
     }

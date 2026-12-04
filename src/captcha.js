@@ -47,4 +47,13 @@ const ANSWER = /^[A-Za-z0-9]{1,16}$/;
 // Player chat looks like "<name> text". Server notices like "LimboFilter >> Please, solve the captcha" contain '>' but are NOT player chat.
 const isPlayerChat = (raw) => /^\s*(\[[^\]]*\]\s*)*<[^<>\s]+>/.test(raw);
 const looksLikeCaptcha = (text) => /captcha|bot-?filter|displayed on the map|solve the|verification code|type the (code|text|characters)/.test(String(text).toLowerCase());
-module.exports = { MapStore, png, colorOf, ANSWER, isPlayerChat, looksLikeCaptcha };
+// The server accepted the human's captcha answer (chat notice). Must match real pass messages
+// (LimboFilter: "Successfully passed the Bot-Filter check.") without matching the PROMPTS
+// ("type the correct answer", "solve the captcha") or failures - a miss here parks the bot
+// instead of rejoining after the proxy's post-captcha switch kick (CI limbofilter scenarios).
+const captchaPassed = (text) => {
+  const t = String(text).toLowerCase();
+  return /(captcha (passed|solved|completed|accepted)|successfully (passed|completed|verified)|you (have been|are|were) verified|verification (complete|done|passed)|passed the [\w-]*\s?(check|verification|captcha|filter)|answer (is )?correct)/.test(t)
+    && !/(wrong|incorrect|invalid|failed|not (correct|passed|verified)|n't (passed|verified)|try again|type|enter|solve\b)/.test(t);
+};
+module.exports = { MapStore, png, colorOf, ANSWER, isPlayerChat, looksLikeCaptcha, captchaPassed };
