@@ -67,6 +67,7 @@ adb exec-out screencap -p > $OUT/07-bot-console.png || true
 echo 'kick EmuBot1 Kicked for the reconnect test' > /tmp/mc/in.fifo 2>/dev/null || true
 sleep 3; adb exec-out screencap -p > $OUT/07b-kicked.png || true
 sleep 25; adb exec-out screencap -p > $OUT/07c-rejoined.png || true
+XY=$(tap_text "Debug log") && adb shell input tap $XY || echo "Debug log button not found"; sleep 2; adb exec-out screencap -p > $OUT/07d-debug-log.png || true
 XY=$(tap_text "Inventory") && adb shell input tap $XY || echo "Inventory tab not found"; sleep 4
 adb exec-out screencap -p > $OUT/08-inventory.png || true
 W=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); tabxy() { echo $(( ${W%x*} * $1 / 100 )) $(( ${W#*x} * 96 / 100 )); }
