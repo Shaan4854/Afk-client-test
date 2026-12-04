@@ -295,9 +295,9 @@ async function connect() {
   }
   // 1.20.5+ cookies. Vanilla answers a server's cookie_request with the stored value (or "none") and keeps cookies the server stores. Servers use them to remember that a client passed a
   // captcha / verification, then kick (often with a blank message) a rejoin that cannot present the cookie. mineflayer ignores these packets, so we implement them here.
-  { const c = bot._client; const jar = state.cookieJar || (state.cookieJar = new Map());
+  { const c = bot._client; const CK = require('./cookies'), ckId = state.getConfig().botId, ckHost = state.getConfig().host + ':' + state.getConfig().port; const jar = state.cookieJar || (state.cookieJar = CK.load(ckId, ckHost));
     c.on('cookie_request', (p) => { try { const v = jar.get(p.cookie); logger.log(`[Cookie] Server asked for "${p.cookie}" (${c.state}): ${v ? 'sent ' + v.length + ' bytes' : 'none stored'}`); c.write('cookie_response', { key: p.cookie, value: v }); } catch (e) { logger.log('[Cookie] reply failed: ' + e.message); } });
-    c.on('store_cookie', (p) => { try { jar.set(p.key, Buffer.from(p.value)); logger.log(`[Cookie] Server stored "${p.key}" (${p.value.length} bytes)`); } catch {} });
+    c.on('store_cookie', (p) => { try { jar.set(p.key, Buffer.from(p.value)); CK.save(ckId, ckHost, jar); logger.log(`[Cookie] Server stored "${p.key}" (${p.value.length} bytes)`); } catch {} });
     c.on('transfer', (p) => { logger.log(`[Transfer] Server transfers us to ${p.host}:${p.port}`); state.transferTarget = { host: p.host, port: p.port }; try { c.end('transfer'); } catch {} }); }
   // Always on, cheap: the last 14 packets (names only, no payload) with the protocol state, printed when the server kicks us, so a "closed on us" case can be diagnosed from the log.
   { const c = bot._client, ring = [], t0 = Date.now(); bot._pktRing = ring;

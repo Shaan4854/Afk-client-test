@@ -61,7 +61,7 @@ class Session extends EventEmitter {
     this.child = child;
     child.on('message', (m) => this.onMsg(m));
     child.on('exit', (code, sig) => { if (this.child === child) this.onExit(code, sig); });
-    child.send({ type: 'start', cfg: { host, port, version, username: cfg.username, password: cfg.password, auth: cfg.auth, joinCommand: cfg.joinCommand, proxy: cfg.proxyUrl || '', stop: cfg.stop || {}, guiJoin: cfg.guiJoin || [], spam: cfg.spam || [], macros: cfg.macros || [], viewer: cfg.viewer || {}, toggles: db.getToggles(this.id), guiPort: 0 } });
+    child.send({ type: 'start', cfg: { host, port, version, username: cfg.username, password: cfg.password, auth: cfg.auth, joinCommand: cfg.joinCommand, proxy: cfg.proxyUrl || '', stop: cfg.stop || {}, guiJoin: cfg.guiJoin || [], spam: cfg.spam || [], macros: cfg.macros || [], viewer: cfg.viewer || {}, toggles: db.getToggles(this.id), botId: this.id, guiPort: 0 } });
     this.sys(`[*] Worker pid ${child.pid} started for '${cfg.name}'`);
   }
   onMsg(m) {

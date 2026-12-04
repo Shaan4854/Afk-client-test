@@ -23,7 +23,13 @@ const requireCookie = (c, stats) => { stats.asked++; let done = false; c.once('c
   assert(await until(() => stA.accepted >= 1, 8000), `rejoin was not accepted: ${JSON.stringify(stA)} logs=${JSON.stringify(ses.logs.slice(-6).map((l) => l.msg.slice(0, 100)))}`);
   await sleep(7000); const after = ses.logs.map((l) => l.msg); const idx = after.map((m) => /Server asked for/.test(m)).lastIndexOf(true); assert(!after.slice(idx).some((m) => /Kicked:|Disconnected:/.test(m)), 'kicked or disconnected after presenting the cookie: ' + JSON.stringify(after.slice(idx).map((m) => m.slice(0, 120)))); assert.equal(stA.refused, 0, JSON.stringify(stA));
   console.log(`[PASS] cookie stored on the first join, presented on the rejoin: accepted and still connected (${JSON.stringify(stA)})`);
+  // Part 1b: full Stop/Start (new engine process, empty memory): the cookie comes from the private file on disk.
+  const CK = require('../src/cookies'); assert(fs.existsSync(CK.file(b1.id)), 'cookie file not written'); assert.equal((fs.statSync(CK.file(b1.id)).mode & 0o077), 0, 'cookie file must be private (0600)');
+  ses.stop(); await sleep(3500); const acc0 = stA.accepted; await call('POST', `/bots/${b1.id}/start`);
+  assert(await until(() => stA.accepted > acc0, 30000), 'after Stop/Start the saved cookie was not presented: ' + JSON.stringify(stA));
+  console.log('[PASS] cookie survives a full Stop/Start of the bot (read back from its private file)');
   ses.stop(); await sleep(1500);
+  const del = await call('DELETE', `/bots/${b1.id}`); assert(del.status < 300, 'delete failed'); assert(!fs.existsSync(CK.file(b1.id)), 'cookie file must be removed with the bot'); console.log('[PASS] removing the bot deletes its cookie file');
   // Part 2: transfer packet to another host:port, cookie travels with the bot.
   const B = mk(), pb = await portOf(B), stB = { joins: 0, asked: 0, accepted: 0, refused: 0, silent: 0 };
   B.on('playerJoin', (c) => { stB.joins++; spawn(c); requireCookie(c, stB); });

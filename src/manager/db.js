@@ -140,5 +140,5 @@ function update(id, b) {
     .run(m.name, m.host, m.port, m.username, m.password_enc, m.auth, m.version, m.via, m.join_command, m.autostart, id);
   return get(id);
 }
-function remove(id) { return db.prepare('DELETE FROM bots WHERE id=?').run(id).changes > 0; }
+function remove(id) { try { require('../cookies').clear(id); } catch {} return db.prepare('DELETE FROM bots WHERE id=?').run(id).changes > 0; }
 module.exports = { getWaypoints, setWaypoints, getSaved, setSaved, addChat, chatHistory, getToggles, saveToggles, TOGGLE_KEYS, list, get, getRuntime, create, update, remove, db };
