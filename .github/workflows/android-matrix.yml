@@ -41,7 +41,8 @@ jobs:
           - { api: 30, target: default, label: android11 }
           - { api: 34, target: default, label: android14 }
           - { api: 35, target: default, label: android15 }
-          - { api: 35, target: google_apis_ps16k, label: android15-16kb-pages, experimental: true }
+          - { api: 35, target: google_apis_ps16k, label: android15-16kb-official-node, experimental: true }
+          - { api: 35, target: google_apis_ps16k, label: android15-16kb-aligned-node, experimental: true, nodeurl: 'https://github.com/digidem/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-android.zip' }
     continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +54,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: scripts/android/fetch-node.sh && scripts/android/stage.sh
+        env: { NODE_MOBILE_URL: '${{ matrix.nodeurl }}' }
       - run: gradle -p android assembleDebug --no-daemon
         env: { ABIS: x86_64, VERSION_CODE: '1', VERSION_NAME: matrix }
       - uses: actions/setup-java@v4
