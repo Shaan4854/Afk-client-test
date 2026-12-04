@@ -61,6 +61,8 @@ if sc.startswith('limbofilter'):
     sub(r'^(\s+pattern: ).*$',r'\1"a"'); sub(r'^(\s+length: )\d+',r'\g<1>3')
     if 'reconnect' in sc: sub(r'^(\s+need-to-reconnect: )\d+',r'\g<1>0')
     if 'captchaonly' in sc: sub(r'^(\s*check-state: ).*$',r'\1ONLY_CAPTCHA')
+if sc.startswith('epicguard') and 'strict' in sc:
+    sub(r"(reconnect-check \{\n(?:.*\n)*?\s+check-mode=)\w+",r"\1ALWAYS"); sub(r"(server-list-check \{\n(?:.*\n)*?\s+check-mode=)\w+",r"\1ALWAYS")
 if sc.startswith('sonar') and 'captcha' in sc:
     sub(r"^(\s+alphabet: ).*$",r"\1'a'")
     sub(r"(map-captcha:\n(?:.*\n)*?\s+timing: )\w+",r"\1ALWAYS")
