@@ -19,9 +19,9 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   for (let y = 30; y < 98; y++) for (let x = 20 + ((y >> 3) & 1) * 6; x < 108; x += 1) if (((x >> 3) + (y >> 3)) % 3 === 0) { const o = (y * W + x) * 3; rgb[o] = 250; rgb[o + 1] = 220; rgb[o + 2] = 60; }
   const sent = []; ses.child = { send: (m) => sent.push(m) };
   void ses;
-  const port = 9300 + (process.pid % 500), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'chp-'));
+  const port = 9300 + ((process.pid + Math.floor(Math.random() * 400)) % 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'chp-'));
   const chrome = cp.spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
-  let target; for (let i = 0; i < 40; i++) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); if (target) break; } catch {} await sleep(250); }
+  let target; for (let i = 0; i < 160; i++) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); if (target) break; } catch {} await sleep(250); }
   assert(target, 'chrome did not start');
   const ws = new WS(target.webSocketDebuggerUrl); await new Promise((r) => ws.on('open', r));
   let id = 0; const send = (m, p) => new Promise((r) => { const i = ++id; const h = (e) => { const d = JSON.parse(e); if (d.id === i) { ws.off('message', h); r(d.result); } }; ws.on('message', h); ws.send(JSON.stringify({ id: i, method: m, params: p })); });

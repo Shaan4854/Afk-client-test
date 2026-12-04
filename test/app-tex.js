@@ -12,9 +12,9 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   const s = await start(0), base = `http://127.0.0.1:${s.port}`;
   const call = async (m, p, b) => { const r = await fetch(base + '/api' + p, { method: m, headers: { 'content-type': 'application/json', 'x-admin-token': ADMIN_TOKEN }, body: b ? JSON.stringify(b) : undefined }); return { ok: r.ok, body: await r.json() }; };
   if (!process.env.EMPTY) for (const [n, h, p] of [['Main account', 'play.example.net', 25565], ['Alt farm', 'survival.example.org', 25570], ['Test server', '10.0.2.2', 25565]]) await call('POST', '/bots', { name: n, host: h, port: p, username: n.split(' ')[0] + 'Bot', version: '1.21.4' });
-  const port = 9300 + (process.pid % 500), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'chp-'));
+  const port = 9300 + ((process.pid + Math.floor(Math.random() * 400)) % 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'chp-'));
   const chrome = cp.spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=' + port, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
-  let target; for (let i = 0; i < 40; i++) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); if (target) break; } catch {} await sleep(250); }
+  let target; for (let i = 0; i < 160; i++) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); if (target) break; } catch {} await sleep(250); }
   assert(target, 'chrome did not start');
   const ws = new WS(target.webSocketDebuggerUrl); await new Promise((r) => ws.on('open', r));
   let id = 0; const send = (m, p) => new Promise((r) => { const i = ++id; const h = (e) => { const d = JSON.parse(e); if (d.id === i) { ws.off('message', h); r(d.result); } }; ws.on('message', h); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
