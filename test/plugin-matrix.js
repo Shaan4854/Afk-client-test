@@ -19,13 +19,13 @@ const t0 = Date.now(), ts = () => ((Date.now() - t0) / 1000).toFixed(1).padStart
   const seenLogs = { n: 0 };
   const flush = () => { const L = ses().logs; for (; seenLogs.n < L.length; seenLogs.n++) { const m = L[seenLogs.n].msg || ''; if (/Trace|Kicked|Disconnected|Spawned|Human|captcha|Sonar|Limbo|Cookie|Transfer|Protocol|\[Chat\]|\[Join|attempt|refus/i.test(m) || L[seenLogs.n].type === 'chat') console.log(`   ${ts()} | ${m.slice(0, 230)}`); } };
   await call('POST', `/bots/${bot.id}/start`);
-  let answered = false, spawns = 0, lastSpawn = 0, cmdI = 0; const cmds = (process.env.COMMANDS || '').split(';').filter(Boolean);
+  const ANSWERS = (process.env.ANSWER || '').split(','); let lastSend = 0, tries = 0; let answered = false, spawns = 0, lastSpawn = 0, cmdI = 0; const cmds = (process.env.COMMANDS || '').split(';').filter(Boolean);
   const result = { captchaShown: false, answered: false, spawned: false, stayed: false, rejoined: null, kicks: 0, lastKick: '' };
   const deadline = Date.now() + +(process.env.MAXWAIT || 120) * 1000; let spawnAt = 0, lastSeenKicks = 0;
   while (Date.now() < deadline) {
     await sleep(500); flush(); const S = ses(), st = S.status || {};
     const kicks = S.logs.filter((l) => /Kicked:/.test(l.msg || '')).length; if (kicks > lastSeenKicks) { lastSeenKicks = kicks; result.kicks = kicks; result.lastKick = (S.logs.filter((l) => /Kicked:/.test(l.msg || '')).pop().msg || '').slice(0, 160); }
-    if (st.needsHuman === 'captcha' && !answered && process.env.ANSWER) { result.captchaShown = true; log('app shows the captcha; typing the answer'); answered = true; result.answered = true; await call('POST', `/bots/${bot.id}/captcha`, { answer: process.env.ANSWER }); }
+    if (st.needsHuman === 'captcha' && process.env.ANSWER && Date.now() - lastSend > 5000 && tries < ANSWERS.length * 2) { result.captchaShown = true; const a = ANSWERS[tries % ANSWERS.length]; tries++; lastSend = Date.now(); log('app shows the captcha; typing the answer (candidate ' + tries + ', ' + a.length + ' chars)'); answered = true; result.answered = true; await call('POST', `/bots/${bot.id}/captcha`, { answer: a }); }
     if (st.needsHuman === 'captcha') result.captchaShown = true;
     if (cmds.length && cmdI < cmds.length && S.logs.some((l) => /register|login|\/log/i.test(l.msg || '') && l.type === 'chat') && st.connected !== false) { log('server asks for a command; sending ' + cmds[cmdI].split(' ')[0]); S.command(cmds[cmdI++]); await sleep(1500); }
     if (S.logs.some((l) => /Spawned as/.test(l.msg || ''))) { if (!spawnAt) { spawnAt = Date.now(); result.spawned = true; log('spawned'); } }
@@ -40,6 +40,7 @@ const t0 = Date.now(), ts = () => ((Date.now() - t0) / 1000).toFixed(1).padStart
     log('REJOIN: stop + start'); ses().stop(); await sleep(2500); seenLogs.n = ses().logs.length; await call('POST', `/bots/${bot.id}/start`); const d2 = Date.now() + 60000; result.rejoined = false;
     while (Date.now() < d2) { await sleep(500); flush(); const S = ses(); if (S.status && S.status.needsHuman === 'captcha' && process.env.ANSWER) { await call('POST', `/bots/${bot.id}/captcha`, { answer: process.env.ANSWER }); } if (S.logs.some((l) => /Spawned as/.test(l.msg || ''))) { await sleep(8000); result.rejoined = S.status.connected !== false; break; } }
   }
+  try { fs.mkdirSync(process.env.OUT || '/tmp/pm-out', { recursive: true }); fs.writeFileSync(path.join(process.env.OUT || '/tmp/pm-out', `${SC}-botlog.txt`), ses().logs.map((l) => (l.time || '') + ' ' + (l.msg || '')).join('\n')); } catch {}
   const traces = ses().logs.filter((l) => /\[Trace\]/.test(l.msg || '')).slice(-2).map((l) => l.msg);
   console.log(`RESULT ${SC} ${JSON.stringify(result)}`); traces.forEach((t) => console.log('   last ' + t.slice(0, 260)));
   const ok = result.spawned && result.stayed && result.position && (process.env.REJOIN ? result.rejoined : true);

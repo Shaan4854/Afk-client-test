@@ -31,8 +31,8 @@ GH=https://github.com
 PROXY=1; PORT=25577; ANSWER=""; EXTRA=""
 case $SC in
   limbofilter*) getjar $GH/Elytrium/LimboAPI/releases/download/1.2.0/limboapi-1.2.0.jar plugins/LimboAPI.jar; getjar $GH/Elytrium/LimboFilter/releases/download/1.1.18/limbofilter-1.1.18.jar plugins/LimboFilter.jar; ANSWER=aaa; CFG=plugins/limbofilter/config.yml ;;
-  sonar-velocity*) getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Velocity.jar plugins/Sonar.jar; ANSWER=${SONAR_ANSWER:-aaaa}; CFG=plugins/sonar/config.yml ;;
-  sonar-paper*) PROXY=0; PORT=25565; getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar $S/paper/plugins/Sonar.jar; ANSWER=${SONAR_ANSWER:-aaaa}; CFG=plugins/Sonar/config.yml ;;
+  sonar-velocity*) getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Velocity.jar plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/sonar/config.yml ;;
+  sonar-paper*) PROXY=0; PORT=25565; getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar $S/paper/plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/Sonar/config.yml ;;
   *) echo "unknown scenario $SC"; exit 2 ;;
 esac
 start() { # $1 = paper|vel
@@ -57,8 +57,10 @@ if sc.startswith('limbofilter'):
     sub(r'^(\s+pattern: ).*$',r'\1"a"'); sub(r'^(\s+length: )\d+',r'\g<1>3')
     if 'reconnect' in sc: sub(r'^(\s+need-to-reconnect: )\d+',r'\g<1>0')
     if 'captchaonly' in sc: sub(r'^(\s*check-state: ).*$',r'\1ONLY_CAPTCHA')
-if sc.startswith('sonar'):
-    pass
+if sc.startswith('sonar') and 'captcha' in sc:
+    sub(r"^(\s+alphabet: ).*$",r"\1'a'")
+    sub(r"(map-captcha:\n(?:.*\n)*?\s+timing: )\w+",r"\1ALWAYS")
+    sub(r"^(\s+max-tries: )\d+",r"\g<1>10"); sub(r"^(\s+max-duration: )\d+",r"\g<1>60000")
 open(p,'w').write(s)
 PY
 grep -n -i "alphabet\|characters\|captcha" $CFG | head -40 | cut -c1-160
@@ -66,7 +68,7 @@ cp $CFG $OUT/$SC-config-used.yml
 [ $PROXY = 1 ] && start paper
 start $HOST_DIR || exit 3
 cd /tmp/afk-src 2>/dev/null || cd "$GITHUB_WORKSPACE"
-HOST=127.0.0.1 PORT=$PORT ANSWER=$ANSWER SC=$SC REJOIN=1 STAY=15 MAXWAIT=100 node test/plugin-matrix.js | tee $OUT/$SC-run.log
+NOH=; case $SC in *nohold*) NOH=1;; esac; AFK_NOHOLD=$NOH HOST=127.0.0.1 PORT=$PORT ANSWER=$ANSWER SC=$SC OUT=$OUT REJOIN=1 STAY=15 MAXWAIT=100 node test/plugin-matrix.js | tee $OUT/$SC-run.log
 RC=${PIPESTATUS[0]}
 cp $S/vel/log.txt $OUT/$SC-velocity.log 2>/dev/null; cp $S/paper/log.txt $OUT/$SC-paper.log 2>/dev/null
 exit $RC

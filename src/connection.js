@@ -277,7 +277,7 @@ async function connect() {
   // BungeeCord/Velocity server switch (1.20.2+): the proxy sends start_configuration, we ack, and mineflayer writes `settings` about 1 ms later.
   // A proxy still decoding in the play state reads that packet with the wrong layout and kicks us with a DecoderException ("internal error").
   // So after the ack, hold every packet for a short moment and send them in order. Plain servers are unaffected (it only runs on a re-configuration).
-  {
+  if (!process.env.AFK_NOHOLD) {
     const c = bot._client, w1 = c.write.bind(c); let held = null;
     const PLAY_ONLY = new Set(['position', 'position_look', 'look', 'flying', 'tick_end', 'arm_animation', 'entity_action', 'held_item_slot', 'abilities', 'steer_vehicle', 'block_dig', 'use_item', 'block_place', 'use_entity', 'chat_command', 'chat_message', 'chat']);
     c.write = (n, p) => {
@@ -547,6 +547,10 @@ async function connect() {
     try { const ago = state.flags.humanAnsweredAt ? Math.round((Date.now() - state.flags.humanAnsweredAt) / 1000) : null; logger.log(`[Trace] phase=${bot._client && bot._client.state}; last packets: ${(bot._pktRing || []).join(' ')}` + (ago !== null ? `; a human typed a captcha answer ${ago} s before this kick` : '')); } catch {}
     // Any anti-bot plugin (LimboFilter, AntiBot, Sonar, ...): a kick that talks about a captcha / bot filter means a human must answer, so park instead of looping.
     if (require('./captcha').looksLikeCaptcha(readable) && !/success|passed|verified/i.test(readable)) state.flags.captchaPrompt = true;
+    // "Successfully passed the check, please rejoin" (LimboFilter, Sonar, AntiBot...): the captcha is DONE, so do not park. Clear the prompt and rejoin in 2 s.
+    if (/(successfully|you (have )?passed|passed the|verified|verification (complete|passed))/i.test(readable) && /(rejoin|re-join|reconnect|join again|join the server again|log in again)/i.test(readable) && !/(not|failed|wrong|incorrect)\s+(passed|verified)/i.test(readable)) {
+      state.flags.captchaPrompt = false; state.flags.sonarPassed = true; logger.log('[Human] The server says the check is passed and asks us to rejoin. Rejoining.'); bus.emit('status', { needsHuman: null, captcha: null });
+    }
     bus.emit('event', { name: 'kick', text: 'Kicked: ' + readable.slice(0, 300) });
     const lower = readable.toLowerCase();
     if (lower.includes('internal error')) {
