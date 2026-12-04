@@ -45,13 +45,18 @@ const UUID = '11111111-2222-3333-4444-555555555555';
     c.write('finish_configuration', {}); c.once('finish_configuration', () => { c.state = 'play'; c.back = true; });
   });
   const b = (await call('POST', '/bots', { name: 'cv', host: '127.0.0.1', port, version: '1.21.4', username: 'VariantBot' })).body; await call('POST', `/bots/${b.id}/start`); const ses = sessions.get(b.id);
-  await until(() => rounds.length >= 2, 30000); await sleep(3000);
+  await until(() => rounds.length >= 2, 30000);
+  // The mock never spawns the bot (no chunks), so "connected" arrives via the 6 s login-lobby fallback in
+  // connection.js, not via spawn. Awaiting it is required: the old fixed 3 s sleep raced that timer and lost
+  // whenever round 2 finished fast (E < ~0.3 s) - which is exactly what answering configuration replies at
+  // once (a4de7ef) causes. The old 400 ms reply queue accidentally hid the race by slowing round 2 down.
+  assert(await until(() => ses.status.connected, 9000), 'bot not connected at the end');
   const logs = ses.logs.map((l) => l.msg);
   console.log(JSON.stringify(rounds));
   for (const r of rounds) assert(r.ok, `client did not answer everything at "${r.label}": ${JSON.stringify(r.got)}`);
   assert.equal(rounds.length, 2, 'second exchange (after captcha) did not happen');
   assert(!logs.some((m) => /Worker exited|Uncaught|Kicked:|Disconnected:/.test(m)), 'bot errored/kicked: ' + JSON.stringify(logs.slice(-6)));
-  assert(ses.status.connected, 'bot not connected at the end');
+
   console.log('[PASS] cookie_request, select_known_packs, ping, forced resource pack, keep_alive, report details, server links answered at first join and after the captcha reconfiguration; bot stays connected');
   ses.stop(); await sleep(500); process.exit(0);
 })().catch((e) => { console.log('[FAIL]', e.stack.split('\n').slice(0, 3).join(' | ')); process.exit(1); });
