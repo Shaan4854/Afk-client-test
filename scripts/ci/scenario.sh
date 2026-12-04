@@ -2,6 +2,7 @@
 # One anti-bot plugin scenario on our OWN local stack (Paper backend 25565 + Velocity 25577, offline, no forwarding), then the bot test.
 # Usage: scenario.sh <name>. Env: J21 / J25 = java binaries. Output: /tmp/pm-out (logs, plugin configs). Free/open plugins only.
 set -u
+trap 'cp /tmp/stack/vel/log.txt $OUT/$SC-velocity.log 2>/dev/null; cp /tmp/stack/paper/log.txt $OUT/$SC-paper.log 2>/dev/null; (cd /tmp/stack; find . -path ./paper/world -prune -o -path "*/lib/*" -prune -o -name "*.yml" -print -o -name "*.toml" -print -o -name "*.conf" -print -o -name "*.json" -print | grep plugins | head -60) > $OUT/$SC-files.txt 2>/dev/null' EXIT
 SC=$1; S=/tmp/stack; OUT=/tmp/pm-out; J21=${J21:-java}; J25=${J25:-java}
 mkdir -p $OUT $S/paper/plugins $S/vel/plugins
 getjar() { curl -fsSL -o "$2" "$1" || { echo "DOWNLOAD FAILED $1"; exit 2; }; }
@@ -46,7 +47,7 @@ stopall() { pkill -f velocity.jar; pkill -f paper.jar; sleep 4; }
 HOST_DIR=$([ $PROXY = 1 ] && echo vel || echo paper)
 [ $PROXY = 1 ] && start paper
 start $HOST_DIR || exit 3
-sleep 3; stopall
+sleep ${GEN_WAIT:-15}; stopall
 cd $S/$HOST_DIR; [ -f "$CFG" ] || { echo "config $CFG missing"; ls -R plugins | head -30; CFG=$(find plugins -name 'config.y*ml' ! -path '*bStats*' | head -1); echo "using $CFG"; [ -n "$CFG" ] || exit 3; }
 cp $CFG $OUT/$SC-config-default.yml
 CFGP=$S/$HOST_DIR/$CFG SC=$SC python3 - <<'PY'

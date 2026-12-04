@@ -148,11 +148,15 @@ async function connect() {
   });
   // Server swings our own arm: the vanilla client answers with a serverbound arm swing for this animation.
   bot._client.on('animation', (p) => { if (p && p.animation === 0 && bot.entity && p.entityId === bot.entity.id) { try { bot._client.write('arm_animation', { hand: 0 }); } catch {} } });
+  // Vanilla sends the client information once in configuration and again only when an option changes. Mineflayer also sends it on the play login: drop that identical duplicate.
+  { const c = bot._client, wS = c.write.bind(c); let lastSettings = null;
+    c.write = (n, p) => { if (n === 'settings') { const k = JSON.stringify(p); if (c.state === 'play' && k === lastSettings) return; lastSettings = k; } return wS(n, p); }; }
   bot._client.on('state', (newState) => {
     if (newState !== 'configuration') return;
     try {
-      bot.setSettings({});
+      // Same order as the vanilla 1.21 client: the brand first, then the client information, back to back.
       bot._client.writeChannel('minecraft:brand', 'vanilla'); // brand must arrive during configuration
+      bot.setSettings({});
     } catch (e) { logger.log(`[!] Could not send configuration client info: ${e.message}`); }
   });
 
