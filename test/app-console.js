@@ -40,6 +40,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { try {
   assert(st.srv.color === 'rgb(255, 170, 0)' && Number(st.srv.w) >= 700, 'section-sign gold bold'); assert(st.hex.color === 'rgb(18, 171, 255)', 'section-sign hex colour'); assert(/underline/.test(st.und.td), 'section-sign underline');
   console.log('[PASS] chat view shows only chat, with Minecraft colours, bold, italic, underline, hex and a clickable name');
   assert(/Kicked: You are not whitelisted/.test(await ev(`document.getElementById('statusline').textContent`)), 'status bar shows the kick'); console.log('[PASS] one short status line shows the kick, not in the chat stream');
+  await ev(`addLog({type:'sonar',msg:'[Sonar] Verification window passed — resuming.',time:'10:00:09'})`); const sl = await ev(`document.getElementById('statusline').textContent`); assert(!/Captcha needed/.test(sl), 'a passed verification window must not say Captcha needed: ' + sl); console.log('[PASS] "Verification window passed" no longer shows a false Captcha needed');
   await shot('console-chat.png');
   await ev(`document.getElementById('steve')||document.querySelector('#log .clk').click()`); assert.equal(await ev(`document.getElementById('cmd').value`), '/msg Steve ', 'click fills the chat box'); console.log('[PASS] clicking the name puts /msg Steve into the chat box');
   await ev(`document.getElementById('dbgtgl').click()`); await sleep(300);

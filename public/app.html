@@ -310,7 +310,8 @@ function statusFrom(l){if(l.type==='chat')return;const m=l.msg||'';let x;if(l.ty
  if(/Kicked: /.test(m))x=['bad',m.replace(/^.*Kicked: /,'Kicked: ').slice(0,140)];
  else if(/Disconnected: .*reconnecting in/.test(m))x=['warn',m.replace(/^\[!\] /,'').replace(/ \(attempt #(\d+)\)/,' (try $1)').slice(0,140)];
  else if(/Spawned as/.test(m))x=['ok','Connected'];
- else if(/captcha|verification/i.test(m)&&/\[Human\]|\[Sonar\]/.test(m)&&!/accepted/.test(m))x=['warn','Captcha needed: type the answer in the box above'];
+ else if(/Verification window passed|Verification passed/i.test(m))x=['ok','Verification passed'];
+ else if(/captcha|verification/i.test(m)&&/\[Human\]|\[Sonar\]/.test(m)&&!/accepted|passed|resuming/i.test(m))x=['warn','Captcha needed: type the answer in the box above'];
  else if(/accepted the captcha|Verification passed/i.test(m))x=['ok','Captcha accepted'];
  else if(/refuses this network/i.test(m))x=['bad','Server refuses this network'];
  if(x){const e=$('statusline');e.className='grow '+x[0];e.textContent=x[1]}}
