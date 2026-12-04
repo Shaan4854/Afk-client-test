@@ -27,6 +27,8 @@ async function resolveVersion(host, port, configured) {
     const match = String(configured).match(/\d+\.\d+(?:\.\d+)?/);
     const clean = match ? match[0] : String(configured);
     logger.log(`[Version] Using configured version: ${clean}`);
+    // Like the vanilla client, show up in the server list first: some anti-bot plugins (EpicGuard server-list-check) kick joins that never pinged.
+    if (!CONFIG.proxy) await new Promise((r) => { const t = setTimeout(r, 3000); try { mcProtocol.ping({ host, port, version: clean, closeTimeout: 3000 }, () => { clearTimeout(t); r(); }); } catch (e) { clearTimeout(t); r(); } });
     return clean;
   }
 
