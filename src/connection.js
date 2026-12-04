@@ -21,7 +21,7 @@ const { humanDelay, reconnectDelay, versionAtLeast, extractText, blankKickText }
 // Both are caused by connecting with the wrong protocol version.
 //
 // Priority: explicit config > server ping > fallback '1.20.4'
-async function resolveVersion(host, port, configured, viaProxy) {
+async function resolveVersion(host, port, configured, viaProxy, connectHook) {
   // Explicit version in config always wins — but sanitize it first.
   // A user might type "Paper 1.20.4" or "1.20.4 (MC: 1.20.4)" into the prompt.
   if (configured) {
@@ -29,14 +29,14 @@ async function resolveVersion(host, port, configured, viaProxy) {
     const clean = match ? match[0] : String(configured);
     logger.log(`[Version] Using configured version: ${clean}`);
     // Like the vanilla client, show up in the server list first: some anti-bot plugins (EpicGuard server-list-check) kick joins that never pinged.
-    if (!viaProxy) await new Promise((r) => { const t = setTimeout(r, 3000); try { mcProtocol.ping({ host, port, version: clean, closeTimeout: 3000 }, () => { clearTimeout(t); r(); }); } catch (e) { clearTimeout(t); r(); } });
+    if (!viaProxy) await new Promise((r) => { const t = setTimeout(r, 3000); try { mcProtocol.ping({ host, port, version: clean, closeTimeout: 3000, ...(connectHook ? { connect: connectHook } : {}) }, () => { clearTimeout(t); r(); }); } catch (e) { clearTimeout(t); r(); } });
     return clean;
   }
 
   // Ping the server to read its advertised version string.
   try {
     const info = await new Promise((resolve, reject) => {
-      mcProtocol.ping({ host, port, closeTimeout: 6000 }, (err, data) => {
+      mcProtocol.ping({ host, port, closeTimeout: 6000, ...(connectHook ? { connect: connectHook } : {}) }, (err, data) => {
         if (err) reject(err);
         else resolve(data);
       });
@@ -98,7 +98,9 @@ async function connect() {
 
   // Resolve the version before opening any socket — this is what prevents the
   // custom_payload and chat_command_signed decode errors on the server side.
-  const version = await resolveVersion(srvTarget ? srvTarget.host : CONFIG.host, srvTarget ? srvTarget.port : CONFIG.port, (CONFIG.versionAuto && state.flags.versionOverride) || CONFIG.version, !!CONFIG.proxy);
+  // Ping with the typed host in the handshake (proxies route on it) even when the socket itself uses the SRV backend -
+  // the real connection below does the same via connectVia. Pinging the backend by its own name can answer for the wrong vhost or not at all.
+  const version = await resolveVersion(CONFIG.host, CONFIG.port, (CONFIG.versionAuto && state.flags.versionOverride) || CONFIG.version, !!CONFIG.proxy, srvTarget ? require('./srv').connectVia(srvTarget.host, srvTarget.port) : null);
 
   if (CONFIG.proxy) logger.log('[Proxy] Routing this bot through ' + require('./proxy').mask(require('./proxy').parse(CONFIG.proxy)));
   logger.log(`[*] Connecting to ${srvTarget ? srvTarget.host + ':' + srvTarget.port + ' (via SRV of ' + CONFIG.host + ')' : CONFIG.host + ':' + CONFIG.port} as '${CONFIG.username}' (${CONFIG.auth}) · MC ${version}...`);
@@ -331,8 +333,11 @@ async function connect() {
   // 1.20.5+ cookies. Vanilla answers a server's cookie_request with the stored value (or "none") and keeps cookies the server stores. Servers use them to remember that a client passed a
   // captcha / verification, then kick (often with a blank message) a rejoin that cannot present the cookie. mineflayer ignores these packets, so we implement them here.
   { const c = bot._client; const CK = require('./cookies'), ckId = state.getConfig().botId, ckHost = state.getConfig().host + ':' + state.getConfig().port; const jar = state.cookieJar || (state.cookieJar = CK.load(ckId, ckHost));
-    c.on('cookie_request', (p) => { try { const v = jar.get(p.cookie); logger.log(`[Cookie] Server asked for "${p.cookie}" (${c.state}): ${v ? 'sent ' + v.length + ' bytes' : 'none stored'}`); c.write('cookie_response', { key: p.cookie, value: v }); } catch (e) { logger.log('[Cookie] reply failed: ' + e.message); } });
-    c.on('store_cookie', (p) => { try { jar.set(p.key, Buffer.from(p.value)); CK.save(ckId, ckHost, jar); logger.log(`[Cookie] Server stored "${p.key}" (${p.value.length} bytes)`); } catch {} });
+    // Vanilla resource locations: a key with no namespace means minecraft:. A server that stores "verified" and later
+    // asks for "minecraft:verified" (or the other way round) must get the cookie, or the verified rejoin looks cookie-less and is kicked.
+    const norm = (k) => { k = String(k || ''); return k.includes(':') ? k : 'minecraft:' + k; };
+    c.on('cookie_request', (p) => { try { const v = jar.get(norm(p.cookie)); logger.log(`[Cookie] Server asked for "${p.cookie}" (${c.state}): ${v ? 'sent ' + v.length + ' bytes' : 'none stored'}`); c.write('cookie_response', { key: p.cookie, value: v }); } catch (e) { logger.log('[Cookie] reply failed: ' + e.message); } });
+    c.on('store_cookie', (p) => { try { jar.set(norm(p.key), Buffer.from(p.value)); CK.save(ckId, ckHost, jar); logger.log(`[Cookie] Server stored "${p.key}" (${p.value.length} bytes)`); } catch {} });
     c.on('transfer', (p) => { logger.log(`[Transfer] Server transfers us to ${p.host}:${p.port}`); state.transferTarget = { host: p.host, port: p.port }; try { c.end('transfer'); } catch {} }); }
   // Debug only (AFK_PKTTRACE=1): log every packet sent and the config/respawn/teleport packets received, with the client state, to find protocol-order bugs against a proxy.
   if (process.env.AFK_PKTTRACE === '1') {

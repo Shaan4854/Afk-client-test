@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path');
 const file = (id) => path.join(process.env.AFK_DATA || path.join(process.cwd(), 'data'), 'cookies', String(id).replace(/[^a-zA-Z0-9_-]/g, '_') + '.json');
 function load(id, host) {
   const jar = new Map(); if (!id) return jar;
-  try { const j = JSON.parse(fs.readFileSync(file(id), 'utf8')); if (j.host === host) for (const [k, v] of Object.entries(j.cookies || {})) jar.set(k, Buffer.from(v, 'base64')); } catch {}
+  try { const j = JSON.parse(fs.readFileSync(file(id), 'utf8')); if (j.host === host) for (const [k, v] of Object.entries(j.cookies || {})) jar.set(k.includes(':') ? k : 'minecraft:' + k, Buffer.from(v, 'base64')); } catch {}
   return jar;
 }
 function save(id, host, jar) {
