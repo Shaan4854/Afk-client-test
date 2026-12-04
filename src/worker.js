@@ -29,7 +29,7 @@ process.on('message', (m) => {
   } else if (m.type === 'captcha' && typeof m.answer === 'string' && /^[A-Za-z0-9]{1,16}$/.test(m.answer)) {
     // A human typed this answer in the dashboard. Sent as plain chat only.
     const b = state.getBot();
-    if (b) { logger.log('[Human] Sending the captcha answer typed in the dashboard.'); b.chat(m.answer); }
+    if (b) { logger.log('[Human] Sending the captcha answer typed in the dashboard.'); state.flags.humanAnsweredAt = Date.now(); b.chat(m.answer); }
   } else if (m.type === 'rpc' && typeof m.id === 'number') {
     require('./inventory').rpc(String(m.op), m.args || {}).then((r) => send('rpc', { id: m.id, result: r }), (e) => (process.env.AFK_DBG_RPC && console.log(e.stack), send('rpc', { id: m.id, error: String(e.message || e).slice(0, 200) })));
   } else if (m.type === 'toggle' && typeof m.key === 'string' && typeof m.value === 'boolean' && ['autoEatEnabled', 'antiAfkEnabled', 'autoRespawnEnabled', 'cameraEnabled'].includes(m.key)) {

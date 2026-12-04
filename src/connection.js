@@ -291,6 +291,11 @@ async function connect() {
       return r;
     };
   }
+  // Always on, cheap: the last 14 packets (names only, no payload) with the protocol state, printed when the server kicks us, so a "closed on us" case can be diagnosed from the log.
+  { const c = bot._client, ring = [], t0 = Date.now(); bot._pktRing = ring;
+    const add = (dir, n) => { if (/^(position|position_look|look|flying|keep_alive|tick_end|arm_animation|entity_|update_|map_chunk|chunk|light|unload|rel_entity|spawn_entity|sound|world_)/.test(n)) return; ring.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${dir}${n}[${c.state}]`); if (ring.length > 14) ring.shift(); };
+    try { const w0 = c.write.bind(c); c.write = (n, pl) => { add('>', n); return w0(n, pl); }; } catch {}
+    try { c.on('packet', (d, m) => add('<', m.name)); } catch {} }
   // Debug only (AFK_PKTTRACE=1): log every packet sent and the config/respawn/teleport packets received, with the client state, to find protocol-order bugs against a proxy.
   if (process.env.AFK_PKTTRACE === '1') {
     const c = bot._client, w0 = c.write.bind(c);
@@ -526,6 +531,7 @@ async function connect() {
     }
     if (!String(readable).trim() || readable === '[object Object]') { readable = blankKickText(reason, bot._client && bot._client.state); state.flags.blankKickStreak = (state.flags.blankKickStreak || 0) + 1; /* reset on spawn */ }
     logger.log(`[!] Kicked: ${readable}`);
+    try { const ago = state.flags.humanAnsweredAt ? Math.round((Date.now() - state.flags.humanAnsweredAt) / 1000) : null; logger.log(`[Trace] phase=${bot._client && bot._client.state}; last packets: ${(bot._pktRing || []).join(' ')}` + (ago !== null ? `; a human typed a captcha answer ${ago} s before this kick` : '')); } catch {}
     // Any anti-bot plugin (LimboFilter, AntiBot, Sonar, ...): a kick that talks about a captcha / bot filter means a human must answer, so park instead of looping.
     if (require('./captcha').looksLikeCaptcha(readable) && !/success|passed|verified/i.test(readable)) state.flags.captchaPrompt = true;
     bus.emit('event', { name: 'kick', text: 'Kicked: ' + readable.slice(0, 300) });
