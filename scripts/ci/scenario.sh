@@ -36,7 +36,7 @@ case $SC in
   sonar-paper*) PROXY=0; PORT=25565; getjar $GH/jonesdevelopment/sonar/releases/download/2.1.53/Sonar-Paper.jar $S/paper/plugins/Sonar.jar; ANSWER=aaaaa,aaaa,aaa,aaaaaa; CFG=plugins/Sonar/config.yml ;;
   epicguard-velocity*) getjar https://cdn.modrinth.com/data/Z5ayyqQS/versions/D1OCsYIK/EpicGuardVelocity-7.6.1.jar plugins/EpicGuard.jar; CFG=plugins/epicguard/settings.conf ;;
   ultimateantibot-velocity*) getjar https://cdn.modrinth.com/data/K5DNl62U/versions/uts8tVPz/UltimateAntibot-velocity-4.1.2-ABYSS.jar plugins/UltimateAntiBot.jar; CFG=plugins/UltimateAntiBot/config.yml ;;
-  justcaptcha-velocity*) getjar $GH/Elytrium/LimboAPI/releases/download/1.2.0/limboapi-1.2.0.jar plugins/LimboAPI.jar; getjar 'https://cdn.modrinth.com/data/yxp7U0jM/versions/Ou6KMNZs/justcaptcha%201.2.0.jar' plugins/JustCaptcha.jar; ANSWER=aaa; STAYS=20 ;;
+  justcaptcha-velocity*) getjar $GH/Elytrium/LimboAPI/releases/download/1.2.0/limboapi-1.2.0.jar plugins/LimboAPI.jar; getjar 'https://cdn.modrinth.com/data/yxp7U0jM/versions/Ou6KMNZs/justcaptcha%201.2.0.jar' plugins/JustCaptcha.jar; ANSWER=aaa; CFG=plugins/prostocaptcha/config.yml; STAYS=20 ;;
   authme-paper*) PROXY=0; PORT=25565; getjar $GH/AuthMe/AuthMeReloaded/releases/download/6.0.1/AuthMe-6.0.1-Spigot-Legacy.jar $S/paper/plugins/AuthMe.jar; CFG=plugins/AuthMe/config.yml; export COMMANDS="/register Pw12345! Pw12345!"; export STAYS=35 ;;
   *) echo "unknown scenario $SC"; exit 2 ;;
 esac
