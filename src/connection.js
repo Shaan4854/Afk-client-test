@@ -159,7 +159,8 @@ async function connect() {
     try {
       // Same order as the vanilla 1.21 client: the brand first, then the client information, back to back.
       bot._client.writeChannel('minecraft:brand', 'vanilla'); // brand must arrive during configuration
-      bot.setSettings({});
+      // Vanilla 1.21.4 defaults (Options.java): language "en_us" (always lower case; mineflayer sends "en_US", which strict locale checks flag), view distance 12, all skin parts, right hand, server listing on, particles all.
+      bot.setSettings({ locale: 'en_us', viewDistance: 12, chatFlags: 0, chatColors: true, mainHand: 'right', enableTextFiltering: false, enableServerListing: true, particleStatus: 'all' });
     } catch (e) { logger.log(`[!] Could not send configuration client info: ${e.message}`); }
   });
 
