@@ -36,7 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, target: default, label: android8 }
+          - { api: 26, target: google_apis, label: android8 }
           - { api: 28, target: default, label: android9 }
           - { api: 30, target: default, label: android11 }
           - { api: 34, target: default, label: android14 }
