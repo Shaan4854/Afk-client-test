@@ -28,6 +28,7 @@ function start(port = Number(process.env.PORT) || 3000, host = process.env.HOST 
   app.post('/api/bots/:id/start', auth, wrap(async (req) => { await sessions.get(sid(req)).start(); return { ok: true }; }));
   app.post('/api/bots/:id/stop', auth, wrap((req) => { sessions.get(sid(req)).stop(); return { ok: true }; }));
   app.post('/api/bots/:id/command', auth, wrap((req) => { const line = req.body?.line; if (typeof line !== 'string' || !line.trim()) throw new Error('line (string) required'); sessions.get(sid(req)).command(line); return { ok: true }; }));
+  app.get('/api/bots/:id/logs', auth, wrap((req) => { const n = Math.min(300, Math.max(1, Number(req.query.n) || 100)); return { logs: (sessions.get(sid(req)).logs || []).slice(-n) }; }));
   app.get('/api/bots/:id/captcha', auth, wrap((req) => { const st = sessions.get(sid(req)).snapshot().status || {}; return { png: (st.captcha && st.captcha.png) || null }; }));
   app.post('/api/bots/:id/captcha', auth, wrap((req) => { sessions.get(sid(req)).captcha(req.body?.answer); return { ok: true }; }));
   const OPS = new Set(['follow', 'players', 'vitals', 'hotbar', 'useItem', 'inventory', 'equip', 'drop', 'move', 'craft', 'openChest', 'window', 'click', 'closeWindow', 'openVillager', 'trade', 'clickStart', 'clickStop', 'clickStatus', 'macroRun', 'lookAt', 'goto', 'stopGoto', 'position', 'minimap', 'control', 'lookDelta', 'mouse', 'tracers', 'freecam', 'schematic']);
