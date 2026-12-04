@@ -81,6 +81,8 @@ function sendJoinCommand() {
 // ─── Main connect loop ───────────────────────────────────────────────────────
 async function connect() {
   const CONFIG = { ...state.getConfig() };
+  // A server's `transfer` packet (1.20.5+) sends us to another host:port once, keeping our cookies, like the vanilla client.
+  if (state.transferTarget) { const t = state.transferTarget; state.transferTarget = null; logger.log(`[Transfer] Connecting to the host the server handed us over to: ${t.host}:${t.port}`); CONFIG.host = t.host; CONFIG.port = t.port; }
   // Like the vanilla client: a host with no explicit port (25565) may publish a _minecraft._tcp SRV record
   // that points to the real host:port. Without this, servers like play.bananamc.fun get ECONNREFUSED on 25565.
   let srvTarget = null;
@@ -291,6 +293,12 @@ async function connect() {
       return r;
     };
   }
+  // 1.20.5+ cookies. Vanilla answers a server's cookie_request with the stored value (or "none") and keeps cookies the server stores. Servers use them to remember that a client passed a
+  // captcha / verification, then kick (often with a blank message) a rejoin that cannot present the cookie. mineflayer ignores these packets, so we implement them here.
+  { const c = bot._client; const jar = state.cookieJar || (state.cookieJar = new Map());
+    c.on('cookie_request', (p) => { try { const v = jar.get(p.cookie); logger.log(`[Cookie] Server asked for "${p.cookie}" (${c.state}): ${v ? 'sent ' + v.length + ' bytes' : 'none stored'}`); c.write('cookie_response', { key: p.cookie, value: v }); } catch (e) { logger.log('[Cookie] reply failed: ' + e.message); } });
+    c.on('store_cookie', (p) => { try { jar.set(p.key, Buffer.from(p.value)); logger.log(`[Cookie] Server stored "${p.key}" (${p.value.length} bytes)`); } catch {} });
+    c.on('transfer', (p) => { logger.log(`[Transfer] Server transfers us to ${p.host}:${p.port}`); state.transferTarget = { host: p.host, port: p.port }; try { c.end('transfer'); } catch {} }); }
   // Always on, cheap: the last 14 packets (names only, no payload) with the protocol state, printed when the server kicks us, so a "closed on us" case can be diagnosed from the log.
   { const c = bot._client, ring = [], t0 = Date.now(); bot._pktRing = ring;
     const add = (dir, n) => { if (/^(position|position_look|look|flying|keep_alive|tick_end|arm_animation|entity_|update_|map_chunk|chunk|light|unload|rel_entity|spawn_entity|sound|world_)/.test(n)) return; ring.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${dir}${n}[${c.state}]`); if (ring.length > 14) ring.shift(); };
@@ -588,7 +596,7 @@ async function connect() {
     if (state.flags.stopped) { logger.log('[Stop] Stopped by a stop condition. Not reconnecting. Press Start in the dashboard to bring it back.'); bus.emit('status', { connected: false, reconnecting: false, needsHuman: 'stopped' }); return; }
     const passed  = state.flags.sonarPassed; state.flags.sonarPassed = false;
     const attempt = passed ? 0 : state.incrementReconnectAttempts();
-    const delay   = passed ? 2000 : reconnectDelay(attempt);
+    const delay   = state.transferTarget ? 1500 : passed ? 2000 : reconnectDelay(attempt);
     logger.log(`[!] Disconnected: ${reason} (attempt #${attempt}) — reconnecting in ${(delay / 1000).toFixed(1)} s...`);
     bus.emit('status', { connected: false, reconnecting: true, attempt, nextRetry: (delay / 1000).toFixed(1), ...state.publicConfig() });
     setTimeout(connect, delay);
